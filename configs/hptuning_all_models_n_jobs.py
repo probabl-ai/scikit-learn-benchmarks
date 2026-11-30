@@ -7,7 +7,8 @@ number of logical CPUs of the affinity divided by 1, 2, 4 and 8. On the
 172-core Xeon: 43 cores, one socket and the whole machine.
 
 With fewer workers than logical CPUs, joblib gives each worker
-`n_cpus // n_jobs` OpenMP and BLAS threads.
+`n_cpus // n_jobs` OpenMP and BLAS threads. Forests get the same number of
+threads (see `hptuning_all_models.py`).
 
 `HPTUNING_N_JOBS_POINT=<n_cores>:<divisor>` keeps a single point of the sweep,
 to run and publish the points one at a time.
@@ -54,7 +55,8 @@ def generate_cases() -> list[HPTuningCase]:
     for n_cores, divisor in points:
         cpu_affinity = cpu_affinity_for_physical_cores(n_cores, with_siblings=True)
         n_jobs = max(len(cpu_affinity) // divisor, 1)
-        for case in hptuning_all_models.generate_cases():
+        nested_n_jobs = max(len(cpu_affinity) // n_jobs, 1)
+        for case in hptuning_all_models.generate_cases(nested_n_jobs):
             cases.append(case.model_copy(update={
                 "bench": case.bench.model_copy(update={"cpu_affinity": cpu_affinity}),
                 "hptuning": case.hptuning.model_copy(update={"n_jobs": n_jobs}),

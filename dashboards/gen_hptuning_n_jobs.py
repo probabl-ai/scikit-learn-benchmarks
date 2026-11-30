@@ -53,9 +53,11 @@ ABOUT_HTML = """<section class="panel">
     <code>n_cpus // n_jobs</code> <dfn>OpenMP threads</dfn> and <dfn term="blas">BLAS</dfn>
     threads. So the other columns also give 2, 4 and 8 threads to each
     HistGradientBoosting fit and to the BLAS calls of the linear models. Random forests
-    and extra-trees have <code>n_jobs=-1</code>, which joblib 1.6 doesn't limit in a
-    worker: each fit starts one thread per logical CPU of the affinity, in every
-    column.</p>
+    and extra-trees get the same number of threads through their own
+    <code>n_jobs</code>: this is what <code>n_jobs=-1</code> will give them in a worker
+    with the next joblib release
+    (<a href="https://github.com/joblib/joblib/pull/1825">joblib#1825</a>), while
+    joblib 1.6.0 starts one thread per logical CPU.</p>
   </details>
 </section>"""
 
@@ -202,10 +204,14 @@ def _summary_html(hw_records: list[BenchmarkRecord]) -> str:
 
 
 def _is_current(record: BenchmarkRecord) -> bool:
-    """Forests were first run single-threaded: those records are another benchmark."""
+    """Forests were first run with other thread counts: those records are another
+    benchmark."""
     algorithm = record.case["algorithm"]
-    is_forest = algorithm["estimator"].startswith(("RandomForest", "ExtraTrees"))
-    return not is_forest or algorithm.get("estimator_params", {}).get("n_jobs") == -1
+    if not algorithm["estimator"].startswith(("RandomForest", "ExtraTrees")):
+        return True
+    n_cpus, _ = _point(record)
+    nested_n_jobs = max(n_cpus // hptuning._n_jobs(record), 1)
+    return algorithm.get("estimator_params", {}).get("n_jobs") == nested_n_jobs
 
 
 def read_records() -> list[BenchmarkRecord]:
