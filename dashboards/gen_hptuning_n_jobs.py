@@ -66,14 +66,14 @@ FINDINGS = [
     "For <b>HistGradientBoosting</b> and the <b>linear models</b>, one worker per logical "
     "CPU is the fastest setting, or within 15% of it, for every search, machine and "
     "affinity. The extra threads of each worker don't make up for the missing workers.",
-    "Fewer workers cost less on the <b>Xeon</b> server, where two logical CPUs share a "
-    "core: summed over these searches, half as many workers is 15% to 21% slower and a "
-    "quarter 1.5x to 1.8x slower. On the 64-core <b>EPYC</b> and <b>Graviton4</b> VMs, "
-    "with one logical CPU per core, it is 1.4x to 1.5x slower and 2.3x to 2.8x slower.",
-    "For <b>random forests</b> and <b>extra-trees</b> on the 64-core VMs, the number of "
-    "workers hardly matters, as their threads replace the workers: the three random "
-    "forest searches stay within 15% of one worker per logical CPU, and extra-trees are "
-    "9% to 15% slower with half the workers.",
+    "Fewer workers cost the least on the <b>Xeon</b> server: summed over these searches, "
+    "half as many workers is 15% to 21% slower and a quarter 1.5x to 1.8x slower. On the "
+    "four <b>EPYC</b> and <b>Graviton4</b> VMs (16 and 64 cores), it is 1.3x to 1.6x "
+    "slower and 2.1x to 2.8x slower.",
+    "For <b>random forests</b> and <b>extra-trees</b> on these VMs, the number of workers "
+    "matters less, as their threads replace the workers: the three random forest "
+    "searches stay within 20% of one worker per logical CPU, and extra-trees are 7% to "
+    "21% slower with half the workers.",
     "<b>LogisticRegression</b> on letters (26 classes) is the worst case: 1.7x to 2.3x "
     "slower with half the workers, 3.3x to 6.7x slower with a quarter.",
     "<b>Ridge</b> on medical_charges_nominal (163,065 rows) is the only linear model "
