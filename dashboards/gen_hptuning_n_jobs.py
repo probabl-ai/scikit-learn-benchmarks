@@ -12,6 +12,7 @@ from pathlib import Path
 from dashboards import gen_hptuning_scalability as hptuning
 from dashboards import gen_hptuning_taskset as taskset
 from sklbench.reporting.envs import read_env
+from sklbench.reporting.envs import software_build_name
 from sklbench.reporting.matching import (
     BenchmarkRecord, matches_source_configs, read_benchmark_records,
 )
@@ -226,7 +227,9 @@ def read_records() -> list[BenchmarkRecord]:
         [
             record
             for record in read_benchmark_records()
-            if matches_source_configs(record.case, SOURCE_CONFIGS) and _is_current(record)
+            if matches_source_configs(record.case, SOURCE_CONFIGS)
+            and software_build_name(record.software_hash) in SOURCE_ENVS
+            and _is_current(record)
         ],
         sweep_point=_point,
     )

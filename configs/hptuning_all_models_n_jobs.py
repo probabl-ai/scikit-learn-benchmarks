@@ -12,6 +12,8 @@ threads (see `hptuning_all_models.py`).
 
 `HPTUNING_N_JOBS_POINT=<n_cores>:<divisor>` keeps a single point of the sweep,
 to run and publish the points one at a time.
+`HPTUNING_N_JOBS_ESTIMATORS=LogisticRegression,Ridge` keeps the searches of these
+estimators.
 """
 
 import os
@@ -51,12 +53,17 @@ def generate_cases() -> list[HPTuningCase]:
             raise ValueError(f"HPTUNING_N_JOBS_POINT={only} is not one of {points}")
         points = [point]
 
+    estimators = os.environ.get("HPTUNING_N_JOBS_ESTIMATORS", "").split(",")
+    estimators = [name for name in estimators if name]
+
     cases = []
     for n_cores, divisor in points:
         cpu_affinity = cpu_affinity_for_physical_cores(n_cores, with_siblings=True)
         n_jobs = max(len(cpu_affinity) // divisor, 1)
         nested_n_jobs = max(len(cpu_affinity) // n_jobs, 1)
         for case in hptuning_all_models.generate_cases(nested_n_jobs):
+            if estimators and case.algorithm.estimator not in estimators:
+                continue
             cases.append(case.model_copy(update={
                 "bench": case.bench.model_copy(update={"cpu_affinity": cpu_affinity}),
                 "hptuning": case.hptuning.model_copy(update={"n_jobs": n_jobs}),
