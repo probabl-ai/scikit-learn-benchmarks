@@ -432,7 +432,10 @@ def _row_sort_key(row_key: tuple) -> tuple:
 
 
 def render_hardware_page(
-    records: list[BenchmarkRecord], hardware_hash: str, row_cell_html=_row_cell_html
+    records: list[BenchmarkRecord],
+    hardware_hash: str,
+    row_cell_html=_row_cell_html,
+    summary_html=None,
 ) -> str | None:
     hw_records = [record for record in records if record.hardware_hash == hardware_hash]
     if not hw_records:
@@ -456,6 +459,9 @@ def render_hardware_page(
         for row_key in sorted(by_row, key=_row_sort_key)
         if (cell_html := row_cell_html(row_key, by_row[row_key]))
     ]
+    # `summary_html(hw_records)` is a first cell about all the rows of the machine.
+    if summary_html is not None and (summary := summary_html(hw_records)):
+        cells.insert(0, summary)
     if cells:
         grid = (
             '<section class="plot-grid" '
@@ -480,7 +486,11 @@ def read_records() -> list[BenchmarkRecord]:
 
 
 def render_dashboard(
-    title: str, about_html: str, records: list[BenchmarkRecord], row_cell_html=_row_cell_html
+    title: str,
+    about_html: str,
+    records: list[BenchmarkRecord],
+    row_cell_html=_row_cell_html,
+    summary_html=None,
 ) -> str:
     hardware_hashes = sorted(
         {record.hardware_hash for record in records},
@@ -494,7 +504,7 @@ def render_dashboard(
     hardware_pages = [
         (
             HARDWARE_NAMES.get(hardware_hash, hardware_hash),
-            render_hardware_page(records, hardware_hash, row_cell_html),
+            render_hardware_page(records, hardware_hash, row_cell_html, summary_html),
         )
         for hardware_hash in hardware_hashes
     ]
