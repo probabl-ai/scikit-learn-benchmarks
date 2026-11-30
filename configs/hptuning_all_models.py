@@ -5,8 +5,11 @@ with `n_jobs=-1` on the whole machine.
 Each search fits `n_candidates` seeded random points of its `space` on
 `n_splits` shuffled folds. joblib limits OpenMP and BLAS to one thread per
 worker, so HistGradientBoosting and the linear models fit on a single thread.
-Forests have `n_jobs=-1`, as users often set it: joblib 1.6 doesn't limit this
-nested call, so each worker starts one thread per logical CPU.
+Forests have `n_jobs=-1`, as users often set it. joblib 1.6.0 doesn't limit this
+nested call (each worker would start one thread per logical CPU), but its next
+release does, like for OpenMP and BLAS (joblib/joblib#1825). The cases mimic
+that release: `n_jobs=-1` is replaced by the thread count it will give, which
+is 1 here.
 
 Searches have 640 to 2,560 fits, enough to feed every logical CPU of a large
 server, and take from ~10 minutes to ~2.3 hours of single-core time, ~11.5 hours
@@ -307,7 +310,9 @@ def _candidates(space: dict, n_candidates: int, seed: int = 0) -> list[dict]:
     return candidates
 
 
-def generate_cases() -> list[HPTuningCase]:
+def generate_cases(nested_n_jobs: int = 1) -> list[HPTuningCase]:
+    """`nested_n_jobs` replaces the `n_jobs=-1` of the estimators: the logical CPUs
+    divided by the `n_jobs` of the search."""
     # scikit-learn on CPU only for now.
     implementations = [
         implem
@@ -324,7 +329,10 @@ def generate_cases() -> list[HPTuningCase]:
                 bench=BENCH,
                 algorithm=Algorithm(
                     estimator=search["estimator"],
-                    estimator_params=search.get("estimator_params", {}),
+                    estimator_params={
+                        name: nested_n_jobs if (name, value) == ("n_jobs", -1) else value
+                        for name, value in search.get("estimator_params", {}).items()
+                    },
                 ),
                 data=Data(
                     dataset=search["dataset"],
