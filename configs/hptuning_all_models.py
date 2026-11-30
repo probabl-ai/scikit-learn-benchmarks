@@ -3,9 +3,10 @@ Realistic hyper-parameter searches: one search per (model, dataset) pair, run
 with `n_jobs=-1` on the whole machine.
 
 Each search fits `n_candidates` seeded random points of its `space` on
-`n_splits` shuffled folds. The fits are single-threaded (forests keep their
-default `n_jobs`, and joblib limits OpenMP and BLAS to one thread per worker),
-so the search's own `n_jobs=-1` is the only level of parallelism.
+`n_splits` shuffled folds. joblib limits OpenMP and BLAS to one thread per
+worker, so HistGradientBoosting and the linear models fit on a single thread.
+Forests have `n_jobs=-1`, as users often set it: joblib 1.6 doesn't limit this
+nested call, so each worker starts one thread per logical CPU.
 
 Searches have 640 to 2,560 fits, enough to feed every logical CPU of a large
 server, and take from ~10 minutes to ~2.3 hours of single-core time, ~11.5 hours
@@ -155,7 +156,7 @@ SEARCHES = [
         preprocessing_kind="trees",
         n_candidates=128,
         n_splits=5,  # ~2.3 h
-        estimator_params={"n_estimators": 100},
+        estimator_params={"n_estimators": 100, "n_jobs": -1},
         space={
             "encoding": _tree_encodings(one_hot_max_categories=[4, 10]),
             "estimator__max_features": ["sqrt", 0.1, 0.3],
@@ -170,7 +171,7 @@ SEARCHES = [
         preprocessing_kind="trees",
         n_candidates=128,
         n_splits=5,  # ~1.3 h
-        estimator_params={"n_estimators": 100},
+        estimator_params={"n_estimators": 100, "n_jobs": -1},
         space={
             "encoding": _tree_encodings(one_hot_max_categories=[4, 8]),
             "estimator__max_features": [1.0, 0.5, 0.3],
@@ -186,7 +187,7 @@ SEARCHES = [
         preprocessing_kind="trees",
         n_candidates=128,
         n_splits=5,  # ~20 min
-        estimator_params={"n_estimators": 100},
+        estimator_params={"n_estimators": 100, "n_jobs": -1},
         space={
             "encoding": _tree_encodings(one_hot_max_categories=[8, 32]),
             "estimator__max_features": ["sqrt", 0.5, 1.0],
@@ -201,7 +202,7 @@ SEARCHES = [
         dataset="california_housing",
         n_candidates=512,
         n_splits=5,  # ~50 min
-        estimator_params={"n_estimators": 200},
+        estimator_params={"n_estimators": 200, "n_jobs": -1},
         space={
             "estimator__max_features": [1.0, 0.75, 0.5, 0.25],
             "estimator__min_samples_leaf": [1, 2, 5, 10, 20],
@@ -217,7 +218,7 @@ SEARCHES = [
         preprocessing_kind="trees",
         n_candidates=512,
         n_splits=5,  # ~2 h
-        estimator_params={"n_estimators": 500},
+        estimator_params={"n_estimators": 500, "n_jobs": -1},
         space={
             "encoding": _tree_encodings(one_hot_max_categories=[4, 10]),
             "estimator__max_features": [1.0, 0.5, 0.3, 0.1],
