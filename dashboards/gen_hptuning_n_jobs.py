@@ -74,6 +74,10 @@ FINDINGS = [
     "matters less, as their threads replace the workers: the three random forest "
     "searches stay within 20% of one worker per logical CPU, and extra-trees are 7% to "
     "21% slower with half the workers.",
+    "On the whole Xeon server (344 logical CPUs), <b>random forests</b> and "
+    "<b>extra-trees</b> are faster with fewer workers: summed over their five searches, "
+    "17% faster with half the workers and 23% faster with a quarter. On one socket or "
+    "on 43 cores, the gain is 6% at most.",
     "<b>LogisticRegression</b> on letters (26 classes) is the worst case: 1.7x to 2.3x "
     "slower with half the workers, 3.3x to 6.7x slower with a quarter.",
     "<b>Ridge</b> on medical_charges_nominal (163,065 rows) is the only linear model "
