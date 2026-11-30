@@ -53,23 +53,22 @@ ABOUT_HTML = """<section class="panel">
     <code>n_cpus // n_jobs</code> <dfn>OpenMP threads</dfn> and <dfn term="blas">BLAS</dfn>
     threads. So the other columns also give 2, 4 and 8 threads to each
     HistGradientBoosting fit and to the BLAS calls of the linear models. Random forests
-    and extra-trees keep their default <code>n_jobs</code>: their fits are
-    single-threaded in every column.</p>
+    and extra-trees have <code>n_jobs=-1</code>, which joblib 1.6 doesn't limit in a
+    worker: each fit starts one thread per logical CPU of the affinity, in every
+    column.</p>
   </details>
 </section>"""
 
 FINDINGS = [
-    "One worker per logical CPU is the fastest setting, or within 10% of it, for almost "
-    "every search and affinity. Summed over the searches, half as many workers is 11% to "
-    "19% slower, a quarter 1.4x to 1.9x slower and an eighth 2.4x to 3.8x slower.",
-    "Fewer workers only help <b>Ridge</b> on medical_charges_nominal (163,065 rows) on "
-    "the whole machine: 10% faster with half the workers, 15% faster with a quarter.",
+    "For <b>HistGradientBoosting</b> and the <b>linear models</b>, one worker per logical "
+    "CPU is the fastest setting, or within 15% of it, for every search and affinity. "
+    "Summed over these searches, half as many workers is 15% to 21% slower, a quarter "
+    "1.5x to 1.8x slower and an eighth 2.6x to 3.7x slower.",
+    "Fewer workers help <b>Ridge</b> on medical_charges_nominal (163,065 rows) the most, "
+    "on the whole machine: 10% faster with half the workers, 15% faster with a quarter.",
     "The extra threads of each worker don't make up for the missing workers. "
     "<b>LogisticRegression</b> on letters (26 classes) is the worst case: 1.7x to 1.9x "
     "slower with half the workers, 8x to 10x slower with an eighth.",
-    "For <b>random forests</b> and <b>extra-trees</b>, dropping workers costs less on the "
-    "whole machine than on 86 CPUs (2.4x against 4.7x for extra-trees on ames_housing "
-    "with an eighth of the workers): the last workers of the whole machine bring less.",
 ]
 
 
@@ -202,12 +201,19 @@ def _summary_html(hw_records: list[BenchmarkRecord]) -> str:
     )
 
 
+def _is_current(record: BenchmarkRecord) -> bool:
+    """Forests were first run single-threaded: those records are another benchmark."""
+    algorithm = record.case["algorithm"]
+    is_forest = algorithm["estimator"].startswith(("RandomForest", "ExtraTrees"))
+    return not is_forest or algorithm.get("estimator_params", {}).get("n_jobs") == -1
+
+
 def read_records() -> list[BenchmarkRecord]:
     return hptuning._dedup_latest(
         [
             record
             for record in read_benchmark_records()
-            if matches_source_configs(record.case, SOURCE_CONFIGS)
+            if matches_source_configs(record.case, SOURCE_CONFIGS) and _is_current(record)
         ],
         sweep_point=_point,
     )
