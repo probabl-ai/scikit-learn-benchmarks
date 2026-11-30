@@ -18,6 +18,10 @@ HARDWARE_NAMES = {
     "534824": "High-end Intel Xeon server",
     "d189c4": "NVIDIA L4 VM",
     "7c42d6": "64-core AMD EPYC VM",
+    "255705": "AWS 16-core AMD EPYC VM",
+    "e538f3": "AWS 16-core Graviton4 VM",
+    "96b480": "AWS 64-core AMD EPYC VM",
+    "224382": "AWS 64-core Graviton4 VM",
 }
 
 # So that a machine has the same color on every dashboard.
@@ -30,6 +34,10 @@ HARDWARE_COLORS = {
     "534824": "#2e9e5b",
     "d189c4": "#d1495b",
     "7c42d6": "#c2379a",
+    "255705": "#8a6fbf",
+    "e538f3": "#5f8f3e",
+    "96b480": "#6a3fa0",
+    "224382": "#3d6b22",
 }
 
 GPU_NAMES = {
@@ -57,6 +65,10 @@ HARDWARE_PLATFORMS = {
     "332097": {"linux-64"},
     "d189c4": {"linux-64", "linux-64-cuda-12-9"},
     "7c42d6": {"linux-64"},
+    "255705": {"linux-64"},
+    "e538f3": {"linux-aarch64"},
+    "96b480": {"linux-64"},
+    "224382": {"linux-aarch64"},
 }
 
 # `SOURCE_CONFIGS`/`SOURCE_ENVS` of gen_cross_comparison, which draws on the broad
