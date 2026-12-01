@@ -105,7 +105,7 @@ SYNTHETIC_DATA_FUNCTIONS = {
 
 def generate_synthetic_data(
     function_name: str, generation_kwargs: dict, random_state: int | None = None
-) -> tuple[dict, dict]:
+) -> dict:
     """Generate a synthetic dataset already split into a fixed 50/50 train/test pair.
 
     Samples `2 * n_samples` from the requested sklearn generator, then splits it
@@ -124,14 +124,7 @@ def generate_synthetic_data(
 
     x, y = SYNTHETIC_DATA_FUNCTIONS[function_name](**kwargs)
 
-    data_desc = dict()
-    if function_name in ("make_classification", "make_trees_classification_data"):
-        data_desc["n_classes"] = kwargs.get("n_classes", 2)
-    elif function_name in ("make_circles", "make_moons"):
-        data_desc["n_classes"] = 2
-
     x_train, x_test, y_train, y_test = train_test_split(
         x, y, train_size=n_samples, test_size=n_samples, random_state=kwargs["random_state"]
     )
-    data = {"x_train": x_train, "x_test": x_test, "y_train": y_train, "y_test": y_test}
-    return data, data_desc
+    return {"x_train": x_train, "x_test": x_test, "y_train": y_train, "y_test": y_test}

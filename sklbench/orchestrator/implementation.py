@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from ..codegen import script_record
 from ..config import Case, EstimatorCase, HPTuningCase
 from .commands import run_runner_from_case
 from .env import get_environment_info
@@ -215,6 +216,7 @@ def save_benchmark_record(
     hardware_hash: str,
     software_hash: str,
     system_telemetry: list[dict] | None = None,
+    script: dict | None = None,
 ):
     record_path.parent.mkdir(parents=True, exist_ok=True)
     record = {
@@ -224,6 +226,10 @@ def save_benchmark_record(
         "results": rows,
         "failed_case": failed_case,
     }
+    if script is not None:
+        # Hash of the generated script that ran and what it takes to render
+        # it again (see `sklbench/codegen`).
+        record["script"] = script
     ci_run_url = _github_actions_run_url()
     if ci_run_url is not None:
         record["ci_run_url"] = ci_run_url
@@ -243,7 +249,7 @@ def _load_case_dataset(bench_case: Case) -> tuple[int | None, int | None]:
     if isinstance(bench_case, (EstimatorCase, HPTuningCase)):
         from ..runners.datasets import load_raw_data
 
-        raw_data, _ = load_raw_data(bench_case)
+        raw_data, _ = load_raw_data(bench_case.data)
         x = raw_data.get("x", raw_data.get("x_train"))
     else:
         raise TypeError(f"Unsupported case type: {type(bench_case)!r}")
@@ -358,7 +364,9 @@ def _run_all_cases(
         case_start = time.monotonic()
         case_start_wall = datetime.now(timezone.utc)
         rows = None
+        script = None
         try:
+            script = script_record(bench_case)
             normal_run_start = time.monotonic()
             bench_return_code, rows, failed_case = run_runner_from_case(bench_case)
             normal_run_duration = time.monotonic() - normal_run_start
@@ -372,6 +380,7 @@ def _run_all_cases(
                 system_telemetry=system_monitor.samples_between(
                     case_start_wall, datetime.now(timezone.utc)
                 ),
+                script=script,
             )
             record_saved = True
             if bench_return_code != 0:
@@ -465,6 +474,7 @@ def _run_all_cases(
                     failed_case,
                     hardware_hash,
                     software_hash,
+                    script=script,
                 )
             _log_failed_case(
                 bench_case,
@@ -489,6 +499,7 @@ def _run_all_cases(
                     failed_case,
                     hardware_hash,
                     software_hash,
+                    script=script,
                 )
             _log_failed_case(
                 bench_case,

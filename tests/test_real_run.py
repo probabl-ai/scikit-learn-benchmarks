@@ -9,6 +9,7 @@ import subprocess as sp
 
 import pytest
 
+from sklbench.codegen import render, script_hash
 from sklbench.config import EstimatorCase
 from sklbench.orchestrator import implementation
 from sklbench.reporting.matching import read_all_results, read_failed_records
@@ -96,6 +97,16 @@ def test_each_repeat_of_a_real_run_records_its_seeds(results_dir, monkeypatch):
     (path,) = (results_dir / "records").glob("*.json")
     runs = json.loads(path.read_text())["results"]
     assert [run["random_state"]["data"] for run in runs] == [0, 1, 2]
+
+
+def test_a_record_can_render_again_the_script_that_ran(results_dir, monkeypatch):
+    assert _orchestrate(monkeypatch, [_case(alpha=2.0)], "pypi00") == 0
+
+    (path,) = (results_dir / "records").glob("*.json")
+    record = json.loads(path.read_text())
+    script = render(record["case"], record["script"]["facts"])
+    assert script_hash(script) == record["script"]["sha256"]
+    assert "from sklearn.linear_model import Ridge" in script
 
 
 def test_a_failing_run_is_recorded_and_doesnt_stop_the_next_ones(results_dir, monkeypatch):

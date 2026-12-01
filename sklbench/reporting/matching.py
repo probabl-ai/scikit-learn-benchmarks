@@ -127,6 +127,9 @@ class BenchmarkRecord:
     profile_path: Path | None = None
     failed_case: dict | None = None
     ci_run_url: str | None = None
+    # What `sklbench.reporting.scripts` renders the script of the record from.
+    raw_case: dict | None = None
+    script: dict | None = None
 
     @property
     def implementation(self) -> Implementation:
@@ -183,7 +186,7 @@ class MethodResult:
     def is_sklearnex_fallback(self) -> bool:
         """Whether sklearnex silently fell back to stock scikit-learn for this
         result (no oneDAL acceleration), per `has_onedal_estimator` recorded in
-        `sklbench/runners/estimator/__main__.py`."""
+        `sklbench/runners/script_helpers.py`."""
         if self.implementation.library != "sklearnex":
             return False
         values = self.attributes.get("has_onedal_estimator")
@@ -376,6 +379,8 @@ def read_benchmark_records(path=None) -> list[BenchmarkRecord]:
                 profile_path=profile_path,
                 failed_case=result_file.get("failed_case"),
                 ci_run_url=result_file.get("ci_run_url"),
+                raw_case=result_file["case"],
+                script=result_file.get("script"),
             )
         )
 

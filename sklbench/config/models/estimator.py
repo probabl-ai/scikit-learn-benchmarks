@@ -48,6 +48,14 @@ class Data(Section):
                 )
         return self
 
+    def synthetic_n_classes(self) -> int | None:
+        """Number of classes of generated data, None for the other tasks."""
+        if self.source in ("make_classification", "make_trees_classification_data"):
+            return self.generation_kwargs.get("n_classes", 2)
+        if self.source in ("make_circles", "make_moons"):
+            return 2
+        return None
+
     def name(self, shortened: bool = False) -> str:
         if self.dataset is not None:
             return self.dataset
@@ -90,7 +98,6 @@ class EstimatorCase(BaseCase):
     algorithm: Algorithm
     data: Data
     implementation: Implementation
-    runner_module: str = "sklbench.runners.estimator"
 
     def name(self, shortened: bool = False, separator: str = " ") -> str:
         name_args = [

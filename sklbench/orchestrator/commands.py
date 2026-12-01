@@ -8,13 +8,10 @@ from pathlib import Path
 
 import psutil
 
+from ..codegen import case_facts, render
 from ..config import Case, EstimatorCase, HPTuningCase
 
 
-RUNNER_MODULES = {
-    "estimator": "sklbench.runners.estimator",
-    "hptuning": "sklbench.runners.hptuning",
-}
 PY_SPY_NO_CHILD_PROCESS_ERROR = "Error: No child process (os error 10)"
 
 
@@ -123,18 +120,26 @@ def pin_process_affinity(pid: int, cores: list[int]) -> None:
 
 def generate_runner_command(
     bench_case: Case,
-    case_file: Path,
+    run_dir: Path,
     n_runs: int,
     output_jsonl: Path,
     py_spy_output: Path | None = None,
     cprofile_output: Path | None = None,
 ) -> list[str]:
+    """Writes what the command runs to `run_dir`: the generated script of an
+    estimator case, or the case file handed to the runner module of the
+    other ones."""
+    if isinstance(bench_case, EstimatorCase):
+        script_file = run_dir / "script.py"
+        script_file.write_text(render(bench_case, case_facts(bench_case)), encoding="utf-8")
+        target = [str(script_file)]
+    else:
+        case_file = run_dir / "case.json"
+        case_file.write_text(json.dumps(bench_case.json_dict()), encoding="utf-8")
+        target = ["-m", bench_case.runner_module, "--case-file", str(case_file)]
     runner_command = [
         sys.executable,
-        "-m",
-        bench_case.runner_module,
-        "--case-file",
-        str(case_file),
+        *target,
         "--n-runs",
         str(n_runs),
         "--output-jsonl",
@@ -240,14 +245,10 @@ def _run_runner_once(
     bench_case_dict = bench_case.json_dict()
     with tempfile.TemporaryDirectory(prefix="sklbench-run-") as tmp_dir:
         tmp_path = Path(tmp_dir)
-        case_file = tmp_path / "case.json"
         output_jsonl = tmp_path / "result.jsonl"
-        with case_file.open("w", encoding="utf-8") as fp:
-            json.dump(bench_case_dict, fp)
-
         command = generate_runner_command(
             bench_case,
-            case_file,
+            tmp_path,
             n_runs,
             output_jsonl,
             py_spy_output,

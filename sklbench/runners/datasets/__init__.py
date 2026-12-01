@@ -20,10 +20,9 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from ...config import EstimatorCase
+from ...config import Data
 from .loaders import dataset_loading_functions, load_openml_data
 from .loading import load_from_cache_or_compute
-from ..estimator.loading import estimator_to_task
 from .preprocessing import (
     build_transfer_to_device,
     split_and_preprocess_data,
@@ -34,20 +33,20 @@ from .transformer import convert_subsets, measure_dtype
 
 
 def load_raw_data(
-    bench_case: EstimatorCase, random_state: int | None = None
+    data_params: Data, random_state: int | None = None
 ) -> tuple[dict, dict]:
-    """Fetches or generates the case's raw dataset - the cacheable part of
+    """Fetches or generates a case's raw dataset - the cacheable part of
     loading (see `preprocess_data` for the rest). `random_state` only
     applies to synthetic data. Returns `(raw_data, data_description)`.
     """
-    data_params = bench_case.data
-
     if data_params.generation_kwargs is not None:
-        return generate_synthetic_data(
+        raw_data = generate_synthetic_data(
             function_name=data_params.source,
             generation_kwargs=data_params.generation_kwargs,
             random_state=random_state,
         )
+        n_classes = data_params.synthetic_n_classes()
+        return raw_data, {} if n_classes is None else {"n_classes": n_classes}
 
     data_name = data_params.name(shortened=False)
     data_cache = os.environ.get("SKLBENCH_DATA_CACHE", "data_cache")
@@ -148,7 +147,10 @@ def _shape_desc(data) -> dict:
 
 
 def preprocess_data(
-    bench_case: EstimatorCase,
+    data_params: Data,
+    data_library: str | None,
+    device: str | None,
+    task: str,
     raw_data: dict,
     data_description: dict,
     random_state: int | None = None,
@@ -159,10 +161,11 @@ def preprocess_data(
     measured. `random_state` seeds the train/test split of real datasets.
     Doesn't mutate `raw_data` or `data_description`.
     """
-    data_params = bench_case.data
-
-    if data_params.generation_kwargs is not None:
-        data, description = convert_subsets(bench_case, dict(raw_data), dict(data_description))
+    if "x_train" in raw_data:
+        # Synthetic data comes already split.
+        data, description = convert_subsets(
+            data_params, data_library, device, dict(raw_data), dict(data_description)
+        )
         for subset_name, subset in zip(("x_train", "x_test"), data):
             subset_desc = description[subset_name]
             subset_desc["order"] = subset_desc["order"] or _measure_order(subset)
@@ -173,7 +176,6 @@ def preprocess_data(
         }
         return data, description
 
-    implementation = bench_case.implementation
     dtype_fallbacks = set()
     preprocessing_defaults = data_description.get('preprocessing_defaults', {}).get(
         data_params.preprocessing_kind, {}
@@ -182,26 +184,23 @@ def preprocess_data(
     # A pipeline transformer only ever acts on X, so labels are transferred
     # separately below, with their own dtype (classification forces "int").
     transfer_to_device = build_transfer_to_device(
-        dformat=implementation.data_library,
-        device=implementation.device,
+        dformat=data_library,
+        device=device,
         dtype=data_params.dtype,
         order=data_params.order,
         on_dtype_fallback=dtype_fallbacks.add,
     )
     required_label_dtype = "int" if "n_classes" in data_description else None
     label_transfer_to_device = build_transfer_to_device(
-        dformat=implementation.data_library,
-        device=implementation.device,
+        dformat=data_library,
+        device=device,
         dtype=required_label_dtype or data_params.dtype,
         order=data_params.order,
     )
 
     preprocessing_kwargs = (
         preprocessing_defaults
-        | task_preprocessing_kwargs(
-            data_params.preprocessing_kind,
-            estimator_to_task(bench_case.algorithm.estimator),
-        )
+        | task_preprocessing_kwargs(data_params.preprocessing_kind, task)
         | data_params.preprocessing_kwargs
         | {"transfer_to_device": transfer_to_device}
     )
@@ -223,7 +222,7 @@ def preprocess_data(
     subset_description = dict(data_description)
     for subset_name in ("x_train", "x_test"):
         subset_description[subset_name] = {
-            "format": implementation.data_library,
+            "format": data_library,
             # Real datasets rarely force an order in the config, so fall back
             # to measuring the array actually produced by preprocessing.
             "order": data_params.order or _measure_order(data_dict[subset_name]),

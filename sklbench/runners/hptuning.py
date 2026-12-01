@@ -136,7 +136,7 @@ def _capture_cv_task_times(search: GridSearchCV):
 
 
 def run_hptuning(case: HPTuningCase) -> dict:
-    raw_data, data_description = load_raw_data(case)
+    raw_data, data_description = load_raw_data(case.data)
     n_classes = data_description.get("n_classes")
     hptuning = case.hptuning
 

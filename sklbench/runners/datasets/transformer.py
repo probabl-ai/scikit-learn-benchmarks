@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from ...config import EstimatorCase
+from ...config import Data
 
 logger = logging.getLogger(__name__)
 
@@ -175,7 +175,11 @@ def convert_data(
 
 
 def convert_subsets(
-    bench_case: EstimatorCase, data_dict: dict, data_description: dict
+    data_params: Data,
+    common_data_format: str | None,
+    device: str | None,
+    data_dict: dict,
+    data_description: dict,
 ) -> tuple[tuple, dict]:
     """Common final step for both the synthetic and loaded paths.
 
@@ -184,9 +188,6 @@ def convert_subsets(
     requested (no `implementation.data_library`, no `data.order`/`data.dtype`,
     no per-subset override).
     """
-    data_params = bench_case.data
-    device = bench_case.implementation.device
-    common_data_format = bench_case.implementation.data_library
     common_data_order = data_params.order
     common_data_dtype = data_params.dtype
 

@@ -22,6 +22,7 @@ from dashboards import (
 )
 from sklbench.reporting.envs import read_env, summarize_hardware_env
 from sklbench.reporting.html import BASE_TEMPLATE, HARDWARE_TEMPLATE, render_software_tabs
+from sklbench.reporting.scripts import write_script_pages
 
 
 ABOUT_HTML = """<section class="panel">
@@ -122,6 +123,7 @@ if __name__ == "__main__":
 
     for _, module, _ in DASHBOARDS:
         module.generate(output_dir)
+    write_script_pages(output_dir)
 
     links = "".join(
         f'<tr><td><a href="{href}">{label}</a></td>'

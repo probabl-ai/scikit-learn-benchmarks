@@ -115,7 +115,7 @@ def test_generate_synthetic_data_random_state_is_overridden_by_generation_kwargs
     kwargs = {"n_samples": 50, "n_features": 3}
 
     seeded = [
-        generate_synthetic_data("make_regression", kwargs, random_state=seed)[0]["y_train"]
+        generate_synthetic_data("make_regression", kwargs, random_state=seed)["y_train"]
         for seed in (0, 1)
     ]
     assert not np.array_equal(seeded[0], seeded[1])
@@ -123,7 +123,7 @@ def test_generate_synthetic_data_random_state_is_overridden_by_generation_kwargs
     pinned = [
         generate_synthetic_data(
             "make_regression", kwargs | {"random_state": 3}, random_state=seed
-        )[0]["y_train"]
+        )["y_train"]
         for seed in (0, 1)
     ]
     np.testing.assert_array_equal(pinned[0], pinned[1])

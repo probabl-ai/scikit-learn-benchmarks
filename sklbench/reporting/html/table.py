@@ -21,6 +21,7 @@ from ..matching import (
     BenchmarkRecord, Match, MethodResult, fitted_solver, is_real_dataset,
     significant_metric_difference,
 )
+from ..scripts import script_url
 from ..utils import stable_json, without_keys
 
 
@@ -539,6 +540,15 @@ COLUMNS: list[ColumnSpec | ColumnGroupSpec] = [
         formatter_name="link",
         link_label="JSON",
     ),
+    ColumnSpec(
+        "script link",
+        "script_url",
+        visibility=ColumnVisibility.IF_ANY,
+        header_filter=False,
+        header_sort=False,
+        formatter_name="link",
+        link_label="script",
+    ),
 ]
 
 
@@ -552,6 +562,7 @@ def _base_row(
     profile_url: str | None,
     profile_url_label: str | None,
     json_url: str | None,
+    script_url: str | None,
 ) -> dict:
     row = {
         "comparison_key": comparison_key,
@@ -572,6 +583,7 @@ def _base_row(
         "profile_url": profile_url,
         "profile_url_label": profile_url_label,
         "json_url": json_url,
+        "script_url": script_url,
     }
     for spec in COLUMNS:
         if isinstance(spec, ColumnGroupSpec):
@@ -598,6 +610,7 @@ def _new_row(
         profile_url=_profile_url(result, profile_url_fn),
         profile_url_label=_profile_label(result.record),
         json_url=_record_json_url(result, json_url_fn),
+        script_url=script_url(result.record),
     )
 
 
@@ -632,6 +645,7 @@ def _new_failed_row(
         profile_url=None,
         profile_url_label=None,
         json_url=json_url_fn(record.record_path) if record.record_path else None,
+        script_url=script_url(record),
     )
 
 
