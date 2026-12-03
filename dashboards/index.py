@@ -15,6 +15,7 @@ from dashboards import (
     gen_cross_comparison,
     gen_hardware_parallel_fits,
     gen_hgb_scalability_breakdown,
+    gen_hptuning_n_jobs,
     gen_hptuning_scalability,
     gen_hptuning_strong_scaling,
     gen_hptuning_taskset,
@@ -84,6 +85,7 @@ DASHBOARDS = [
         (gen_hptuning_scalability, "hptuning_scalability.html"),
         (gen_hptuning_taskset, "hptuning_taskset.html"),
         (gen_hptuning_strong_scaling, "hptuning_strong_scaling.html"),
+        (gen_hptuning_n_jobs, "hptuning_n_jobs.html"),
         (gen_hgb_scalability_breakdown, "hgb_scaling.html"),
     ]
 ]
@@ -95,6 +97,7 @@ DASHBOARD_DESCRIPTIONS = {
     "hptuning_scalability.html": "<dfn>Speed-up</dfn> from evaluating search <dfn>candidates</dfn> in parallel.",
     "hptuning_taskset.html": "How a search with <code>n_jobs=-1</code> scales with the CPUs it may use.",
     "hptuning_strong_scaling.html": "How much extra CPUs shorten a search with a fixed number of fits.",
+    "hptuning_n_jobs.html": "Whether a search gets faster with fewer workers than <dfn>logical CPUs</dfn>.",
     "hgb_scaling.html": "Fit time per phase as the thread count grows. This is mostly an investigation for scikit-learn developers.",
 }
 

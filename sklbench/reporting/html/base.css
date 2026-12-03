@@ -643,3 +643,40 @@ ul.compact {
 .sources-table td:nth-child(3) {
   text-align: right;
 }
+
+.n-jobs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.n-jobs-table th,
+.n-jobs-table td {
+  border: 1px solid var(--line-soft);
+  padding: 6px 8px;
+  text-align: right;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.n-jobs-table th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+.n-jobs-table tbody th {
+  text-align: left;
+  white-space: nowrap;
+}
+.n-jobs-table span {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.n-jobs-table .group-start {
+  border-left: 2px solid var(--line);
+}
+.n-jobs-table thead th {
+  text-align: center;
+}
+.n-jobs-table tbody tr:hover {
+  background: var(--surface);
+}
