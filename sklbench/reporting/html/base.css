@@ -671,3 +671,12 @@ ul.compact {
   font-weight: 400;
   color: var(--muted);
 }
+.n-jobs-table .group-start {
+  border-left: 2px solid var(--line);
+}
+.n-jobs-table thead th {
+  text-align: center;
+}
+.n-jobs-table tbody tr:hover {
+  background: var(--surface);
+}
