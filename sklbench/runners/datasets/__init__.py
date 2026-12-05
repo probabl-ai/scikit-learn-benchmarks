@@ -22,21 +22,14 @@ import scipy.sparse as sp
 
 from ...config import Data
 from .loaders import dataset_loading_functions, load_openml_data
-from .loading import load_from_cache_or_compute
-from .preprocessing import (
-    build_transfer_to_device,
-    split_and_preprocess_data,
-    task_preprocessing_kwargs,
-)
+from .loading import load_data_description, load_from_cache_or_compute
 from .synthetic import generate_synthetic_data
-from .transformer import convert_subsets, measure_dtype
 
 
 def load_raw_data(
     data_params: Data, random_state: int | None = None
 ) -> tuple[dict, dict]:
-    """Fetches or generates a case's raw dataset - the cacheable part of
-    loading (see `preprocess_data` for the rest). `random_state` only
+    """Fetches or generates a case's raw dataset. `random_state` only
     applies to synthetic data. Returns `(raw_data, data_description)`.
     """
     if data_params.generation_kwargs is not None:
@@ -75,6 +68,22 @@ def load_raw_data(
     if data_params.n_features is not None:
         raw_data = {**raw_data, "x": _first_features(raw_data["x"], data_params.n_features)}
     return raw_data, data_description
+
+
+def dataset_facts(data_params: Data) -> dict:
+    """What the script of a case needs to know about its real dataset before
+    loading it (see `sklbench/codegen`). Loads the dataset if it is not in
+    the cache yet."""
+    data_name = data_params.name(shortened=False)
+    data_cache = os.environ.get("SKLBENCH_DATA_CACHE", "data_cache")
+    if not os.path.isfile(os.path.join(data_cache, f"{data_name}.json")):
+        load_raw_data(data_params)
+    description = load_data_description(data_cache, data_name)
+    keys = ("default_split", "n_classes", "preprocessing_defaults")
+    facts = {key: description[key] for key in keys if key in description}
+    if os.path.isfile(os.path.join(data_cache, f"{data_name}_x.csr.npz")):
+        facts["sparse"] = True
+    return facts
 
 
 def _first_features(x, n_features: int):
@@ -128,13 +137,6 @@ def _measure_order(data) -> str | None:
     return None
 
 
-def _order_desc(subset_desc: dict) -> dict:
-    """`raw_order` (before preprocessing) and `order` (after) - also copied
-    onto the "preprocessing" desc, whose shape is the raw input's, so that
-    every method's row can show the same "raw->final" layout pair."""
-    return {key: subset_desc[key] for key in ("raw_order", "order")}
-
-
 def _shape_desc(data) -> dict:
     desc = {"samples": data.shape[0]}
     if len(data.shape) == 2:
@@ -144,101 +146,3 @@ def _shape_desc(data) -> dict:
         if n_categorical:
             desc["n_categorical_features"] = n_categorical
     return desc
-
-
-def preprocess_data(
-    data_params: Data,
-    data_library: str | None,
-    device: str | None,
-    task: str,
-    raw_data: dict,
-    data_description: dict,
-    random_state: int | None = None,
-) -> tuple[tuple, dict]:
-    """Splits, encodes and transfers `raw_data` (from `load_raw_data`) to
-    its target library/device/dtype/order. Called fresh on every repeat by
-    `run_case_once` so the preprocessing pipeline itself is part of what's
-    measured. `random_state` seeds the train/test split of real datasets.
-    Doesn't mutate `raw_data` or `data_description`.
-    """
-    if "x_train" in raw_data:
-        # Synthetic data comes already split.
-        data, description = convert_subsets(
-            data_params, data_library, device, dict(raw_data), dict(data_description)
-        )
-        for subset_name, subset in zip(("x_train", "x_test"), data):
-            subset_desc = description[subset_name]
-            subset_desc["order"] = subset_desc["order"] or _measure_order(subset)
-            subset_desc["raw_order"] = _measure_order(raw_data[subset_name])
-        description["preprocessing"] = {
-            **_shape_desc(raw_data["x_train"]),
-            **_order_desc(description["x_train"]),
-        }
-        return data, description
-
-    dtype_fallbacks = set()
-    preprocessing_defaults = data_description.get('preprocessing_defaults', {}).get(
-        data_params.preprocessing_kind, {}
-    )
-
-    # A pipeline transformer only ever acts on X, so labels are transferred
-    # separately below, with their own dtype (classification forces "int").
-    transfer_to_device = build_transfer_to_device(
-        dformat=data_library,
-        device=device,
-        dtype=data_params.dtype,
-        order=data_params.order,
-        on_dtype_fallback=dtype_fallbacks.add,
-    )
-    required_label_dtype = "int" if "n_classes" in data_description else None
-    label_transfer_to_device = build_transfer_to_device(
-        dformat=data_library,
-        device=device,
-        dtype=required_label_dtype or data_params.dtype,
-        order=data_params.order,
-    )
-
-    preprocessing_kwargs = (
-        preprocessing_defaults
-        | task_preprocessing_kwargs(data_params.preprocessing_kind, task)
-        | data_params.preprocessing_kwargs
-        | {"transfer_to_device": transfer_to_device}
-    )
-
-    data_dict = split_and_preprocess_data(
-        raw_data,
-        split_kwargs=data_params.split_kwargs,
-        default_split=data_description.get('default_split'),
-        preprocessing_kind=data_params.preprocessing_kind,
-        preprocessing_kwargs=preprocessing_kwargs,
-        random_state=random_state,
-    )
-
-    if data_dict["y_train"] is not None:
-        data_dict["y_train"] = label_transfer_to_device.fit_transform(data_dict["y_train"])
-        data_dict["y_test"] = label_transfer_to_device.transform(data_dict["y_test"])
-
-    raw_order = _measure_order(raw_data["x"])
-    subset_description = dict(data_description)
-    for subset_name in ("x_train", "x_test"):
-        subset_description[subset_name] = {
-            "format": data_library,
-            # Real datasets rarely force an order in the config, so fall back
-            # to measuring the array actually produced by preprocessing.
-            "order": data_params.order or _measure_order(data_dict[subset_name]),
-            "raw_order": raw_order,
-            "dtype": data_params.dtype,
-            "measured_dtype": measure_dtype(data_dict[subset_name]),
-            **_shape_desc(data_dict[subset_name]),
-        }
-        if dtype_fallbacks:
-            (subset_description[subset_name]["dtype_fallback_from"],) = dtype_fallbacks
-    subset_description["preprocessing"] = {
-        **_shape_desc(raw_data["x"]),
-        **_order_desc(subset_description["x_train"]),
-    }
-
-    return (
-        tuple(data_dict[name] for name in ["x_train", "x_test", "y_train", "y_test"]),
-        subset_description,
-    )

@@ -12,9 +12,11 @@ from typing import Any
 
 import joblib
 import numpy as np
+import pandas as pd
 
 from ..config import Data
-from .datasets import load_raw_data, preprocess_data
+from .datasets import _measure_order, _shape_desc, load_raw_data
+from .datasets.transformer import measure_dtype
 from .estimator.loading import capture_sklearnex_dispatch_log, sklearnex_used_onedal
 from .estimator.metrics import get_subset_metrics_of_estimator
 
@@ -163,47 +165,59 @@ def _collect_model_attributes(estimator) -> dict[str, Any]:
     return attributes
 
 
-def load_data(**data_fields) -> tuple[dict, dict]:
-    """The real dataset selected by `data_fields` (fields of a case's `data`
-    section) and its description."""
-    return load_raw_data(Data(**data_fields))
+def load_data(**data_fields) -> tuple:
+    """`(X, y)` of the real dataset selected by `data_fields` (fields of a
+    case's `data` section), downloaded once and then read from the cache."""
+    raw_data, _ = load_raw_data(Data(**data_fields))
+    return raw_data["x"], raw_data["y"]
 
 
-def preprocess(
-    raw_data: dict | list,
-    data_description: dict,
+def describe_data(
+    X_raw,
+    X_train,
+    X_test,
     *,
-    task: str,
-    random_state: int | None = None,
-    data_library: str | None = None,
-    device: str | None = None,
-    **data_fields,
-) -> tuple[tuple, dict]:
-    """Splits and encodes a real dataset (`raw_data` from `load_data`), then
-    transfers the data to its target library, device, dtype and order.
-    Generated data comes already split, as returned by `train_test_split`.
-    Returns the `(X_train, X_test, y_train, y_test)` subsets and what
-    `Recorder.write` records about them."""
-    if not isinstance(raw_data, dict):
-        raw_data = dict(zip(("x_train", "x_test", "y_train", "y_test"), raw_data))
-    subsets, description = preprocess_data(
-        Data(**data_fields),
-        data_library,
-        device,
-        task,
-        raw_data,
-        data_description,
-        random_state=random_state,
-    )
-    data_desc = {
-        "preprocessing": dict(description["preprocessing"]),
-        "fit": dict(description["x_train"]),
-        "predict": dict(description["x_test"]),
+    format: str | None = None,
+    order: str | None = None,
+    dtype: str | None = None,
+    n_classes: int | None = None,
+    dtype_fallback_from: str | None = None,
+    float64_unsupported: bool = False,
+) -> dict:
+    """What `Recorder.write` records about the data: the shapes, layouts and
+    dtypes measured on `X_raw` (before preprocessing) and on the subsets
+    given to the estimator, next to the `format`, `order` and `dtype` the
+    case asked for.
+
+    `float64_unsupported` is for a device without float64, when the script
+    can't tell whether the data was float64."""
+    raw_order = _measure_order(X_raw)
+    if float64_unsupported and measure_dtype(X_train) == "float32":
+        raw_dtypes = X_raw.dtypes if isinstance(X_raw, pd.DataFrame) else [X_raw.dtype]
+        if np.result_type(*raw_dtypes) == np.float64:
+            dtype_fallback_from = "float64"
+
+    data_desc = {}
+    for step, subset in (("fit", X_train), ("predict", X_test)):
+        data_desc[step] = {
+            "format": format,
+            "order": order or _measure_order(subset),
+            "raw_order": raw_order,
+            "dtype": dtype,
+            "measured_dtype": measure_dtype(subset),
+            **_shape_desc(subset),
+        }
+        if dtype_fallback_from is not None:
+            data_desc[step]["dtype_fallback_from"] = dtype_fallback_from
+    data_desc["preprocessing"] = {
+        **_shape_desc(X_raw),
+        "raw_order": raw_order,
+        "order": data_desc["fit"]["order"],
     }
-    if "n_classes" in description:
+    if n_classes is not None:
         for step_desc in data_desc.values():
-            step_desc["n_classes"] = description["n_classes"]
-    return subsets, data_desc
+            step_desc["n_classes"] = n_classes
+    return data_desc
 
 
 def quality_metrics(task: str, model, X_train, y_train, X_test, y_test) -> dict:
