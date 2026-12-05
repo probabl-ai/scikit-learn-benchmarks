@@ -16,7 +16,7 @@ from typing import Any
 from ..codegen import script_record
 from ..config import Case, EstimatorCase, HPTuningCase
 from .commands import run_runner_from_case
-from .env import get_environment_info
+from .env import benchmark_repo_commit, get_environment_info
 from .system_monitor import SystemMonitor
 
 logger = logging.getLogger(__name__)
@@ -367,6 +367,8 @@ def _run_all_cases(
         script = None
         try:
             script = script_record(bench_case)
+            if script is not None:
+                script["repository"] = benchmark_repo_commit()
             normal_run_start = time.monotonic()
             bench_return_code, rows, failed_case = run_runner_from_case(bench_case)
             normal_run_duration = time.monotonic() - normal_run_start

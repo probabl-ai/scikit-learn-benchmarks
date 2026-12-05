@@ -2,6 +2,7 @@
 
 import ast
 from datetime import datetime
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -82,8 +83,25 @@ def test_a_script_page_says_whether_it_shows_the_script_that_ran(tmp_path):
     write_script_pages(tmp_path)
 
     for status, url in urls.items():
-        page = (tmp_path / url).read_text()
+        page = (tmp_path / url.split("#")[0]).read_text()
         assert BANNERS[status] in page and "Ridge" in page
+
+
+def test_a_script_link_carries_the_environment_and_commit_of_its_record(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    envs = tmp_path / "results" / "software-envs"
+    envs.mkdir(parents=True)
+    (envs / "software.json").write_text('{"pixi_environment_name": "sklearn-mkl"}')
+    case = _case(alpha=2.0).json_dict()
+    script = {"sha256": "any", "facts": FACTS}
+    repository = {"commit": "0123abc", "dirty": False}
+
+    old, new = script_url(_record(case)), script_url(_record(case, script=script | {"repository": repository}))
+
+    assert parse_qs(urlsplit(old).fragment) == {"env": ["sklearn-mkl"]}
+    assert parse_qs(urlsplit(new).fragment) == {"env": ["sklearn-mkl"], "commit": ["0123abc"]}
+    write_script_pages(tmp_path)
+    assert (tmp_path / urlsplit(new).path).is_file()
 
 
 def test_records_without_facts_get_the_facts_of_a_run(monkeypatch):

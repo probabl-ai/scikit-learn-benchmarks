@@ -9,6 +9,7 @@ from html import escape
 import inspect
 import json
 from pathlib import Path
+from urllib.parse import urlencode
 
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
@@ -18,6 +19,7 @@ from ..codegen import format_scripts, render_unformatted, script_hash
 from ..codegen.facts import public_module
 from ..config import Case, EstimatorCase, validate_case
 from ..runners.estimator.loading import wrapped_estimators
+from .envs import read_env
 from .matching import BenchmarkRecord
 
 SCRIPTS_DIR = "scripts"
@@ -109,6 +111,23 @@ def script_status(script: str, recorded_hash: str | None) -> str:
     return "ran" if script_hash(script) == recorded_hash else "changed"
 
 
+def _run_parameters(record: BenchmarkRecord) -> dict:
+    """What the commands of a script page depend on, besides the script."""
+    parameters = {}
+    try:
+        env = read_env("software", record.software_hash).get("pixi_environment_name")
+    except FileNotFoundError:
+        env = None
+    if env:
+        parameters["env"] = env
+    repository = (record.script or {}).get("repository")
+    if repository:
+        parameters["commit"] = repository["commit"]
+        if repository["dirty"]:
+            parameters["dirty"] = 1
+    return parameters
+
+
 def script_url(record: BenchmarkRecord | None) -> str | None:
     """Link to the script page of `record`, relative to the root of the site.
     The page itself is written by `write_script_pages`."""
@@ -122,7 +141,10 @@ def script_url(record: BenchmarkRecord | None) -> str | None:
     # Records share a page when it would say the same thing.
     name = f"{script_hash(f'{recorded_hash} {script}')[:16]}.html"
     _pages[name] = (title, script, recorded_hash)
-    return f"{SCRIPTS_DIR}/{name}"
+    # In the fragment, read by `_PAGE_JS`: one page per environment and
+    # commit would multiply the pages of the site.
+    parameters = urlencode(_run_parameters(record))
+    return f"{SCRIPTS_DIR}/{name}" + (f"#{parameters}" if parameters else "")
 
 
 _FORMATTER = HtmlFormatter(style="default")
@@ -136,6 +158,7 @@ _PAGE = """<!doctype html>
   <title>{title}</title>
   <link rel="icon" type="image/svg+xml" href="{favicon_href}">
   <link href="style.css" rel="stylesheet">
+  <script src="page.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -147,11 +170,19 @@ _PAGE = """<!doctype html>
   <main>
   <div class="page-row"><section class="panel">
     <p>{banner}</p>
-    <p>To run it, save it as <code>script.py</code> in a checkout of
-    <a href="https://github.com/probabl-ai/scikit-learn-benchmarks">the benchmark repository</a>
-    and run <code>pixi run -e ENV python script.py</code>, with the pixi
-    environment of the result as <code>ENV</code>. It prints the times of
-    each repeat.</p>
+    <p>To run it in the environment of the result, save it as
+    <code>script.py</code> and run it from a checkout of the benchmark
+    repository. It prints the times of each repeat.</p>
+    <pre class="run-commands">git clone --filter=blob:none https://github.com/probabl-ai/scikit-learn-benchmarks
+cd scikit-learn-benchmarks
+<span id="checkout" hidden>git checkout <span id="commit"></span>
+</span>pixi run -e <span id="env">ENV</span> python /path/to/script.py</pre>
+    <p id="env-note"><code>ENV</code> is the pixi environment of the result.</p>
+    <p id="commit-note" hidden>The commit of the run was not recorded: the
+    latest versions of the repository and of its environments may differ
+    from the ones of the run.</p>
+    <p id="dirty-note" hidden>The run had uncommitted changes on top of this
+    commit.</p>
     {code}
   </section></div>
   </main>
@@ -159,7 +190,25 @@ _PAGE = """<!doctype html>
 </html>
 """
 
+# Fills the commands with the environment and commit of the result the
+# page was opened from.
+_PAGE_JS = """
+const parameters = new URLSearchParams(location.hash.slice(1));
+const show = (id, shown) => { document.getElementById(id).hidden = !shown; };
+if (parameters.has("env")) {
+  document.getElementById("env").textContent = parameters.get("env");
+  show("env-note", false);
+  show("commit-note", !parameters.has("commit"));
+}
+if (parameters.has("commit")) {
+  document.getElementById("commit").textContent = parameters.get("commit");
+  show("checkout", true);
+  show("dirty-note", parameters.has("dirty"));
+}
+"""
+
 _CODE_CSS = """
+.run-commands { overflow-x: auto; font-size: 13px; line-height: 1.5; }
 .highlight { background: none; }
 .highlight pre { overflow-x: auto; font-size: 13px; line-height: 1.5; }
 """
@@ -184,6 +233,7 @@ def write_script_pages(output_dir: Path) -> None:
     scripts_dir.mkdir(parents=True, exist_ok=True)
     style = BASE_CSS + _FORMATTER.get_style_defs(".highlight") + _CODE_CSS
     (scripts_dir / "style.css").write_text(style, encoding="utf-8")
+    (scripts_dir / "page.js").write_text(_PAGE_JS, encoding="utf-8")
     scripts = format_scripts([script for _, script, _ in _pages.values()])
     for (name, (title, _, recorded_hash)), script in zip(_pages.items(), scripts):
         page = _page_html(title, script, script_status(script, recorded_hash))

@@ -30,12 +30,14 @@ The templates (`sklbench/codegen/templates/`) write each statement on one
 line, and `ruff format` wraps them. ruff is pinned in `pixi.toml` so that a
 script is formatted the same way in every environment.
 
-The record of a run keeps the hash of its script and the `facts` needed to
-render it again (see `sklbench/codegen/facts.py`). The "script" link of the
+The record of a run keeps the hash of its script, the `facts` needed to
+render it again (see `sklbench/codegen/facts.py`) and the commit of this
+repository. The "script" link of the
 "Detailed results" tables of the dashboards opens the script rendered again
 from the record (`sklbench/reporting/scripts.py`), and says whether it is the
 one that ran: its hash differs after a change of the templates or of the ruff
-version.
+version. The page also gives the commands to run the script in the
+environment of the result: the commit to check out and the pixi environment.
 
 ## Other cases: runner modules
 
