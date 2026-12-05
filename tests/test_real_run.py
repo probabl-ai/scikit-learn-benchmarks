@@ -73,8 +73,8 @@ def test_real_runs_reach_the_dashboards_with_their_own_times(results_dir, monkey
     assert _orchestrate(monkeypatch, [_case()], "pypi00") == 0
     assert _orchestrate(monkeypatch, [_case()], "mkl000") == 0
 
+    # No preprocessing step: the generated data is used as is.
     assert {(result.method, len(result.times)) for result in read_all_results()} == {
-        ("preprocessing", 3),
         ("fit", 3),
         ("predict", 3),
     }

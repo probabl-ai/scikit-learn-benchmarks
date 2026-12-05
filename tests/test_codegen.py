@@ -51,7 +51,9 @@ def test_every_estimator_case_gets_a_script_with_its_own_parameters(monkeypatch,
     ]
     assert cases
 
-    scripts = format_scripts([render_unformatted(case, FACTS) for case in cases])
+    # The facts of the datasets and of the environment, as for an old record.
+    facts = [guess_facts(case, [], sklearn_version="1.9.1") | FACTS for case in cases]
+    scripts = format_scripts([render_unformatted(*pair) for pair in zip(cases, facts)])
     for case, script in zip(cases, scripts):
         compile(script, "script.py", "exec")
         keywords = _model_keywords(script, case.algorithm.estimator)

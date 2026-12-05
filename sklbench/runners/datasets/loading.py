@@ -151,4 +151,7 @@ def load_from_cache_or_compute(
         if categorical_columns:
             data_desc["categorical_columns"] = categorical_columns
         save_data_description(data_desc, data_cache, data_name)
+        # Same containers as on the next loads (the cache turns a 2D array
+        # into a DataFrame): the generated scripts rely on them.
+        data = load_data_from_cache(data_cache, data_name, categorical_columns)
     return data, data_desc

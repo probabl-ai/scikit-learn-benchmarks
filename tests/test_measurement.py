@@ -7,14 +7,21 @@ import time
 import types
 
 import numpy as np
+import pandas as pd
 import pytest
+import sklearn
 import sklearn.datasets
 
 from sklbench.codegen import render
 from sklbench.config import EstimatorCase
-from sklbench.runners import script_helpers
-from sklbench.runners.datasets import load_raw_data
-from sklbench.runners.datasets.preprocessing import split_data
+from sklbench.config.models.estimator import Data
+from sklbench.runners.datasets import dataset_facts, load_raw_data
+from sklbench.runners.datasets.loaders import dataset_loading_functions
+from sklbench.runners.datasets.preprocessing import (
+    split_and_preprocess_data,
+    split_data,
+    task_preprocessing_kwargs,
+)
 
 
 GENERATION = {"n_samples": 300, "n_features": 4}
@@ -28,7 +35,7 @@ def _case(implementation=None, generation_kwargs=GENERATION, **estimator_params)
     )
 
 
-def _run_script(monkeypatch, tmp_path, case, estimator_class, n_runs=1):
+def _run_script(monkeypatch, tmp_path, case, estimator_class, n_runs=1, **other_facts):
     """Runs the generated script of `case` in this process, with
     `estimator_class` in place of the benchmarked estimator."""
     module = types.ModuleType("fake_estimators")
@@ -37,6 +44,7 @@ def _run_script(monkeypatch, tmp_path, case, estimator_class, n_runs=1):
     facts = {
         "estimator_module": "fake_estimators",
         "accepts_random_state": "random_state" in estimator_class.__init__.__code__.co_varnames,
+        **other_facts,
     }
     output = tmp_path / "result.jsonl"
     monkeypatch.setattr(
@@ -46,7 +54,7 @@ def _run_script(monkeypatch, tmp_path, case, estimator_class, n_runs=1):
     return [json.loads(line) for line in output.read_text().splitlines()]
 
 
-def _subsets(monkeypatch, tmp_path, case, repeat=0):
+def _subsets(monkeypatch, tmp_path, case, repeat=0, **other_facts):
     """What the script of `case` hands to the estimator on `repeat`."""
     seen = []
 
@@ -63,7 +71,7 @@ def _subsets(monkeypatch, tmp_path, case, repeat=0):
                 seen[-1][1] = x
             return np.zeros(len(x))
 
-    _run_script(monkeypatch, tmp_path, case, Spy, n_runs=repeat + 1)
+    _run_script(monkeypatch, tmp_path, case, Spy, n_runs=repeat + 1, **other_facts)
     return seen[repeat]
 
 
@@ -84,23 +92,26 @@ def test_times_only_cover_what_they_are_named_after(monkeypatch, tmp_path):
             clock[0] += 3
             return np.zeros(len(x))
 
-    real_generate, real_preprocess = sklearn.datasets.make_regression, script_helpers.preprocess
+    real_generate, real_convert = sklearn.datasets.make_regression, np.ascontiguousarray
 
     def slow_generate(*args, **kwargs):
         clock[0] += 11
         return real_generate(*args, **kwargs)
 
-    def slow_preprocess(*args, **kwargs):
+    def slow_convert(*args, **kwargs):
         clock[0] += 5
-        return real_preprocess(*args, **kwargs)
+        return real_convert(*args, **kwargs)
 
     monkeypatch.setattr(time, "perf_counter", lambda: clock[0])
     monkeypatch.setattr(sklearn.datasets, "make_regression", slow_generate)
-    monkeypatch.setattr(script_helpers, "preprocess", slow_preprocess)
+    monkeypatch.setattr(np, "ascontiguousarray", slow_convert)
+    case = _case()
+    case.data.dtype = "float32"
 
-    (row,) = _run_script(monkeypatch, tmp_path, _case(), SlowEstimator)
+    (row,) = _run_script(monkeypatch, tmp_path, case, SlowEstimator)
 
-    assert row["time_ms"] == {"preprocessing": 5000, "fit": 7000, "predict": 3000}
+    # One conversion per subset.
+    assert row["time_ms"] == {"preprocessing": 4 * 5000, "fit": 7000, "predict": 3000}
 
 
 def test_every_implementation_gets_the_same_data(monkeypatch, tmp_path):
@@ -147,6 +158,62 @@ def test_each_repeat_gets_its_own_seed_unless_the_case_sets_one(monkeypatch, tmp
     assert seeds(_case()) == ([0, 1, 2], [0, 1, 2], 3)
     pinned = _case(generation_kwargs={**GENERATION, "random_state": 7}, random_state=5)
     assert seeds(pinned) == ([5, 5, 5], [7, 7, 7], 1)
+
+
+def test_the_estimator_gets_the_dtype_and_order_of_the_case(monkeypatch, tmp_path):
+    case = _case()
+    case.data.dtype, case.data.order = "float32", "F"
+
+    x_train, x_test, y_train = _subsets(monkeypatch, tmp_path, case)
+
+    for subset in (x_train, x_test, y_train):
+        assert subset.dtype == np.float32 and subset.flags.f_contiguous
+
+
+@pytest.fixture
+def mixed_dataset(monkeypatch, tmp_path):
+    """A real dataset named "mixed", with categorical and numeric columns and
+    missing values in both."""
+    rng = np.random.default_rng(0)
+    n_samples = 300
+    area = rng.normal(100, 30, n_samples)
+    area[rng.random(n_samples) < 0.1] = np.nan
+    x = pd.DataFrame({
+        "zone": pd.Categorical(rng.choice(["a", "b", "c", None], n_samples)),
+        "area": area,
+        "year": rng.integers(1900, 2020, n_samples).astype(float),
+    })
+    description = {"default_split": {"test_size": 0.25, "random_state": 3}}
+    loader = lambda raw_data_cache: ({"x": x, "y": rng.normal(size=n_samples)}, dict(description))
+    monkeypatch.setitem(dataset_loading_functions, "mixed", loader)
+    monkeypatch.setenv("SKLBENCH_DATA_CACHE", str(tmp_path / "data_cache"))
+
+
+@pytest.mark.parametrize("kind", [None, "trees", "linear", "hgb"])
+def test_a_search_and_a_single_fit_preprocess_the_same_way(monkeypatch, tmp_path, mixed_dataset, kind):
+    """The script spells out its preprocessing, the search runner builds it
+    from `PREPROCESSORS`."""
+    case = _case()
+    case.data = Data(dataset="mixed", preprocessing_kind=kind)
+    facts = {
+        "dataset": dataset_facts(case.data),
+        "sklearn_version": [int(part) for part in sklearn.__version__.split(".")[:2]],
+    }
+
+    x_train, x_test, y_train = _subsets(monkeypatch, tmp_path, case, repeat=1, **facts)
+
+    raw, description = load_raw_data(case.data)
+    search = split_and_preprocess_data(
+        raw,
+        default_split=description["default_split"],
+        preprocessing_kind=kind,
+        preprocessing_kwargs=task_preprocessing_kwargs(kind, "regression"),
+        random_state=1,
+    )
+    assert len(x_train) == 225
+    np.testing.assert_array_equal(y_train, search["y_train"])
+    for subset, other in ((x_train, search["x_train"]), (x_test, search["x_test"])):
+        pd.testing.assert_frame_equal(pd.DataFrame(subset), pd.DataFrame(other))
 
 
 @pytest.mark.parametrize("split_kwargs", [None, {"test_size": 0.3}])
