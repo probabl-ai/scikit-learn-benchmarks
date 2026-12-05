@@ -1,0 +1,60 @@
+# {{ title }}
+{% if source_config %}
+# Generated from {{ source_config }} by `python -m sklbench.codegen`.
+{% endif %}
+import gc
+from time import perf_counter
+
+{% for group in imports %}
+{% for line in group %}
+{{ line }}
+{% endfor %}
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}
+{% if config_module %}
+
+{{ set_config }}
+{% endif %}
+
+with Recorder.from_argv(n_runs={{ n_runs }}) as recorder:
+{% if not synthetic %}
+    {{ load }}
+
+{% endif %}
+    for repeat in recorder.repeats():
+{% if synthetic %}
+        # As many samples to predict on as to fit on.
+        {{ generate }}
+        {{ split }}
+        del X, y
+{% endif %}
+        gc.collect()
+
+        tic = perf_counter()
+        {{ preprocess }}
+        preprocessing_time = perf_counter() - tic
+
+        {{ model }}
+{% if watch_sklearnex_dispatch %}
+        recorder.watch_sklearnex_dispatch()
+{% endif %}
+
+        tic = perf_counter()
+        model.fit(X_train, y_train)
+        fit_time = perf_counter() - tic
+
+        tic = perf_counter()
+        model.predict(X_test)
+        predict_time = perf_counter() - tic
+
+        recorder.write(
+            model,
+            times={"preprocessing": preprocessing_time, "fit": fit_time, "predict": predict_time},
+            metrics=quality_metrics({{ task }}, model, X_train, y_train, X_test, y_test),
+            data_desc=data_desc,
+            seeds={{ seeds }},
+        )
+        # Not kept alive while the next repeat prepares its data.
+        del {{ "split, " if synthetic }}X_train, X_test, y_train, y_test, model

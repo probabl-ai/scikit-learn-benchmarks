@@ -7,6 +7,7 @@ from typing import Any
 from sklearn.base import BaseEstimator
 
 from ...config import Implementation
+from .tasks import estimator_to_task  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
@@ -118,32 +119,6 @@ def get_module_members(
             functions_map = merge_maps(functions_map, sub_functions_map)
 
     return classes_map, functions_map
-
-
-TASK_TO_ESTIMATOR_SUFFIXES = {
-    "classification": ["Classifier", "LogisticRegression", "SVC"],
-    "regression": [
-        "Regressor",
-        "LinearRegression",
-        "Ridge",
-        "Lasso",
-        "ElasticNet",
-        "SVR",
-    ],
-    "clustering": ["DBSCAN", "KMeans"],
-    "decomposition": ["PCA"],
-    "manifold": ["TSNE"],
-    "search": ["NearestNeighbors"],
-    "utility": ["BasicStatistics", "Covariance"],
-}
-
-
-def estimator_to_task(estimator_name: str) -> str:
-    """Maps estimator name to machine learning task based on listed estimator postfixes"""
-    for task, postfixes_list in TASK_TO_ESTIMATOR_SUFFIXES.items():
-        if any(estimator_name.endswith(postfix) for postfix in postfixes_list):
-            return task
-    return "unknown"
 
 
 wrapped_estimators = {

@@ -1,38 +1,81 @@
 """What a benchmark repeat measures, and on which data. Timings are only comparable
 if these hold, and a dashboard can't tell when they don't."""
 
+import json
+import sys
+import time
+import types
+
 import numpy as np
 import pytest
+import sklearn.datasets
 
+from sklbench.codegen import render
 from sklbench.config import EstimatorCase
-from sklbench.runners.datasets import load_raw_data, preprocess_data
+from sklbench.runners import script_helpers
+from sklbench.runners.datasets import load_raw_data
 from sklbench.runners.datasets.preprocessing import split_data
-from sklbench.runners.estimator import __main__ as runner
 
 
 GENERATION = {"n_samples": 300, "n_features": 4}
 
 
-def _case(implementation=None, generation_kwargs=GENERATION):
+def _case(implementation=None, generation_kwargs=GENERATION, **estimator_params):
     return EstimatorCase(
-        algorithm={"estimator": "Ridge"},
+        algorithm={"estimator": "Ridge", "estimator_params": estimator_params},
         data={"source": "make_regression", "generation_kwargs": generation_kwargs},
         implementation=implementation or {"library": "sklearn"},
     )
 
 
-def _subsets(case, repeat=0):
-    raw, description = load_raw_data(case, random_state=repeat)
-    (x_train, x_test, y_train, y_test), _ = preprocess_data(case, raw, description, random_state=repeat)
-    return x_train, x_test, y_train, y_test
+def _run_script(monkeypatch, tmp_path, case, estimator_class, n_runs=1):
+    """Runs the generated script of `case` in this process, with
+    `estimator_class` in place of the benchmarked estimator."""
+    module = types.ModuleType("fake_estimators")
+    setattr(module, case.algorithm.estimator, estimator_class)
+    monkeypatch.setitem(sys.modules, "fake_estimators", module)
+    facts = {
+        "estimator_module": "fake_estimators",
+        "accepts_random_state": "random_state" in estimator_class.__init__.__code__.co_varnames,
+    }
+    output = tmp_path / "result.jsonl"
+    monkeypatch.setattr(
+        sys, "argv", ["script.py", "--n-runs", str(n_runs), "--output-jsonl", str(output)]
+    )
+    exec(compile(render(case, facts), "script.py", "exec"), {"__name__": "__main__"})
+    return [json.loads(line) for line in output.read_text().splitlines()]
 
 
-def test_times_only_cover_what_they_are_named_after(monkeypatch):
+def _subsets(monkeypatch, tmp_path, case, repeat=0):
+    """What the script of `case` hands to the estimator on `repeat`."""
+    seen = []
+
+    class Spy:
+        def __init__(self, random_state=None):
+            pass
+
+        def fit(self, x, y):
+            seen.append([x, None, y])
+            return self
+
+        def predict(self, x):
+            if seen[-1][1] is None:
+                seen[-1][1] = x
+            return np.zeros(len(x))
+
+    _run_script(monkeypatch, tmp_path, case, Spy, n_runs=repeat + 1)
+    return seen[repeat]
+
+
+def test_times_only_cover_what_they_are_named_after(monkeypatch, tmp_path):
     """With a clock that only moves inside each step, including the quality metrics
     that call `predict` again after it was timed."""
     clock = [0.0]
 
     class SlowEstimator:
+        def __init__(self, random_state=None):
+            pass
+
         def fit(self, x, y):
             clock[0] += 7
             return self
@@ -41,50 +84,69 @@ def test_times_only_cover_what_they_are_named_after(monkeypatch):
             clock[0] += 3
             return np.zeros(len(x))
 
-    real_preprocess = runner.preprocess_data
+    real_generate, real_preprocess = sklearn.datasets.make_regression, script_helpers.preprocess
+
+    def slow_generate(*args, **kwargs):
+        clock[0] += 11
+        return real_generate(*args, **kwargs)
 
     def slow_preprocess(*args, **kwargs):
         clock[0] += 5
         return real_preprocess(*args, **kwargs)
 
-    monkeypatch.setattr(runner, "perf_counter", lambda: clock[0])
-    monkeypatch.setattr(runner, "preprocess_data", slow_preprocess)
-    case = _case()
-    raw, description = load_raw_data(case, random_state=0)
+    monkeypatch.setattr(time, "perf_counter", lambda: clock[0])
+    monkeypatch.setattr(sklearn.datasets, "make_regression", slow_generate)
+    monkeypatch.setattr(script_helpers, "preprocess", slow_preprocess)
 
-    row = runner.run_case_once(case, SlowEstimator(), raw, description, data_random_state=0)
+    (row,) = _run_script(monkeypatch, tmp_path, _case(), SlowEstimator)
 
     assert row["time_ms"] == {"preprocessing": 5000, "fit": 7000, "predict": 3000}
 
 
-def test_every_implementation_gets_the_same_data():
-    sklearn = _subsets(_case())
-    sklearnex = _subsets(_case({"library": "sklearnex", "device": "cpu"}))
+def test_every_implementation_gets_the_same_data(monkeypatch, tmp_path):
+    reference = _subsets(monkeypatch, tmp_path, _case(), repeat=1)
+    sklearnex_case = _case({"library": "sklearnex", "device": "cpu"})
+    sklearnex = _subsets(monkeypatch, tmp_path, sklearnex_case, repeat=1)
+    # A search and a single fit must be comparable too.
+    raw, _ = load_raw_data(_case().data, random_state=1)
+    search = [raw[name] for name in ("x_train", "x_test", "y_train")]
 
-    for subset, other in zip(sklearn, sklearnex):
-        np.testing.assert_array_equal(subset, other)
-
-
-def test_repeats_differ_but_are_reproducible():
-    first = _subsets(_case(), repeat=0)
-
-    np.testing.assert_array_equal(first[0], _subsets(_case(), repeat=0)[0])
-    assert not np.array_equal(first[0], _subsets(_case(), repeat=1)[0])
+    for other in (sklearnex, search):
+        for subset, other_subset in zip(reference, other):
+            np.testing.assert_array_equal(subset, other_subset)
 
 
-def test_each_repeat_gets_its_own_seed_unless_the_case_sets_one():
-    case = _case()
-    assert {runner.data_random_state_for_repeat(case, repeat) for repeat in range(3)} == {0, 1, 2}
-    pinned = _case(generation_kwargs={**GENERATION, "random_state": 7})
-    assert {runner.data_random_state_for_repeat(pinned, repeat) for repeat in range(3)} == {7}
+def test_repeats_differ_but_are_reproducible(monkeypatch, tmp_path):
+    first = _subsets(monkeypatch, tmp_path, _case(), repeat=0)
 
+    np.testing.assert_array_equal(first[0], _subsets(monkeypatch, tmp_path, _case(), repeat=0)[0])
+    assert not np.array_equal(first[0], _subsets(monkeypatch, tmp_path, _case(), repeat=1)[0])
+
+
+def test_each_repeat_gets_its_own_seed_unless_the_case_sets_one(monkeypatch, tmp_path):
     class Model:
         def __init__(self, random_state=None):
-            pass
+            self.seed_ = random_state
 
-    seeds = {runner.estimator_params_for_repeat(Model, {}, repeat)["random_state"] for repeat in range(3)}
-    assert seeds == {0, 1, 2}
-    assert runner.estimator_params_for_repeat(Model, {"random_state": 7}, 2) == {"random_state": 7}
+        def fit(self, x, y):
+            self.n_train_ = len(x)
+            self.first_value_ = float(x[0, 0])
+            return self
+
+        def predict(self, x):
+            return np.zeros(len(x))
+
+    def seeds(case):
+        rows = _run_script(monkeypatch, tmp_path, case, Model, n_runs=3)
+        # What the estimator and the data really got, then what the record says.
+        got = [row["attributes"]["seed"] for row in rows]
+        datasets = {row["attributes"]["first_value"] for row in rows}
+        assert got == [row["random_state"]["estimator"] for row in rows]
+        return got, [row["random_state"]["data"] for row in rows], len(datasets)
+
+    assert seeds(_case()) == ([0, 1, 2], [0, 1, 2], 3)
+    pinned = _case(generation_kwargs={**GENERATION, "random_state": 7}, random_state=5)
+    assert seeds(pinned) == ([5, 5, 5], [7, 7, 7], 1)
 
 
 @pytest.mark.parametrize("split_kwargs", [None, {"test_size": 0.3}])
@@ -101,7 +163,7 @@ def test_train_and_test_partition_the_data(split_kwargs):
     np.testing.assert_array_equal(split["x_train"].ravel(), split["y_train"])
 
 
-def test_synthetic_train_and_test_share_no_rows():
-    x_train, x_test, _, _ = _subsets(_case())
+def test_synthetic_train_and_test_share_no_rows(monkeypatch, tmp_path):
+    x_train, x_test, _ = _subsets(monkeypatch, tmp_path, _case())
 
     assert not {tuple(row) for row in x_train} & {tuple(row) for row in x_test}

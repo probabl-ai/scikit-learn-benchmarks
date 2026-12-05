@@ -1,1 +1,1 @@
-"""Estimator benchmark runner support."""
+"""Estimator lookup, wrappers and metrics used by the generated scripts."""
