@@ -285,3 +285,23 @@ def test_all_models_cuml_only_matches_sklearn_and_cuml(monkeypatch):
         identities[pixi_env] = {_case_identity(case) for case in cases}
 
     assert identities["sklearn-pypi"] == identities["cuml"]
+
+
+@pytest.mark.parametrize(
+    "section, option",
+    [
+        ("data", {"x_train": {"dtype": "float32"}}),
+        ("data", {"order": "K"}),
+        ("implementation", {"data_library": "dpctl"}),
+    ],
+)
+def test_data_options_the_scripts_cannot_render_are_rejected_by_the_config(section, option):
+    case = {
+        "algorithm": {"estimator": "Ridge"},
+        "data": {"source": "make_regression", "generation_kwargs": {"n_samples": 10}},
+        "implementation": {"library": "sklearn"},
+    }
+    EstimatorCase.model_validate(case)
+    case[section] |= option
+    with pytest.raises(ValueError):
+        EstimatorCase.model_validate(case)

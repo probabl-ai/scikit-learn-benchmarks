@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field, model_validator
 
 from .base import BaseCase, JsonDict, Section
@@ -21,12 +23,8 @@ class Data(Section):
     # Keep only the first `n_features` columns of a real dataset, applied
     # after the cache so every prefix of a dataset shares one cache entry.
     n_features: int | None = None
-    order: str | None = None
+    order: Literal["C", "F"] | None = None
     dtype: str | None = None
-    x_train: JsonDict | None = None
-    x_test: JsonDict | None = None
-    y_train: JsonDict | None = None
-    y_test: JsonDict | None = None
 
     @model_validator(mode="after")
     def _check_synthetic_exclusive_options(self) -> "Data":
@@ -79,7 +77,7 @@ class Data(Section):
 class Implementation(Section):
     library: str
     device: str | None = None
-    data_library: str | None = None
+    data_library: Literal["numpy", "pandas", "cudf", "dpnp", "cupy", "torch"] | None = None
     sklearn_context: JsonDict | None = None
     sklearnex_context: JsonDict | None = None
 

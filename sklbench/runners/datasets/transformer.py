@@ -15,7 +15,6 @@
 # ===============================================================================
 
 import logging
-import warnings
 from functools import lru_cache
 from typing import Callable
 
@@ -146,16 +145,6 @@ def convert_data(
         if torch_dtype is not None:
             kwargs["dtype"] = torch_dtype
         return torch.asarray(data, **kwargs)
-    elif dformat == "dpctl":
-        warnings.warn(
-            "dpctl tensors are deprecated and support for them "
-            "in scikit-learn_bench will be removed. "
-            "Consider using dpnp arrays instead.",
-            FutureWarning,
-        )
-        import dpctl.tensor
-
-        return dpctl.tensor.asarray(data, dtype=dtype, order=order, device=device)
     elif dformat == "cudf":
         import cudf
 

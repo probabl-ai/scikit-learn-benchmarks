@@ -71,8 +71,6 @@ def conversion(
         if dtype is not None:
             result.lines.append(f"data = data.astype({literal(dtype)})")
     elif order is not None or dtype is not None:
-        if order not in (None, "C", "F"):
-            raise ValueError(f"Unknown data order {order}")
         # The labels of the generators are already contiguous integers.
         if not (is_label and known_dtype == dtype == "int"):
             function = "np.asfortranarray" if order == "F" else "np.ascontiguousarray"
@@ -141,8 +139,6 @@ class DataCode:
 
 
 def _conversions(data, implementation, facts, x_kind, x_dtype, y_dtype, n_classes):
-    if any(getattr(data, subset) for subset in ("x_train", "x_test", "y_train", "y_test")):
-        raise ValueError("Per-subset data options are not supported by the generated scripts")
     common = (implementation.data_library, data.order)
     x = conversion(x_kind, x_dtype, False, *common, data.dtype, implementation.device, facts)
     # Classifiers get integer labels, whatever the dtype of the features.
