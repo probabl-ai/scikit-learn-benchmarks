@@ -63,9 +63,9 @@ python = { version = "3.14.*", build = "*_cp314t" }
 pycryptodome = "<4"
 
 [feature.py314t.activation.env]
-# pandas<3's `pandas._libs.pandas_parser` doesn't declare free-threading
-# support, so importing pandas silently re-enables the GIL for the whole
-# process. Benchmarks only call pandas from the main thread.
+# `fastparquet.cencoding` doesn't declare free-threading support, so importing
+# fastparquet silently re-enables the GIL for the whole process. Benchmarks
+# only read parquet files from the main thread.
 PYTHON_GIL = "0"
 
 [feature.sklearn-pypi.pypi-dependencies]
@@ -78,7 +78,7 @@ scikit-learn = "==1.9.*"
 # transitive conda dependency and defeat the point.
 numpy = "*"
 scipy = "*"
-pandas = "<3"
+pandas = ">=3"
 fastparquet = "*"
 h5py = "*"
 matplotlib = "*"
@@ -92,7 +92,7 @@ matplotlib = "*"
 # feature.sklearn-pypi.pypi-dependencies above.
 numpy = "*"
 scipy = "*"
-pandas = "<3"
+pandas = ">=3"
 fastparquet = "*"
 h5py = "*"
 matplotlib = "*"
@@ -194,7 +194,7 @@ mkl = "*"
 # numpy-conda at all.
 numpy = "*"
 scipy = "*"
-pandas = "<3"
+pandas = ">=3"
 h5py = "*"
 matplotlib = "*"
 

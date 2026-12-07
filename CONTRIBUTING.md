@@ -78,7 +78,7 @@ except the MKL, Intel, CUDA and MPS ones.
 
 All environments use Python 3.14. The free-threaded ones
 (`sklearn-pypi-freethreading` and `sklearn-dev-freethreading`) set
-`PYTHON_GIL=0`, because otherwise importing pandas<3 turns the GIL back on.
+`PYTHON_GIL=0`, because otherwise importing fastparquet turns the GIL back on.
 
 The repository has a few layers:
 
@@ -255,7 +255,7 @@ thread count need to set `MKL_NUM_THREADS` too.
 
 `sklearn-dev-freethreading` works the same way, for comparing the regular
 and free-threaded Python 3.14 builds on the same commit. It sets
-`PYTHON_GIL=0`, because otherwise importing pandas<3 turns the GIL back on.
+`PYTHON_GIL=0`, because otherwise importing fastparquet turns the GIL back on.
 
 ## PR Comparison Benchmarks
 
