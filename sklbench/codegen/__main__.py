@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import sys
 
-from ..config import EstimatorCase, load_cases_from_script, validate_case
+from ..config import load_cases_from_script, validate_case
 from ..orchestrator.implementation import _case_basename
 from .render import case_facts, render
 
@@ -44,8 +44,6 @@ def main() -> int:
         parser.error("--config needs an output directory (-o)")
     args.output.mkdir(parents=True, exist_ok=True)
     for case in load_cases_from_script(args.config):
-        if not isinstance(case, EstimatorCase):
-            continue
         name = _case_basename(case).rsplit("_", 1)[0]
         (args.output / f"{name}.py").write_text(render(case, case_facts(case)), encoding="utf-8")
     return 0

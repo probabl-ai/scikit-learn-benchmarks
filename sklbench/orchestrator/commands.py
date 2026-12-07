@@ -126,20 +126,13 @@ def generate_runner_command(
     py_spy_output: Path | None = None,
     cprofile_output: Path | None = None,
 ) -> list[str]:
-    """Writes what the command runs to `run_dir`: the generated script of an
-    estimator case, or the case file handed to the runner module of the
-    other ones."""
-    if isinstance(bench_case, EstimatorCase):
-        script_file = run_dir / "script.py"
-        script_file.write_text(render(bench_case, case_facts(bench_case)), encoding="utf-8")
-        target = [str(script_file)]
-    else:
-        case_file = run_dir / "case.json"
-        case_file.write_text(json.dumps(bench_case.json_dict()), encoding="utf-8")
-        target = ["-m", bench_case.runner_module, "--case-file", str(case_file)]
+    """Writes the generated script of the case to `run_dir`, which the
+    command runs."""
+    script_file = run_dir / "script.py"
+    script_file.write_text(render(bench_case, case_facts(bench_case)), encoding="utf-8")
     runner_command = [
         sys.executable,
-        *target,
+        str(script_file),
         "--n-runs",
         str(n_runs),
         "--output-jsonl",

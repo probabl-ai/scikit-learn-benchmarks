@@ -17,7 +17,7 @@ from pygments.lexers import PythonLexer
 
 from ..codegen import format_scripts, render_unformatted, script_hash
 from ..codegen.facts import public_module
-from ..config import Case, EstimatorCase, validate_case
+from ..config import Case, validate_case
 from ..runners.estimator.loading import wrapped_estimators
 from .envs import read_env
 from .matching import BenchmarkRecord
@@ -74,7 +74,7 @@ def _dataset_facts() -> dict:
 
 
 def guess_facts(
-    case: EstimatorCase, runs: list[dict], sklearn_version: str | None = None
+    case: Case, runs: list[dict], sklearn_version: str | None = None
 ) -> dict | None:
     """Facts for a record that has none, without the benchmarked library.
     None when they can't be guessed."""
@@ -116,13 +116,13 @@ def _validated(case_json: str) -> Case | None:
 
 
 def unformatted_script(record: BenchmarkRecord) -> tuple[str, str] | None:
-    """`(title, script)`, None for a record that has no script: other kinds
-    of cases, and cases written before a change of the case format."""
+    """`(title, script)`, None for a record that has no script: a case
+    written before a change of the case format."""
     if record.raw_case is None:
         return None
     # Keys in their recorded order, which is the order of the arguments in the script.
     case = _validated(json.dumps(record.raw_case))
-    if not isinstance(case, EstimatorCase):
+    if case is None:
         return None
     if record.script is None:
         sklearn = _software_env(record).get("runtime_imports", {}).get("sklearn", {})

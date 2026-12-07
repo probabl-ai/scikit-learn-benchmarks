@@ -6,8 +6,6 @@ from typing import Any
 
 from sklearn.base import BaseEstimator
 
-from ...config import Implementation
-from .tasks import estimator_to_task  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
@@ -184,27 +182,3 @@ def get_estimator(library_name: str, estimator_name: str):
     if not issubclass(estimator, BaseEstimator):
         logger.info(f"{estimator} estimator is not derived from sklearn's BaseEstimator")
     return estimator
-
-
-def get_context(implementation: Implementation):
-    sklearn_context = implementation.sklearn_context
-    sklearnex_context = implementation.sklearnex_context
-
-    if sklearnex_context is not None:
-        from sklearnex import config_context
-
-        if sklearn_context is not None:
-            logger.info(
-                f"Updating sklearnex context {sklearnex_context} "
-                f"with sklearn context {sklearn_context}"
-            )
-            sklearnex_context.update(sklearn_context)
-        return config_context(**sklearnex_context)
-    elif sklearn_context is not None:
-        from sklearn import config_context
-
-        return config_context(**sklearn_context)
-    else:
-        from contextlib import nullcontext
-
-        return nullcontext()

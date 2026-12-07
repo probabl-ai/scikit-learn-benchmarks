@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from .base import BaseCase, JsonDict, Section
 from .estimator import Algorithm, Data, Implementation
@@ -13,9 +13,8 @@ class HPTuning(Section):
     n_splits: int = 3
     test_size: float = 0.2
     random_state: int = 42
-    # None picks "roc_auc" for classification datasets (data.name()'s
-    # n_classes is set) and "r2" otherwise - see `_default_scoring` in the
-    # runner.
+    # None picks "r2" for a dataset without classes, "roc_auc" for two
+    # classes and "roc_auc_ovr" for more. "silhouette" is for clustering.
     scoring: str | None = None
     max_samples: int | None = None
     joblib_backend: str = "loky"
@@ -34,7 +33,12 @@ class HPTuningCase(BaseCase):
         default_factory=lambda: Implementation(library="sklearn")
     )
     hptuning: HPTuning = Field(default_factory=HPTuning)
-    runner_module: str = "sklbench.runners.hptuning"
+
+    @model_validator(mode="after")
+    def _check_real_dataset(self) -> "HPTuningCase":
+        if self.data.generation_kwargs is not None:
+            raise ValueError("A search needs a real dataset: generation_kwargs is not supported.")
+        return self
 
     def name(self, shortened: bool = False, separator: str = " ") -> str:
         return separator.join(

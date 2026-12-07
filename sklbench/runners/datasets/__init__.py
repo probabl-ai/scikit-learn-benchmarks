@@ -23,24 +23,12 @@ import scipy.sparse as sp
 from ...config import Data
 from .loaders import dataset_loading_functions, load_openml_data
 from .loading import load_data_description, load_from_cache_or_compute
-from .synthetic import generate_synthetic_data
 
 
-def load_raw_data(
-    data_params: Data, random_state: int | None = None
-) -> tuple[dict, dict]:
-    """Fetches or generates a case's raw dataset. `random_state` only
-    applies to synthetic data. Returns `(raw_data, data_description)`.
+def load_raw_data(data_params: Data) -> tuple[dict, dict]:
+    """Fetches the real dataset of a case, from the cache when it is there.
+    Returns `(raw_data, data_description)`.
     """
-    if data_params.generation_kwargs is not None:
-        raw_data = generate_synthetic_data(
-            function_name=data_params.source,
-            generation_kwargs=data_params.generation_kwargs,
-            random_state=random_state,
-        )
-        n_classes = data_params.synthetic_n_classes()
-        return raw_data, {} if n_classes is None else {"n_classes": n_classes}
-
     data_name = data_params.name(shortened=False)
     data_cache = os.environ.get("SKLBENCH_DATA_CACHE", "data_cache")
     raw_data_cache = os.path.join(data_cache, "raw")

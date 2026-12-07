@@ -129,7 +129,7 @@ def _data_desc_raw(run: dict) -> dict:
     """`data_desc`'s pre-preprocessing shape - subsampled (per
     `hptuning.max_samples`) but not yet through whatever `preprocessing_kind`
     transform the pipeline applies. Older records (from before the runner
-    split `data_desc` into `raw`/`fit` - see `sklbench/runners/hptuning.py`)
+    split `data_desc` into `raw`/`fit` - see `Recorder.write_search`)
     stored this same shape flat instead of nested under `"raw"`."""
     desc = run.get("data_desc") or {}
     return desc.get("raw", desc)

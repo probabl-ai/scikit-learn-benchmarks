@@ -18,14 +18,7 @@ from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
-from sklearn.datasets import (
-    make_blobs,
-    make_circles,
-    make_classification,
-    make_moons,
-    make_regression,
-)
-from sklearn.model_selection import train_test_split
+from sklearn.datasets import make_classification, make_regression
 from sklearn.utils import check_random_state
 
 
@@ -90,41 +83,3 @@ def make_trees_classification_data(*, columns: ColumnSpec, random_state=None, as
     X, y = make_classification(**kwargs, random_state=rng)
     X = tree_synthetic_transform(X, columns, rng, as_frame=as_frame)
     return X, y
-
-
-SYNTHETIC_DATA_FUNCTIONS = {
-    "make_classification": make_classification,
-    "make_regression": make_regression,
-    "make_trees_classification_data": make_trees_classification_data,
-    "make_trees_regression_data": make_trees_regression_data,
-    "make_blobs": make_blobs,
-    "make_moons": make_moons,
-    "make_circles": make_circles,
-}
-
-
-def generate_synthetic_data(
-    function_name: str, generation_kwargs: dict, random_state: int | None = None
-) -> dict:
-    """Generate a synthetic dataset already split into a fixed 50/50 train/test pair.
-
-    Samples `2 * n_samples` from the requested sklearn generator, then splits it
-    into `n_samples` for train and `n_samples` for test. A `random_state` in
-    `generation_kwargs` takes precedence over the `random_state` argument.
-    """
-    if function_name not in SYNTHETIC_DATA_FUNCTIONS:
-        raise ValueError(
-            f"Unknown {function_name} function for synthetic data generation"
-        )
-
-    kwargs = {"random_state": 42 if random_state is None else random_state}
-    kwargs.update(generation_kwargs)
-    n_samples = kwargs["n_samples"]
-    kwargs["n_samples"] = 2 * n_samples
-
-    x, y = SYNTHETIC_DATA_FUNCTIONS[function_name](**kwargs)
-
-    x_train, x_test, y_train, y_test = train_test_split(
-        x, y, train_size=n_samples, test_size=n_samples, random_state=kwargs["random_state"]
-    )
-    return {"x_train": x_train, "x_test": x_test, "y_train": y_train, "y_test": y_test}

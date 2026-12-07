@@ -13,15 +13,12 @@ import sklearn
 import sklearn.datasets
 
 from sklbench.codegen import render
-from sklbench.config import EstimatorCase
+from sklearn.base import BaseEstimator
+
+from sklbench.config import EstimatorCase, HPTuningCase
 from sklbench.config.models.estimator import Data
-from sklbench.runners.datasets import dataset_facts, load_raw_data
+from sklbench.runners.datasets import dataset_facts
 from sklbench.runners.datasets.loaders import dataset_loading_functions
-from sklbench.runners.datasets.preprocessing import (
-    split_and_preprocess_data,
-    split_data,
-    task_preprocessing_kwargs,
-)
 
 
 GENERATION = {"n_samples": 300, "n_features": 4}
@@ -118,13 +115,9 @@ def test_every_implementation_gets_the_same_data(monkeypatch, tmp_path):
     reference = _subsets(monkeypatch, tmp_path, _case(), repeat=1)
     sklearnex_case = _case({"library": "sklearnex", "device": "cpu"})
     sklearnex = _subsets(monkeypatch, tmp_path, sklearnex_case, repeat=1)
-    # A search and a single fit must be comparable too.
-    raw, _ = load_raw_data(_case().data, random_state=1)
-    search = [raw[name] for name in ("x_train", "x_test", "y_train")]
 
-    for other in (sklearnex, search):
-        for subset, other_subset in zip(reference, other):
-            np.testing.assert_array_equal(subset, other_subset)
+    for subset, other_subset in zip(reference, sklearnex):
+        np.testing.assert_array_equal(subset, other_subset)
 
 
 def test_repeats_differ_but_are_reproducible(monkeypatch, tmp_path):
@@ -170,6 +163,12 @@ def test_the_estimator_gets_the_dtype_and_order_of_the_case(monkeypatch, tmp_pat
         assert subset.dtype == np.float32 and subset.flags.f_contiguous
 
 
+def _register_dataset(monkeypatch, tmp_path, name, x, y, **description):
+    loader = lambda raw_data_cache: ({"x": x, "y": y}, dict(description))
+    monkeypatch.setitem(dataset_loading_functions, name, loader)
+    monkeypatch.setenv("SKLBENCH_DATA_CACHE", str(tmp_path / "data_cache"))
+
+
 @pytest.fixture
 def mixed_dataset(monkeypatch, tmp_path):
     """A real dataset named "mixed", with categorical and numeric columns and
@@ -183,10 +182,17 @@ def mixed_dataset(monkeypatch, tmp_path):
         "area": area,
         "year": rng.integers(1900, 2020, n_samples).astype(float),
     })
-    description = {"default_split": {"test_size": 0.25, "random_state": 3}}
-    loader = lambda raw_data_cache: ({"x": x, "y": rng.normal(size=n_samples)}, dict(description))
-    monkeypatch.setitem(dataset_loading_functions, "mixed", loader)
-    monkeypatch.setenv("SKLBENCH_DATA_CACHE", str(tmp_path / "data_cache"))
+    split = {"test_size": 0.25, "random_state": 3}
+    _register_dataset(
+        monkeypatch, tmp_path, "mixed", x, rng.normal(size=n_samples), default_split=split
+    )
+
+
+def _dataset_facts(data):
+    return {
+        "dataset": dataset_facts(data),
+        "sklearn_version": [int(part) for part in sklearn.__version__.split(".")[:2]],
+    }
 
 
 def test_nystroem_features_keep_the_dtype_and_order_of_the_case(monkeypatch, tmp_path, mixed_dataset):
@@ -200,52 +206,136 @@ def test_nystroem_features_keep_the_dtype_and_order_of_the_case(monkeypatch, tmp
         order="F",
     )
     for sklearn_version in ([1, 8], [1, 9]):
-        facts = {"dataset": dataset_facts(case.data), "sklearn_version": sklearn_version}
+        facts = _dataset_facts(case.data) | {"sklearn_version": sklearn_version}
         x_train, x_test, _ = _subsets(monkeypatch, tmp_path, case, **facts)
         for subset in (x_train, x_test):
             assert subset.shape[1] == 20
             assert subset.dtype == np.float32 and subset.flags.f_contiguous
 
 
-@pytest.mark.parametrize("kind", [None, "trees", "linear", "hgb"])
-def test_a_search_and_a_single_fit_preprocess_the_same_way(monkeypatch, tmp_path, mixed_dataset, kind):
-    """The script spells out its preprocessing, the search runner builds it
-    from `PREPROCESSORS`."""
-    case = _case()
-    case.data = Data(dataset="mixed", preprocessing_kind=kind)
-    facts = {
-        "dataset": dataset_facts(case.data),
-        "sklearn_version": [int(part) for part in sklearn.__version__.split(".")[:2]],
-    }
+class SearchSpy(BaseEstimator):
+    """Records what each fit of a search gets."""
 
-    x_train, x_test, y_train = _subsets(monkeypatch, tmp_path, case, repeat=1, **facts)
+    fits = []
 
-    raw, description = load_raw_data(case.data)
-    search = split_and_preprocess_data(
-        raw,
-        default_split=description["default_split"],
-        preprocessing_kind=kind,
-        preprocessing_kwargs=task_preprocessing_kwargs(kind, "regression"),
-        random_state=1,
+    def __init__(self, alpha=1.0):
+        self.alpha = alpha
+
+    def fit(self, x, y):
+        self.fits.append((self.alpha, x))
+        self.is_fitted_ = True
+        return self
+
+    def predict(self, x):
+        return np.zeros(len(x))
+
+
+def _search_case(kind=None, preprocessing_kwargs=None, **hptuning):
+    return HPTuningCase(
+        algorithm={"estimator": "Ridge"},
+        data=Data(
+            dataset="mixed", preprocessing_kind=kind, preprocessing_kwargs=preprocessing_kwargs or {}
+        ),
+        hptuning={"candidates": [{"estimator__alpha": 0.1}, {"estimator__alpha": 10}], **hptuning},
     )
-    assert len(x_train) == 225
-    np.testing.assert_array_equal(y_train, search["y_train"])
-    for subset, other in ((x_train, search["x_train"]), (x_test, search["x_test"])):
-        pd.testing.assert_frame_equal(pd.DataFrame(subset), pd.DataFrame(other))
 
 
-@pytest.mark.parametrize("split_kwargs", [None, {"test_size": 0.3}])
-def test_train_and_test_partition_the_data(split_kwargs):
+def _run_search(monkeypatch, tmp_path, case):
+    monkeypatch.setattr(SearchSpy, "fits", [])
+    (row,) = _run_script(monkeypatch, tmp_path, case, SearchSpy, **_dataset_facts(case.data))
+    return row, SearchSpy.fits
+
+
+def _encoded_features(monkeypatch, tmp_path, kind, preprocessing_kwargs, search):
+    """The features an estimator is fitted on, in a search or in a single fit."""
+    if search:
+        _, fits = _run_search(monkeypatch, tmp_path, _search_case(kind, preprocessing_kwargs))
+        return fits[0][1]
+    case = _case()
+    case.data = Data(
+        dataset="mixed", preprocessing_kind=kind, preprocessing_kwargs=preprocessing_kwargs or {}
+    )
+    return _subsets(monkeypatch, tmp_path, case, **_dataset_facts(case.data))[0]
+
+
+@pytest.mark.parametrize("search", [False, True])
+def test_trees_and_linear_encoders_give_numbers(monkeypatch, tmp_path, mixed_dataset, search):
+    trees = _encoded_features(monkeypatch, tmp_path, "trees", None, search)
+    no_nans = _encoded_features(monkeypatch, tmp_path, "trees", {"remove_nans": True}, search)
+    linear = _encoded_features(monkeypatch, tmp_path, "linear", None, search)
+
+    assert trees.shape[1] == no_nans.shape[1] == 3
+    assert np.isnan(trees).any() and not np.isnan(no_nans).any()
+    # A missing category has its own code.
+    assert (no_nans == -1).any()
+    # One-hot and target encoded categories, splines of the numbers.
+    assert linear.shape[1] > 3 and not np.isnan(linear).any()
+
+
+@pytest.mark.parametrize("search", [False, True])
+def test_the_hgb_encoder_keeps_categories(monkeypatch, tmp_path, mixed_dataset, search):
+    features = _encoded_features(monkeypatch, tmp_path, "hgb", None, search)
+
+    assert list(features.columns) == ["zone", "area", "year"]
+    assert isinstance(features["zone"].dtype, pd.CategoricalDtype)
+
+
+def test_a_search_fits_each_candidate_on_each_split(monkeypatch, tmp_path, mixed_dataset):
+    case = _search_case(n_splits=3, test_size=0.2, max_samples=200)
+
+    row, fits = _run_search(monkeypatch, tmp_path, case)
+
+    # The data description of the record fits the best candidate once more.
+    search_fits = fits[:6]
+    assert [alpha for alpha, _ in search_fits] == [0.1] * 3 + [10] * 3
+    assert {len(x) for _, x in search_fits} == {160}
+    tasks = [(task["candidate_index"], task["split_index"]) for task in row["cv_task_times"]]
+    assert tasks == [(candidate, split) for candidate in range(2) for split in range(3)]
+    assert row["data_desc"]["raw"] == {"n_samples": 200, "n_features": 3}
+    assert row["scoring"] == "r2"
+
+
+@pytest.mark.parametrize("split_kwargs", [{}, {"test_size": 0.3}])
+def test_train_and_test_partition_the_data(monkeypatch, tmp_path, split_kwargs):
     rows = np.arange(100)
-    data = {"x": rows.reshape(-1, 1), "y": rows}
+    _register_dataset(monkeypatch, tmp_path, "rows", pd.DataFrame({"row": rows}), rows)
+    case = _case()
+    case.data = Data(dataset="rows", split_kwargs=split_kwargs)
 
-    split = split_data(data, split_kwargs=split_kwargs, default_split=None, random_state=1)
+    x_train, x_test, y_train = _subsets(monkeypatch, tmp_path, case, **_dataset_facts(case.data))
 
-    train, test = set(split["x_train"].ravel()), set(split["x_test"].ravel())
+    train, test = set(x_train["row"]), set(x_test["row"])
     assert not train & test
     assert train | test == set(rows)
+    assert len(test) == (30 if split_kwargs else 25)
     # Features and target stay aligned through the split.
-    np.testing.assert_array_equal(split["x_train"].ravel(), split["y_train"])
+    np.testing.assert_array_equal(x_train["row"], y_train)
+
+
+def test_float64_data_falls_back_to_float32_on_a_device_without_float64(monkeypatch, tmp_path):
+    torch = pytest.importorskip("torch")
+    case = _case({"library": "sklearn", "data_library": "torch", "device": "cpu"})
+
+    def fit_data(max_float):
+        seen = []
+
+        class Spy:
+            def __init__(self, random_state=None):
+                pass
+
+            def fit(self, x, y):
+                seen.append(x)
+                return self
+
+            def predict(self, x):
+                return torch.zeros(len(x))
+
+        monkeypatch.setattr("sklbench.runners.script_helpers.quality_metrics", lambda *args: {})
+        (row,) = _run_script(monkeypatch, tmp_path, case, Spy, torch_max_float=max_float)
+        return seen[0].dtype, row["data_desc"]["fit"].get("dtype_fallback_from")
+
+    assert fit_data("float32") == (torch.float32, "float64")
+    assert fit_data("float64") == (torch.float64, None)
 
 
 def test_synthetic_train_and_test_share_no_rows(monkeypatch, tmp_path):
