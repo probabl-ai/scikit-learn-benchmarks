@@ -21,10 +21,10 @@ python script.py  # prints the times of each repeat
 
 A script spells out the generation of synthetic data, the estimator, its
 parameters, the seeds and the timed steps. The preprocessing of a real
-dataset is declared above the main loop, in functions that only hold what the
-case needs: the train/test split and the encoders. The conversion to the
-library, device, dtype and order of the case is written in the main loop
-(`sklbench/codegen/data.py`).
+dataset is declared above the main loop, in a `preprocess` function that only
+holds what the case needs: the train/test split, the encoders and the
+conversion to the library, device, dtype and order of the case. For generated
+data, the conversion is written in the main loop (`sklbench/codegen/data.py`).
 The script imports the rest from `sklbench/runners/script_helpers.py`: loading
 of real datasets, the description of the data, quality metrics, and the
 `Recorder` that writes the result rows. Estimators with phase timers or

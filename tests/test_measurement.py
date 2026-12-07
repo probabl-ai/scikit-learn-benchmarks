@@ -189,7 +189,7 @@ def mixed_dataset(monkeypatch, tmp_path):
     monkeypatch.setenv("SKLBENCH_DATA_CACHE", str(tmp_path / "data_cache"))
 
 
-def test_kernel_features_keep_the_dtype_and_order_of_the_case(monkeypatch, tmp_path, mixed_dataset):
+def test_nystroem_features_keep_the_dtype_and_order_of_the_case(monkeypatch, tmp_path, mixed_dataset):
     """Nystroem returns a new array, whether it runs before or after the conversion."""
     case = _case()
     case.data = Data(

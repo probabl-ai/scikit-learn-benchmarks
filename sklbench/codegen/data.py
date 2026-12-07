@@ -1,5 +1,5 @@
 """The data preparation code of a script: the functions declared above its
-main loop and the conversions written in it, with only what the case needs.
+main loop and the statements of that loop, with only what the case needs.
 
 Each branch taken here at render time is one the script doesn't have: on the
 target library, on the kind of preprocessing, on the scikit-learn version.
@@ -341,22 +341,13 @@ def real_data_code(data, implementation, task: str, facts: dict) -> DataCode:
     if seeded:
         split_kwargs["random_state"] = Code("random_state")
     split = call("X_train, X_test, y_train, y_test", "train_test_split", ["X", "y"], split_kwargs)
-    fit_nystroem = [
-        "X_train = nystroem.fit_transform(X_train)",
-        "X_test = nystroem.transform(X_test)",
-    ]
-    # From scikit-learn 1.9, Nystroem runs on the device of the data: it is
-    # fitted after the conversion.
     nystroem_lines = []
-    if nystroem and x and tuple(facts["sklearn_version"]) >= (1, 9):
-        nystroem_lines = [encoder_lines.pop(), *fit_nystroem]
-        if data.order is not None and implementation.data_library in (None, "numpy"):
-            # Nystroem returns a new array, in C order.
-            restore = "np.asfortranarray" if data.order == "F" else "np.ascontiguousarray"
-            nystroem_lines += [f"X_train = {restore}(X_train)", f"X_test = {restore}(X_test)"]
-            modules.add("numpy as np")
-        nystroem_lines.append("return X_train, X_test")
-
+    if nystroem:
+        nystroem_lines = [
+            encoder_lines.pop(),
+            "X_train = nystroem.fit_transform(X_train)",
+            "X_test = nystroem.transform(X_test)",
+        ]
     lines = [split, *encoder_lines]
     if encoder_lines:
         target = ", y_train" if uses_y else ""
@@ -364,24 +355,26 @@ def real_data_code(data, implementation, task: str, facts: dict) -> DataCode:
             f"X_train = encoder.fit_transform(X_train{target})",
             "X_test = encoder.transform(X_test)",
         ]
-    if nystroem and not nystroem_lines:
-        lines += fit_nystroem
+    convert_x = _inlined({"X_train": x, "X_test": x})
+    if nystroem and x and tuple(facts["sklearn_version"]) >= (1, 9):
+        # Nystroem then runs on the device of the data.
+        lines += convert_x + nystroem_lines
+        if data.order is not None and implementation.data_library in (None, "numpy"):
+            # Nystroem returns a new array, in C order.
+            restore = "np.asfortranarray" if data.order == "F" else "np.ascontiguousarray"
+            lines += [f"X_train = {restore}(X_train)", f"X_test = {restore}(X_test)"]
+            modules.add("numpy as np")
+    else:
+        lines += nystroem_lines + convert_x
+    lines += _inlined({"y_train": y, "y_test": y})
     lines.append("return X_train, X_test, y_train, y_test")
     if len(lines) == 2:
         lines = [lines[0].replace("X_train, X_test, y_train, y_test = ", "return ")]
     parameters = "X, y, random_state" if seeded else "X, y"
-    functions = [function("preprocess", parameters, lines)]
-
     arguments = "X, y, random_state=repeat" if seeded else "X, y"
-    preprocess = [f"X_train, X_test, y_train, y_test = preprocess({arguments})"]
-    preprocess += _inlined({"X_train": x, "X_test": x})
-    if nystroem_lines:
-        functions.append(function("kernel_features", "X_train, X_test", nystroem_lines))
-        preprocess.append("X_train, X_test = kernel_features(X_train, X_test)")
-    preprocess += _inlined({"y_train": y, "y_test": y})
     return DataCode(
-        functions=functions,
-        preprocess=preprocess,
+        functions=[function("preprocess", parameters, lines)],
+        preprocess=[f"X_train, X_test, y_train, y_test = preprocess({arguments})"],
         imports=imports,
         modules=modules | x.modules | y.modules,
         describe_kwargs=_describe_kwargs(data, implementation, n_classes, x),
