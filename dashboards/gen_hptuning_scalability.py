@@ -104,25 +104,26 @@ ABOUT_HTML = """<section class="panel">
     <li><b>RandomForest</b> and <b>ExtraTrees</b> searches are 1.1x to 3x
     faster with threads in most cases. The gain is the largest at
     <code>n_jobs=1</code>, where a forest fits its trees on all the cores
-    without the GIL. Threads are 1.15x to 1.25x slower in two places: with 16
+    without the GIL. Threads are 1.1x to 1.25x slower in two places: with 16
     workers on the desktop, and for RandomForestClassifier on kddcup09_churn
-    from 16 workers on the Graviton4 VM.</li>
-    <li><b>HistGradientBoosting</b> is slower with threads: up to 1.8x with
-    64 workers on the Graviton4 VM, and 1.3x to 1.9x at <code>n_jobs=1</code>
+    from 16 workers on the two 64-core VMs.</li>
+    <li><b>HistGradientBoosting</b> is slower with threads: up to 2.4x with
+    64 workers on the two 64-core VMs, and 1.3x to 1.9x at <code>n_jobs=1</code>
     on the laptop and the desktop, where most of the gap closes with more
     workers.</li>
     <li><b>LogisticRegression</b> is faster with threads at low
-    <code>n_jobs</code> (up to 5x on the laptop and the desktop, about 2x from
-    2 to 8 workers on the Graviton4 VM) and the same with one worker per
+    <code>n_jobs</code> (up to 5x on the laptop and the desktop, up to 3x from
+    2 to 8 workers on the two 64-core VMs) and the same with one worker per
     core.</li>
     <li><b>Ridge</b> on year_prediction_msd is where threads lose the most:
-    1.9x slower with 8 workers on the three machines, and 9.8x with 32
-    workers on the Graviton4 VM (150 s instead of 15 s). The fits spend their
+    1.6x to 2x slower with 8 workers on the four machines. With 32 workers,
+    they are 7.4x slower on the EPYC VM and 9.8x on the Graviton4 VM (150 s
+    instead of 15 s). The fits spend their
     time in multithreaded BLAS products, and OpenBLAS runs the ones of
     concurrent threads of a process one after the other. The gap disappears
     with one worker per core, when each worker has a single BLAS thread. On
-    ames_housing, Ridge is 3x slower with 64 thread workers on the Graviton4
-    VM (4.5 s instead of 1.5 s).</li>
+    ames_housing, Ridge is 2.5x to 3x slower with 64 thread workers on the
+    two 64-core VMs (4.5 s instead of 1.5 s on the Graviton4 VM).</li>
   </ul>
   <p>The Xeon server is not there yet: in separate tests with 43 workers, the
   RandomForestRegressor search on ames_housing takes about 30 s with threads

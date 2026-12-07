@@ -19,6 +19,7 @@ HARDWARE_NAMES = {
     "d189c4": "NVIDIA L4 VM",
     "7c42d6": "64-core AMD EPYC VM",
     "224382": "64-core AWS Graviton4 VM",
+    "96b480": "64-core AWS EPYC VM",
 }
 
 # So that a machine has the same color on every dashboard.
@@ -32,6 +33,7 @@ HARDWARE_COLORS = {
     "d189c4": "#d1495b",
     "7c42d6": "#c2379a",
     "224382": "#6f7d1c",
+    "96b480": "#5f6b7a",
 }
 
 GPU_NAMES = {
@@ -60,6 +62,7 @@ HARDWARE_PLATFORMS = {
     "d189c4": {"linux-64", "linux-64-cuda-12-9"},
     "7c42d6": {"linux-64"},
     "224382": {"linux-aarch64"},
+    "96b480": {"linux-64"},
 }
 
 # `SOURCE_CONFIGS`/`SOURCE_ENVS` of gen_cross_comparison, which draws on the broad

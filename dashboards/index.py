@@ -35,7 +35,7 @@ DASHBOARD_DESCRIPTIONS = {
 }
 
 # The machines of the experiment.
-INDEX_HARDWARE = ["3b5e61", "332097", "224382"]
+INDEX_HARDWARE = ["3b5e61", "332097", "224382", "96b480"]
 
 
 def _hardware_overview_html() -> str:
