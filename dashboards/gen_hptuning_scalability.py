@@ -187,7 +187,8 @@ def _n_candidates(record: BenchmarkRecord) -> int:
 
 def _n_splits(record: BenchmarkRecord) -> int:
     # Serialized without the key when it equals the model default.
-    return record.case["hptuning"].get("n_splits", 3)
+    n_splits = record.case["hptuning"].get("n_splits", 3)
+    return _n_jobs(record) if n_splits == "n_jobs" else n_splits
 
 
 def _n_fits(record: BenchmarkRecord) -> int:

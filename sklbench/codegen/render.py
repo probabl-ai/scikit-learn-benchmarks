@@ -230,8 +230,10 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
 
     splitter = "ShuffleSplit" if n_classes is None else "StratifiedShuffleSplit"
     imports["sklearn.model_selection"].append(splitter)
+    # A script whose number of splits follows `n_jobs` names it.
+    n_jobs = Code("n_jobs") if hptuning.n_splits == "n_jobs" else hptuning.n_jobs
     split_keywords = {
-        "n_splits": hptuning.n_splits,
+        "n_splits": n_jobs if hptuning.n_splits == "n_jobs" else hptuning.n_splits,
         "test_size": hptuning.test_size,
         "random_state": hptuning.random_state,
     }
@@ -268,7 +270,10 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         subsample=subsample,
         cv=call("cv", splitter, [], split_keywords),
         parallel_config=expr("joblib.parallel_config", keywords=parallel_keywords),
-        n_jobs=hptuning.n_jobs,
+        n_jobs=n_jobs,
+        n_candidates=len(hptuning.candidates),
+        n_jobs_value=hptuning.n_jobs,
+        warm_up=hptuning.n_jobs != 1,
         scorer=literal(scorer),
     )
 

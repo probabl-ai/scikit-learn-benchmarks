@@ -76,6 +76,9 @@ def test_every_search_case_gets_a_script_with_its_own_candidates(monkeypatch, pi
             if isinstance(node, ast.Assign) and node.targets[0].id == "candidates"
         ]
         assert ast.literal_eval(candidates) == case.hptuning.candidates, case.name()
+        # The sweep of this config ties the number of splits to `n_jobs`.
+        assert f"\nn_jobs = {case.hptuning.n_jobs}\n" in script
+        assert "n_splits=n_jobs" in script and "n_jobs=n_jobs" in script
         keywords = _model_keywords(script, case.algorithm.estimator)
         assert keywords == case.algorithm.estimator_params, case.name()
 

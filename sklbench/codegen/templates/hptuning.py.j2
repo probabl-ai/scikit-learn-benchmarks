@@ -26,6 +26,10 @@ candidates = {{ candidates }}
 # One single-valued grid per candidate: the search fits the candidates and
 # nothing else, all the splits of one before the next.
 param_grid = [{name: [value] for name, value in candidate.items()} for candidate in candidates]
+{% if n_jobs == "n_jobs" %}
+# As many splits as workers: each worker has {{ n_candidates }} fits to do.
+n_jobs = {{ n_jobs_value }}
+{% endif %}
 
 with Recorder.from_argv(n_runs={{ n_runs }}) as recorder:
     {{ load }}
@@ -37,7 +41,7 @@ with Recorder.from_argv(n_runs={{ n_runs }}) as recorder:
 
     with {{ parallel_config }}:
         for _ in recorder.repeats():
-{% if n_jobs != 1 %}
+{% if warm_up %}
             # Start the workers before the timed search.
             n_workers = joblib.effective_n_jobs({{ n_jobs }})
             Parallel(n_jobs=n_workers)(delayed(lambda: None)() for _ in range(n_workers))

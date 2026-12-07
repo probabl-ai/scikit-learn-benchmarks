@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field, model_validator
 
 from .base import BaseCase, JsonDict, Section
@@ -10,7 +12,9 @@ class HPTuning(Section):
     # Each candidate maps pipeline param paths (e.g. "estimator__C") to one
     # value. Every candidate is fit on `n_splits` random train/test splits.
     candidates: list[JsonDict] = Field(default_factory=lambda: [{}])
-    n_splits: int = 3
+    # "n_jobs" ties the number of splits to the number of workers, so each
+    # worker has as many fits to do at every point of an `n_jobs` sweep.
+    n_splits: int | Literal["n_jobs"] = 3
     test_size: float = 0.2
     random_state: int = 42
     # None picks "r2" for a dataset without classes, "roc_auc" for two
@@ -24,6 +28,16 @@ class HPTuning(Section):
     # keeps joblib's default (cpu_count() // n_jobs).
     n_jobs: int = 1
     inner_max_num_threads: int | None = None
+
+    @model_validator(mode="after")
+    def _check_n_splits(self) -> "HPTuning":
+        if self.n_splits == "n_jobs" and self.n_jobs < 1:
+            raise ValueError('n_splits="n_jobs" needs a positive n_jobs.')
+        return self
+
+    @property
+    def n_splits_count(self) -> int:
+        return self.n_jobs if self.n_splits == "n_jobs" else self.n_splits
 
 
 class HPTuningCase(BaseCase):
@@ -46,7 +60,7 @@ class HPTuningCase(BaseCase):
                 "hptuning",
                 self.algorithm.estimator,
                 self.data.name(shortened=shortened),
-                f"k{len(self.hptuning.candidates)}_splits{self.hptuning.n_splits}",
+                f"k{len(self.hptuning.candidates)}_splits{self.hptuning.n_splits_count}",
                 f"n_jobs{(self.hptuning.n_jobs)}",
             ]
         )
