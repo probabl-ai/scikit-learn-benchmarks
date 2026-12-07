@@ -35,7 +35,7 @@ records have no "preprocessing" time.
 
 Rendering a script takes facts that only the benchmark environment knows
 (`sklbench/codegen/facts.py`): where the estimator is imported from, the
-default split, the size and the number of classes of the dataset, the scikit-learn
+default split and the number of classes of the dataset, the scikit-learn
 version, whether the device has float64.
 
 The script of a hyperparameter tuning case declares a `build_pipeline`

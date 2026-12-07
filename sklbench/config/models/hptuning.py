@@ -20,6 +20,7 @@ class HPTuning(Section):
     # None picks "r2" for a dataset without classes, "roc_auc" for two
     # classes and "roc_auc_ovr" for more. "silhouette" is for clustering.
     scoring: str | None = None
+    # Must be smaller than the dataset: the script subsamples without checking.
     max_samples: int | None = None
     joblib_backend: str = "loky"
     # Outer: parallel candidate fits (separate workers, via

@@ -22,12 +22,7 @@ import scipy.sparse as sp
 
 from ...config import Data
 from .loaders import dataset_loading_functions, load_openml_data
-from .loading import (
-    get_filenames_by_prefix,
-    load_data_description,
-    load_data_file,
-    load_from_cache_or_compute,
-)
+from .loading import load_data_description, load_from_cache_or_compute
 
 
 def load_raw_data(data_params: Data) -> tuple[dict, dict]:
@@ -76,12 +71,6 @@ def dataset_facts(data_params: Data) -> dict:
     facts = {key: description[key] for key in keys if key in description}
     if os.path.isfile(os.path.join(data_cache, f"{data_name}_x.csr.npz")):
         facts["sparse"] = True
-    # The target is the small file of the cache.
-    (y_filename,) = [
-        name for name in get_filenames_by_prefix(data_cache, data_name) if "_y." in name
-    ]
-    y = load_data_file(os.path.join(data_cache, y_filename), y_filename.split(".", 1)[1])
-    facts["n_samples"] = len(y)
     return facts
 
 

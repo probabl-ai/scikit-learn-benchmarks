@@ -221,8 +221,7 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
     lines.append(f"return Pipeline({literal(steps)})")
 
     subsample = None
-    n_samples = facts["dataset"]["n_samples"]
-    if hptuning.max_samples is not None and hptuning.max_samples < n_samples:
+    if hptuning.max_samples is not None:
         imports["sklearn.model_selection"].append("train_test_split")
         keywords = {"train_size": hptuning.max_samples, "random_state": hptuning.random_state}
         if n_classes is not None:
@@ -267,7 +266,6 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         build_pipeline=function("build_pipeline", "", lines),
         candidates=literal(hptuning.candidates),
         load=call("X, y", "load_data", [], _present(data, ["source", "dataset", "id", "n_features"])),
-        n_samples=f"{n_samples:,}",
         subsample=subsample,
         cv=call("cv", splitter, [], split_keywords),
         parallel_config=expr("joblib.parallel_config", keywords=parallel_keywords),

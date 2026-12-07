@@ -34,7 +34,7 @@ n_jobs = {{ n_jobs_value }}
 with Recorder.from_argv(n_runs={{ n_runs }}) as recorder:
     {{ load }}
 {% if subsample %}
-    # Subsampling: the dataset has {{ n_samples }} samples.
+    # Subsampling.
     {{ subsample }}
 {% endif %}
     {{ cv }}
