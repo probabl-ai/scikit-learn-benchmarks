@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib as _contextlib
+import contextvars as _contextvars
 from dataclasses import dataclass as _dataclass
 import time as _time
 
@@ -22,64 +23,86 @@ class _KMeansTimings:
     n_iter_total: int = 0
 
 
+# Timings of the instrumented fit running in the current thread, if any. All
+# the patched functions are called in the thread that called `fit`.
+_fit_timings: _contextvars.ContextVar[_KMeansTimings | None] = _contextvars.ContextVar(
+    "sklbench_kmeans_fit_timings", default=None
+)
+
+
+def _timed(func, field):
+    def wrapper(*args, **kwargs):
+        timings = _fit_timings.get()
+        if timings is None:
+            return func(*args, **kwargs)
+        t0 = _time.perf_counter()
+        try:
+            return func(*args, **kwargs)
+        finally:
+            dt = _time.perf_counter() - t0
+            setattr(timings, field, getattr(timings, field) + dt)
+
+    return wrapper
+
+
+def _timed_single_run(func, field):
+    timed_func = _timed(func, field)
+
+    def wrapper(*args, **kwargs):
+        result = timed_func(*args, **kwargs)
+        timings = _fit_timings.get()
+        if timings is not None:
+            timings.n_iter_total += result[-1]
+        return result
+
+    return wrapper
+
+
+# Patched once, at import. Estimators fitted at the same time in several
+# threads (a search with joblib's threading backend) can't each swap these
+# module globals for the duration of their fit: their swaps interleave and
+# leave the wrappers of other fits behind.
+# Module globals are looked up at call time by `KMeans.fit` and
+# `_kmeans_single_*`, so swapping them is enough. The single-run functions
+# are the threadpoolctl-decorated ones, so `lloyd_time_` includes the cost
+# of entering/leaving that BLAS limit context.
+for _name, _field in [
+    ("_kmeans_single_lloyd", "lloyd"),
+    ("_kmeans_single_elkan", "elkan"),
+]:
+    setattr(
+        _kmeans_module,
+        _name,
+        _timed_single_run(getattr(_kmeans_module, _name), _field),
+    )
+for _name, _field in [
+    ("lloyd_iter_chunked_dense", "lloyd_iter"),
+    ("lloyd_iter_chunked_sparse", "lloyd_iter"),
+    ("_inertia_dense", "inertia"),
+    ("_inertia_sparse", "inertia"),
+]:
+    setattr(_kmeans_module, _name, _timed(getattr(_kmeans_module, _name), _field))
+
+
 @_contextlib.contextmanager
 def _instrument_kmeans(estimator):
     timings = _KMeansTimings()
     original_init_centroids = estimator._init_centroids
-    patched = {
-        name: getattr(_kmeans_module, name)
-        for name in [
-            "_kmeans_single_lloyd",
-            "_kmeans_single_elkan",
-            "lloyd_iter_chunked_dense",
-            "lloyd_iter_chunked_sparse",
-            "_inertia_dense",
-            "_inertia_sparse",
-        ]
-    }
 
-    def timed(func, field):
-        def wrapper(*args, **kwargs):
-            t0 = _time.perf_counter()
-            try:
-                return func(*args, **kwargs)
-            finally:
-                dt = _time.perf_counter() - t0
-                setattr(timings, field, getattr(timings, field) + dt)
+    def timed_init_centroids(*args, **kwargs):
+        t0 = _time.perf_counter()
+        try:
+            return original_init_centroids(*args, **kwargs)
+        finally:
+            timings.init += _time.perf_counter() - t0
 
-        return wrapper
-
-    def timed_single_run(func, field):
-        timed_func = timed(func, field)
-
-        def wrapper(*args, **kwargs):
-            result = timed_func(*args, **kwargs)
-            timings.n_iter_total += result[-1]
-            return result
-
-        return wrapper
-
-    # Module globals are looked up at call time by `KMeans.fit` and
-    # `_kmeans_single_*`, so swapping them is enough. The single-run functions
-    # are the threadpoolctl-decorated ones, so `lloyd_time_` includes the cost
-    # of entering/leaving that BLAS limit context.
-    estimator._init_centroids = timed(original_init_centroids, "init")
-    _kmeans_module._kmeans_single_lloyd = timed_single_run(
-        patched["_kmeans_single_lloyd"], "lloyd"
-    )
-    _kmeans_module._kmeans_single_elkan = timed_single_run(
-        patched["_kmeans_single_elkan"], "elkan"
-    )
-    for name in ["lloyd_iter_chunked_dense", "lloyd_iter_chunked_sparse"]:
-        setattr(_kmeans_module, name, timed(patched[name], "lloyd_iter"))
-    for name in ["_inertia_dense", "_inertia_sparse"]:
-        setattr(_kmeans_module, name, timed(patched[name], "inertia"))
+    estimator._init_centroids = timed_init_centroids
+    token = _fit_timings.set(timings)
     try:
         yield timings
     finally:
+        _fit_timings.reset(token)
         del estimator._init_centroids
-        for name, func in patched.items():
-            setattr(_kmeans_module, name, func)
 
 
 class KMeans(_KMeans):

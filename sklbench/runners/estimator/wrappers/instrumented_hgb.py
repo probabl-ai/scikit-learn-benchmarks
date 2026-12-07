@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib as _contextlib
+import contextvars as _contextvars
 from dataclasses import dataclass as _dataclass
 import time as _time
 
@@ -34,12 +35,60 @@ class _HGBTTimings:
     tree_n_threads: int | None = None
 
 
+# Timings of the instrumented fit running in the current thread, if any. The
+# growers of a fit are created and used in the thread that called `fit`.
+_fit_timings: _contextvars.ContextVar[_HGBTTimings | None] = _contextvars.ContextVar(
+    "sklbench_hgbt_fit_timings", default=None
+)
+
+
+class _TimedTreeGrower(_hgbt_module.TreeGrower):
+    def __init__(self, *args, **kwargs):
+        timings = self._sklbench_timings = _fit_timings.get()
+        t0 = _time.perf_counter()
+        try:
+            super().__init__(*args, **kwargs)
+        finally:
+            if timings is not None:
+                timings.grower_init += _time.perf_counter() - t0
+                # Set once per fit() call and reused across all boosting
+                # iterations/classes, so every TreeGrower sees the same value.
+                timings.tree_n_threads = self.n_threads
+
+    def grow(self):
+        timings = self._sklbench_timings
+        t0 = _time.perf_counter()
+        try:
+            return super().grow()
+        finally:
+            if timings is not None:
+                timings.grow += _time.perf_counter() - t0
+                timings.compute_hist += self.total_compute_hist_time
+                timings.find_split += self.total_find_split_time
+                timings.apply_split += self.total_apply_split_time
+
+    def make_predictor(self, *args, **kwargs):
+        timings = self._sklbench_timings
+        t0 = _time.perf_counter()
+        try:
+            return super().make_predictor(*args, **kwargs)
+        finally:
+            if timings is not None:
+                timings.make_predictor += _time.perf_counter() - t0
+
+
+# Patched once, at import. Estimators fitted at the same time in several
+# threads (a search with joblib's threading backend) can't each swap this
+# module global for the duration of their fit: their swaps interleave and
+# leave the subclasses of other fits behind.
+_hgbt_module.TreeGrower = _TimedTreeGrower
+
+
 @_contextlib.contextmanager
 def _instrument_hgbt(estimator):
     timings = _HGBTTimings()
     original_preprocess_x = estimator._preprocess_X
     original_bin_data = estimator._bin_data
-    original_tree_grower = _hgbt_module.TreeGrower
 
     def timed_preprocess_x(*args, **kwargs):
         t0 = _time.perf_counter()
@@ -86,43 +135,15 @@ def _instrument_hgbt(estimator):
             bin_mapper.fit = original_fit
             bin_mapper.transform = original_transform
 
-    class TimedTreeGrower(original_tree_grower):
-        def __init__(self, *args, **kwargs):
-            t0 = _time.perf_counter()
-            try:
-                super().__init__(*args, **kwargs)
-            finally:
-                timings.grower_init += _time.perf_counter() - t0
-                # Set once per fit() call and reused across all boosting
-                # iterations/classes, so every TreeGrower sees the same value.
-                timings.tree_n_threads = self.n_threads
-
-        def grow(self):
-            t0 = _time.perf_counter()
-            try:
-                return super().grow()
-            finally:
-                timings.grow += _time.perf_counter() - t0
-                timings.compute_hist += self.total_compute_hist_time
-                timings.find_split += self.total_find_split_time
-                timings.apply_split += self.total_apply_split_time
-
-        def make_predictor(self, *args, **kwargs):
-            t0 = _time.perf_counter()
-            try:
-                return super().make_predictor(*args, **kwargs)
-            finally:
-                timings.make_predictor += _time.perf_counter() - t0
-
     estimator._preprocess_X = timed_preprocess_x
     estimator._bin_data = timed_bin_data
-    _hgbt_module.TreeGrower = TimedTreeGrower
+    token = _fit_timings.set(timings)
     try:
         yield timings
     finally:
+        _fit_timings.reset(token)
         del estimator._preprocess_X
         del estimator._bin_data
-        _hgbt_module.TreeGrower = original_tree_grower
 
 
 class _InstrumentedHistGradientBoostingMixin:

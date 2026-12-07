@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import contextlib as _contextlib
 import time as _time
 
 from sklearn.ensemble import (
@@ -15,35 +14,53 @@ __all__ = [
 ]
 
 
-@_contextlib.contextmanager
-def _instrument_forest():
-    # One (start, end) pair per tree, appended by whichever worker thread
-    # finished it. No lock: CPython's GIL makes `list.append` atomic, and
-    # locking here - once per tree, from every worker - would itself become
-    # a contention point at high thread counts, skewing the very
-    # thread-scaling behavior this wrapper is meant to measure.
-    tree_intervals: list[tuple[float, float]] = []
-    original_parallel_build_trees = _forest_module._parallel_build_trees
+_INTERVALS_ATTRIBUTE = "_sklbench_tree_intervals"
+_original_parallel_build_trees = _forest_module._parallel_build_trees
 
-    def timed_parallel_build_trees(*args, **kwargs):
-        t0 = _time.perf_counter()
-        try:
-            return original_parallel_build_trees(*args, **kwargs)
-        finally:
-            tree_intervals.append((t0, _time.perf_counter()))
 
-    _forest_module._parallel_build_trees = timed_parallel_build_trees
+def _timed_parallel_build_trees(*args, **kwargs):
+    tree = args[0] if args else kwargs["tree"]
+    # The trees of an instrumented forest carry the list of their forest
+    # during its fit.
+    tree_intervals = getattr(tree, _INTERVALS_ATTRIBUTE, None)
+    if tree_intervals is None:
+        return _original_parallel_build_trees(*args, **kwargs)
+    t0 = _time.perf_counter()
     try:
-        yield tree_intervals
+        return _original_parallel_build_trees(*args, **kwargs)
     finally:
-        _forest_module._parallel_build_trees = original_parallel_build_trees
+        # One (start, end) pair per tree, appended by whichever worker thread
+        # finished it. No lock: `list.append` is atomic, and a lock taken once
+        # per tree by every worker would be a contention point at high thread
+        # counts, in the thread scaling this wrapper measures.
+        tree_intervals.append((t0, _time.perf_counter()))
+
+
+# Patched once, at import. Forests fitted at the same time in several threads
+# (a search with joblib's threading backend) can't each swap this module
+# global for the duration of their fit: their swaps interleave and leave the
+# wrappers of other fits behind.
+_forest_module._parallel_build_trees = _timed_parallel_build_trees
 
 
 class _InstrumentedForestMixin:
+    def _make_estimator(self, append=True, random_state=None):
+        tree = super()._make_estimator(append=append, random_state=random_state)
+        tree_intervals = getattr(self, _INTERVALS_ATTRIBUTE, None)
+        if tree_intervals is not None:
+            setattr(tree, _INTERVALS_ATTRIBUTE, tree_intervals)
+        return tree
+
     def fit(self, X, y, sample_weight=None):
         t0 = _time.perf_counter()
-        with _instrument_forest() as tree_intervals:
+        tree_intervals: list[tuple[float, float]] = []
+        setattr(self, _INTERVALS_ATTRIBUTE, tree_intervals)
+        try:
             result = super().fit(X, y, sample_weight=sample_weight)
+        finally:
+            delattr(self, _INTERVALS_ATTRIBUTE)
+            for tree in getattr(self, "estimators_", []):
+                vars(tree).pop(_INTERVALS_ATTRIBUTE, None)
         total = _time.perf_counter() - t0
 
         # `build_trees_time_` is the wall-clock span from the first tree's
