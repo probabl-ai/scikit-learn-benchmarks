@@ -1,10 +1,11 @@
 """The data preparation code of a script: the functions declared above its
-main loop, with only what the case needs.
+main loop and the conversions written in it, with only what the case needs.
 
 Each branch taken here at render time is one the script doesn't have: on the
 target library, on the kind of preprocessing, on the scikit-learn version.
 """
 
+import re
 from dataclasses import dataclass, field
 
 from .literals import Code, call, expr, literal
@@ -147,17 +148,17 @@ def _conversions(data, implementation, facts, x_kind, x_dtype, y_dtype, n_classe
     return x, y
 
 
-def _conversion_functions(x: Conversion, y: Conversion) -> tuple[list[str], str, str]:
-    """The functions to declare, and the names to call for the features and
-    for the target (empty for no conversion)."""
-    if x and x.lines == y.lines:
-        return [function("convert", "data", x.lines)], "convert", "convert"
-    functions, names = [], []
-    for name, converted in (("convert_features", x), ("convert_target", y)):
-        names.append(name if converted else "")
-        if converted:
-            functions.append(function(name, "data", converted.lines))
-    return functions, *names
+def _inlined(conversions: dict[str, Conversion]) -> list[str]:
+    """The statements converting each named variable in place."""
+    comments, statements = [], []
+    for name, converted in conversions.items():
+        for line in converted.lines:
+            if line.startswith("#"):
+                if line not in comments:
+                    comments.append(line)
+            else:
+                statements.append(re.sub(r"\bdata\b", name, line))
+    return comments + statements
 
 
 def _describe_kwargs(data, implementation, n_classes, x: Conversion) -> dict:
@@ -174,10 +175,6 @@ def _describe_kwargs(data, implementation, n_classes, x: Conversion) -> dict:
     return {key: value for key, value in kwargs.items() if value is not None}
 
 
-def _applied(name: str, value: str) -> str:
-    return f"{name}({value})" if name else value
-
-
 def synthetic_data_code(data, implementation, facts) -> DataCode:
     as_frame = data.generation_kwargs.get("as_frame", False)
     n_classes = data.synthetic_n_classes()
@@ -190,15 +187,9 @@ def synthetic_data_code(data, implementation, facts) -> DataCode:
         y_dtype="float64" if n_classes is None else "int",
         n_classes=n_classes,
     )
-    functions, convert_x, convert_y = _conversion_functions(x, y)
-    preprocess = []
-    if convert_x:
-        preprocess.append(f"X_train, X_test = {convert_x}(X_train), {convert_x}(X_test)")
-    if convert_y:
-        preprocess.append(f"y_train, y_test = {convert_y}(y_train), {convert_y}(y_test)")
     return DataCode(
-        functions=functions,
-        preprocess=preprocess,
+        functions=[],
+        preprocess=_inlined({"X_train": x, "X_test": x, "y_train": y, "y_test": y}),
         imports={},
         modules=x.modules | y.modules,
         describe_kwargs=_describe_kwargs(data, implementation, n_classes, x),
@@ -210,8 +201,6 @@ def _split_kwargs(data, dataset: dict) -> dict:
     if "random_state" not in data.split_kwargs:
         kwargs["random_state"] = REPEAT
     kwargs |= data.split_kwargs
-    if "ignore" in kwargs:
-        raise ValueError('The "ignore" split is not supported by the generated scripts')
     if kwargs.get("shuffle") is False:
         kwargs.pop("random_state", None)
     if kwargs.get("stratify") == "y":
@@ -327,74 +316,72 @@ def real_data_code(data, implementation, task: str, facts: dict) -> DataCode:
     imports = {"sklearn.model_selection": ["train_test_split"]}
     modules = set()
 
-    # What the features go through, fitted on the train set: names of
-    # transformers and of functions.
-    transformers, encoder_lines, uses_y = [], [], False
+    encoder_lines, uses_y = [], False
     x_kind, x_dtype = ("sparse" if dataset.get("sparse") else "pandas"), None
     nystroem = False
     if kind == "trees":
         encoder_lines, encoding = _trees_encoder(options, imports, modules)
-        transformers.append("encoder")
         x_kind = "ndarray" if encoding == "ordinal" else "unknown"
     elif kind == "linear":
         encoder_lines, nystroem = _linear_encoder(options, task, facts, imports)
-        transformers.append("encoder")
         uses_y = True
         x_kind, x_dtype = "ndarray", "float64"
     elif kind == "hgb":
         _options("hgb", options, {})
         imports["sklbench.runners.datasets.preprocessing"] = ["HGBCategoricalCapper"]
         encoder_lines = ["encoder = HGBCategoricalCapper()"]
-        transformers.append("encoder")
     elif kind is not None:
         raise KeyError(kind)
     if kind in ("trees", "linear"):
         imports["sklearn.compose"] = ["ColumnTransformer", "make_column_selector"]
 
     x, y = _conversions(data, implementation, facts, x_kind, x_dtype, None, n_classes)
-    functions, convert_x, convert_y = _conversion_functions(x, y)
-    steps = [(name, True) for name in transformers]
-    if nystroem and convert_x and tuple(facts["sklearn_version"]) >= (1, 9):
-        # Nystroem then runs on the device of the data. It returns a new
-        # array, in C order.
-        steps += [(convert_x, False), ("nystroem", True)]
-        if data.order is not None and implementation.data_library in (None, "numpy"):
-            restore = "np.asfortranarray" if data.order == "F" else "np.ascontiguousarray"
-            steps.append((restore, False))
-            modules.add("numpy as np")
-    else:
-        if nystroem:
-            steps.append(("nystroem", True))
-        if convert_x:
-            steps.append((convert_x, False))
-
     split_kwargs = _split_kwargs(data, dataset)
     seeded = split_kwargs.get("random_state") is REPEAT
     if seeded:
         split_kwargs["random_state"] = Code("random_state")
     split = call("X_train, X_test, y_train, y_test", "train_test_split", ["X", "y"], split_kwargs)
+    fit_nystroem = [
+        "X_train = nystroem.fit_transform(X_train)",
+        "X_test = nystroem.transform(X_test)",
+    ]
+    # From scikit-learn 1.9, Nystroem runs on the device of the data: it is
+    # fitted after the conversion.
+    nystroem_lines = []
+    if nystroem and x and tuple(facts["sklearn_version"]) >= (1, 9):
+        nystroem_lines = [encoder_lines.pop(), *fit_nystroem]
+        if data.order is not None and implementation.data_library in (None, "numpy"):
+            # Nystroem returns a new array, in C order.
+            restore = "np.asfortranarray" if data.order == "F" else "np.ascontiguousarray"
+            nystroem_lines += [f"X_train = {restore}(X_train)", f"X_test = {restore}(X_test)"]
+            modules.add("numpy as np")
+        nystroem_lines.append("return X_train, X_test")
+
     lines = [split, *encoder_lines]
-    train, test = "X_train", "X_test"
-    for position, (name, is_transformer) in enumerate(steps):
-        if is_transformer:
-            target = ", y_train" if uses_y and position == 0 else ""
-            train, test = f"{name}.fit_transform({train}{target})", f"{name}.transform({test})"
-        else:
-            train, test = f"{name}({train})", f"{name}({test})"
-    if steps:
-        lines += [f"X_train = {train}", f"X_test = {test}"]
-    if convert_y:
-        lines.append(f"y_train, y_test = {convert_y}(y_train), {convert_y}(y_test)")
+    if encoder_lines:
+        target = ", y_train" if uses_y else ""
+        lines += [
+            f"X_train = encoder.fit_transform(X_train{target})",
+            "X_test = encoder.transform(X_test)",
+        ]
+    if nystroem and not nystroem_lines:
+        lines += fit_nystroem
     lines.append("return X_train, X_test, y_train, y_test")
     if len(lines) == 2:
         lines = [lines[0].replace("X_train, X_test, y_train, y_test = ", "return ")]
     parameters = "X, y, random_state" if seeded else "X, y"
-    functions.append(function("preprocess", parameters, lines))
+    functions = [function("preprocess", parameters, lines)]
 
     arguments = "X, y, random_state=repeat" if seeded else "X, y"
+    preprocess = [f"X_train, X_test, y_train, y_test = preprocess({arguments})"]
+    preprocess += _inlined({"X_train": x, "X_test": x})
+    if nystroem_lines:
+        functions.append(function("kernel_features", "X_train, X_test", nystroem_lines))
+        preprocess.append("X_train, X_test = kernel_features(X_train, X_test)")
+    preprocess += _inlined({"y_train": y, "y_test": y})
     return DataCode(
         functions=functions,
-        preprocess=[f"X_train, X_test, y_train, y_test = preprocess({arguments})"],
+        preprocess=preprocess,
         imports=imports,
         modules=modules | x.modules | y.modules,
         describe_kwargs=_describe_kwargs(data, implementation, n_classes, x),

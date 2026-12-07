@@ -292,13 +292,14 @@ def test_all_models_cuml_only_matches_sklearn_and_cuml(monkeypatch):
     [
         ("data", {"x_train": {"dtype": "float32"}}),
         ("data", {"order": "K"}),
+        ("data", {"split_kwargs": {"ignore": True}}),
         ("implementation", {"data_library": "dpctl"}),
     ],
 )
 def test_data_options_the_scripts_cannot_render_are_rejected_by_the_config(section, option):
     case = {
         "algorithm": {"estimator": "Ridge"},
-        "data": {"source": "make_regression", "generation_kwargs": {"n_samples": 10}},
+        "data": {"dataset": "covtype"},
         "implementation": {"library": "sklearn"},
     }
     EstimatorCase.model_validate(case)

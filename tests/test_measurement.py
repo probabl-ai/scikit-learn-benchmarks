@@ -189,6 +189,24 @@ def mixed_dataset(monkeypatch, tmp_path):
     monkeypatch.setenv("SKLBENCH_DATA_CACHE", str(tmp_path / "data_cache"))
 
 
+def test_kernel_features_keep_the_dtype_and_order_of_the_case(monkeypatch, tmp_path, mixed_dataset):
+    """Nystroem returns a new array, whether it runs before or after the conversion."""
+    case = _case()
+    case.data = Data(
+        dataset="mixed",
+        preprocessing_kind="linear",
+        preprocessing_kwargs={"nystroem": {"n_components": 20}},
+        dtype="float32",
+        order="F",
+    )
+    for sklearn_version in ([1, 8], [1, 9]):
+        facts = {"dataset": dataset_facts(case.data), "sklearn_version": sklearn_version}
+        x_train, x_test, _ = _subsets(monkeypatch, tmp_path, case, **facts)
+        for subset in (x_train, x_test):
+            assert subset.shape[1] == 20
+            assert subset.dtype == np.float32 and subset.flags.f_contiguous
+
+
 @pytest.mark.parametrize("kind", [None, "trees", "linear", "hgb"])
 def test_a_search_and_a_single_fit_preprocess_the_same_way(monkeypatch, tmp_path, mixed_dataset, kind):
     """The script spells out its preprocessing, the search runner builds it

@@ -89,16 +89,6 @@ def split_and_preprocess_data(
     return data_dict
 
 
-def train_test_split_wrapper(*args, **kwargs):
-    if "ignore" in kwargs:
-        result = []
-        for arg in args:
-            result += [arg, arg]
-        return result
-    else:
-        return train_test_split(*args, **kwargs)
-
-
 def split_data(
     data: dict,
     split_kwargs: dict | None,
@@ -127,9 +117,9 @@ def split_data(
         y = data["y"]
         if kwargs.get("stratify") == "y":
             kwargs["stratify"] = y
-        x_train, x_test, y_train, y_test = train_test_split_wrapper(x, y, **kwargs)
+        x_train, x_test, y_train, y_test = train_test_split(x, y, **kwargs)
     else:
-        x_train, x_test = train_test_split_wrapper(x, **kwargs)
+        x_train, x_test = train_test_split(x, **kwargs)
         y_train, y_test = None, None
 
     data_dict = {

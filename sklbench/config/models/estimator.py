@@ -28,6 +28,8 @@ class Data(Section):
 
     @model_validator(mode="after")
     def _check_synthetic_exclusive_options(self) -> "Data":
+        if "ignore" in self.split_kwargs:
+            raise ValueError('The "ignore" split is not supported anymore.')
         if self.generation_kwargs is not None:
             if self.split_kwargs:
                 raise ValueError(
