@@ -41,7 +41,10 @@ from sklbench.reporting.matching import (
 SOURCE_ENVS = ["sklearn-pypi", "sklearn-cf-mkl", "intel"]
 # The `intel` pixi env is sklearn patched with sklearnex; plots name the library.
 ENV_LABELS = {"intel": "sklearnex"}
-ENV_ORDER = [ENV_LABELS.get(env, env) for env in SOURCE_ENVS]
+# Variants run by hand next to `SOURCE_ENVS`, see ABOUT_HTML.
+RC_ENV = "sklearn-pypi 1.10.0rc1"
+THREADS_ENV = "free-threaded, threads (lock-free attempt)"
+ENV_ORDER = [*(ENV_LABELS.get(env, env) for env in SOURCE_ENVS), RC_ENV, THREADS_ENV]
 ENV_COLORS = variant_color_map(ENV_ORDER)
 
 ESTIMATOR_ORDER = [
@@ -61,7 +64,10 @@ CPU_METRIC = "CPU utilization (%)"
 
 # Page header and index page label.
 TITLE = "Hyper-parameter search outer-parallelism scalability"
-SOURCE_CONFIGS = ["configs/hptuning.py"]
+SOURCE_CONFIGS = ["configs/hptuning.py", "configs/hptuning_threading.py"]
+SOURCE_CONFIG_OVERRIDES = {
+    "configs/hptuning_threading.py": {"envs": ["sklearn-dev-freethreading"]},
+}
 
 ABOUT_HTML = """<section class="panel">
   <p>A hyper-parameter search has two levels of parallelism: its outer
@@ -111,6 +117,31 @@ ABOUT_HTML = """<section class="panel">
       workers bring nothing;</li>
       <li>rising: oversubscription, or bad interactions between joblib and
       the inner threading layer (they don't coordinate).</li>
+    </ul>
+  </details>
+  <details class="about-section">
+    <summary>Free-threaded variant with threads as outer workers</summary>
+    <p>Some machines have two more lines, from runs made by hand to see whether
+    free-threaded Python lets a search use threads instead of worker
+    processes:</p>
+    <ul>
+      <li><b>sklearn-pypi 1.10.0rc1</b> is the baseline: the
+      <code>sklearn-pypi</code> environment (Python 3.14 with the GIL) with
+      scikit-learn 1.10.0rc1, and loky worker processes as on the other
+      lines.</li>
+      <li><b>free-threaded, threads (lock-free attempt)</b> runs the same
+      searches with <code>joblib.parallel_config(backend="threading")</code> on
+      Python 3.14t, with scikit-learn from
+      <a href="https://github.com/cakedev0/scikit-learn/pull/19">cakedev0/scikit-learn#19</a>
+      (commit <code>c61933c15e</code>), which removes the locks that threads
+      contend on in the Python parts of a fit. joblib is built from
+      <a href="https://github.com/joblib/joblib/pull/1871">joblib#1871</a>
+      and threadpoolctl from
+      <a href="https://github.com/joblib/threadpoolctl/pull/316">threadpoolctl#316</a>,
+      so that each thread worker limits its own BLAS and OpenMP threads and a
+      nested <code>n_jobs=-1</code> gets <code>n_logical_cpus // n_jobs</code>
+      threads. Both were installed over the locked packages: the software tab
+      still lists joblib 1.6.0 and threadpoolctl 3.8.0 for this line.</li>
     </ul>
   </details>
 </section>"""
@@ -193,7 +224,12 @@ def _n_fits(record: BenchmarkRecord) -> int:
 
 
 def _env(record: BenchmarkRecord) -> str:
+    if record.case["hptuning"].get("joblib_backend", "loky") == "threading":
+        return THREADS_ENV
     build = software_build_name(record.software_hash)
+    sklearn = read_env("software", record.software_hash).get("runtime_imports", {}).get("sklearn", {})
+    if build == "sklearn-pypi" and sklearn.get("version") == "1.10.0rc1":
+        return RC_ENV
     return ENV_LABELS.get(build, build)
 
 
