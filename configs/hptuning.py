@@ -337,7 +337,7 @@ def _case(
                 implementation=implem,
                 hptuning=HPTuning(
                     candidates=candidates,
-                    n_splits=N_CORES if strong_scaling else n_jobs,
+                    n_splits=N_CORES if strong_scaling else "n_jobs",
                     max_samples=max_samples,
                     n_jobs=n_jobs,
                     scoring=scoring,

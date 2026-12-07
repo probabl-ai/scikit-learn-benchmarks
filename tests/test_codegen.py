@@ -8,7 +8,7 @@ import pytest
 
 from sklbench.codegen import format_scripts, render, render_unformatted, script_hash
 from sklbench.codegen.facts import inspect_estimator
-from sklbench.config import EstimatorCase, load_cases_from_script
+from sklbench.config import EstimatorCase, HPTuningCase, load_cases_from_script
 from sklbench.config.models.estimator import Algorithm
 from sklbench.reporting.matching import BenchmarkRecord
 from sklbench.reporting.scripts import BANNERS, guess_facts, script_url, write_script_pages
@@ -56,6 +56,29 @@ def test_every_estimator_case_gets_a_script_with_its_own_parameters(monkeypatch,
     scripts = format_scripts([render_unformatted(*pair) for pair in zip(cases, facts)])
     for case, script in zip(cases, scripts):
         compile(script, "script.py", "exec")
+        keywords = _model_keywords(script, case.algorithm.estimator)
+        assert keywords == case.algorithm.estimator_params, case.name()
+
+
+@pytest.mark.parametrize("pixi_env", ["sklearn-pypi", "intel"])
+def test_every_search_case_gets_a_script_with_its_own_candidates(monkeypatch, pixi_env):
+    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", pixi_env)
+    cases = load_cases_from_script("configs/hptuning.py")
+    assert cases and all(isinstance(case, HPTuningCase) for case in cases)
+
+    facts = [guess_facts(case, [], sklearn_version="1.9.1") for case in cases]
+    scripts = format_scripts([render_unformatted(*pair) for pair in zip(cases, facts)])
+    for case, script in zip(cases, scripts):
+        compile(script, "script.py", "exec")
+        (candidates,) = [
+            node.value
+            for node in ast.parse(script).body
+            if isinstance(node, ast.Assign) and node.targets[0].id == "candidates"
+        ]
+        assert ast.literal_eval(candidates) == case.hptuning.candidates, case.name()
+        # The sweep of this config ties the number of splits to `n_jobs`.
+        assert f"\nn_jobs = {case.hptuning.n_jobs}\n" in script
+        assert "n_splits=n_jobs" in script and "n_jobs=n_jobs" in script
         keywords = _model_keywords(script, case.algorithm.estimator)
         assert keywords == case.algorithm.estimator_params, case.name()
 

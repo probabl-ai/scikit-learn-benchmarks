@@ -92,8 +92,7 @@ The repository has a few layers:
     - `sklbench/codegen/`: renders a case into the stand-alone script that
       runs it (`python -m sklbench.codegen --record ...` to get the script of
       a result).
-    - `sklbench/runners/`: what the generated scripts import, and the runner
-      of the cases without a script template yet; see
+    - `sklbench/runners/`: what the generated scripts import; see
       [sklbench/runners/README.md](sklbench/runners/README.md).
     - `sklbench/reporting/`: result matching, environment summaries and HTML
       helpers. Apart from the initial result matching, it's fully vibe-coded.

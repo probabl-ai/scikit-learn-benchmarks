@@ -16,11 +16,11 @@ import tempfile
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from ..config import Case, EstimatorCase, validate_case
+from ..config import Case, EstimatorCase, HPTuningCase, validate_case
 from ..runners.estimator.tasks import estimator_to_task
-from .data import REPEAT, real_data_code, synthetic_data_code
+from .data import REPEAT, encoder_code, function, real_data_code, synthetic_data_code
 from .facts import resolve_facts
-from .literals import call, literal
+from .literals import Code, call, expr, literal
 
 _LINE_LENGTH = 88
 _ENVIRONMENT = Environment(
@@ -101,9 +101,25 @@ def render(case: Case | dict, facts: dict) -> str:
 def render_unformatted(case: Case | dict, facts: dict) -> str:
     if isinstance(case, dict):
         case = validate_case(case)
-    if not isinstance(case, EstimatorCase):
-        raise TypeError(f"No script template for {type(case).__name__}")
+    if isinstance(case, HPTuningCase):
+        return _render_search(case, facts)
+    return _render_estimator(case, facts)
 
+
+def _config_call(implementation) -> tuple[str | None, str]:
+    """The module whose `set_config` the script calls (None for no call),
+    and the call."""
+    module = None
+    config = implementation.sklearn_context or {}
+    if implementation.sklearnex_context is not None:
+        module = "sklearnex"
+        config = implementation.sklearnex_context | config
+    elif implementation.sklearn_context is not None:
+        module = "sklearn"
+    return module, call("", f"{module}.set_config", [], config)
+
+
+def _render_estimator(case: EstimatorCase, facts: dict) -> str:
     data, implementation = case.data, case.implementation
     estimator = case.algorithm.estimator
     estimator_params = dict(case.algorithm.estimator_params)
@@ -148,13 +164,7 @@ def render_unformatted(case: Case | dict, facts: dict) -> str:
     for module, names in data_code.imports.items():
         imports.setdefault(module, []).extend(names)
 
-    config_module = None
-    config = implementation.sklearn_context or {}
-    if implementation.sklearnex_context is not None:
-        config_module = "sklearnex"
-        config = implementation.sklearnex_context | config
-    elif implementation.sklearn_context is not None:
-        config_module = "sklearn"
+    config_module, set_config = _config_call(implementation)
     modules = set(data_code.modules)
     if config_module is not None:
         modules.add(config_module)
@@ -172,7 +182,7 @@ def render_unformatted(case: Case | dict, facts: dict) -> str:
         estimator=estimator,
         imports=_import_groups(imports, modules),
         config_module=config_module,
-        set_config=call("", f"{config_module}.set_config", [], config),
+        set_config=set_config,
         functions=data_code.functions,
         synthetic=synthetic,
         **template_data,
@@ -188,15 +198,91 @@ def render_unformatted(case: Case | dict, facts: dict) -> str:
     )
 
 
+def _render_search(case: HPTuningCase, facts: dict) -> str:
+    data, hptuning = case.data, case.hptuning
+    estimator = case.algorithm.estimator
+    n_classes = facts["dataset"].get("n_classes")
+    imports = {
+        "sklearn.model_selection": ["GridSearchCV"],
+        "sklearn.pipeline": ["Pipeline"],
+        facts["estimator_module"]: [estimator],
+        "sklbench.runners.script_helpers": ["Recorder", "capture_cv_task_times", "load_data"],
+    }
+    modules = {"joblib"}
+
+    encoder = encoder_code(data, estimator_to_task(estimator), facts, imports, modules)
+    lines = list(encoder.lines)
+    preprocessor = Code("encoder") if lines else "passthrough"
+    if encoder.has_nystroem:
+        imports["sklearn.pipeline"].append("make_pipeline")
+        preprocessor = Code("make_pipeline(encoder, nystroem)")
+    lines.append(call("estimator", estimator, [], case.algorithm.estimator_params))
+    steps = [("preprocessor", preprocessor), ("estimator", Code("estimator"))]
+    lines.append(f"return Pipeline({literal(steps)})")
+
+    subsample = None
+    if hptuning.max_samples is not None:
+        imports["sklearn.model_selection"].append("train_test_split")
+        keywords = {"train_size": hptuning.max_samples, "random_state": hptuning.random_state}
+        if n_classes is not None:
+            keywords["stratify"] = Code("y")
+        subsample = call("X, _, y, _", "train_test_split", ["X", "y"], keywords)
+
+    splitter = "ShuffleSplit" if n_classes is None else "StratifiedShuffleSplit"
+    imports["sklearn.model_selection"].append(splitter)
+    # A script whose number of splits follows `n_jobs` names it.
+    n_jobs = Code("n_jobs") if hptuning.n_splits == "n_jobs" else hptuning.n_jobs
+    split_keywords = {
+        "n_splits": n_jobs if hptuning.n_splits == "n_jobs" else hptuning.n_splits,
+        "test_size": hptuning.test_size,
+        "random_state": hptuning.random_state,
+    }
+
+    scorer = hptuning.scoring
+    if scorer is None:
+        scorer = "r2" if n_classes is None else "roc_auc" if n_classes == 2 else "roc_auc_ovr"
+    elif scorer == "silhouette":
+        # Not a scorer name of scikit-learn.
+        imports["sklbench.runners.script_helpers"].append("silhouette")
+        scorer = Code("silhouette")
+
+    parallel_keywords = {"backend": hptuning.joblib_backend}
+    if hptuning.inner_max_num_threads is not None:
+        parallel_keywords["inner_max_num_threads"] = hptuning.inner_max_num_threads
+    if hptuning.n_jobs != 1:
+        imports["sklearn.utils.parallel"] = ["Parallel", "delayed"]
+
+    config_module, set_config = _config_call(case.implementation)
+    if config_module is not None:
+        modules.add(config_module)
+
+    return _ENVIRONMENT.get_template("hptuning.py.j2").render(
+        title=case.name(),
+        source_config=case.metadata.get("source_config"),
+        n_runs=case.bench.n_runs,
+        imports=_import_groups(imports, modules),
+        config_module=config_module,
+        set_config=set_config,
+        build_pipeline=function("build_pipeline", "", lines),
+        candidates=literal(hptuning.candidates),
+        load=call("X, y", "load_data", [], _present(data, ["source", "dataset", "id", "n_features"])),
+        subsample=subsample,
+        cv=call("cv", splitter, [], split_keywords),
+        parallel_config=expr("joblib.parallel_config", keywords=parallel_keywords),
+        n_jobs=n_jobs,
+        n_candidates=len(hptuning.candidates),
+        n_jobs_value=hptuning.n_jobs,
+        warm_up=hptuning.n_jobs != 1,
+        scorer=literal(scorer),
+    )
+
+
 def script_hash(script: str) -> str:
     return hashlib.sha256(script.encode("utf-8")).hexdigest()
 
 
-def script_record(case: Case) -> dict | None:
+def script_record(case: Case) -> dict:
     """What a result record keeps about the script that ran: enough to render
-    it again and to tell whether the templates changed since. None for the
-    cases that still run through a runner module."""
-    if not isinstance(case, EstimatorCase):
-        return None
+    it again and to tell whether the templates changed since."""
     facts = case_facts(case)
     return {"sha256": script_hash(render(case, facts)), "facts": facts}

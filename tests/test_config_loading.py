@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from sklbench.config import BaseCase, EstimatorCase, load_cases_from_script
+from sklbench.config import BaseCase, EstimatorCase, HPTuningCase, load_cases_from_script
 
 
 SKLEARN_ENVS = [
@@ -306,3 +306,22 @@ def test_data_options_the_scripts_cannot_render_are_rejected_by_the_config(secti
     case[section] |= option
     with pytest.raises(ValueError):
         EstimatorCase.model_validate(case)
+
+
+def test_a_search_on_generated_data_is_rejected_by_the_config():
+    case = {"algorithm": {"estimator": "Ridge"}, "data": {"dataset": "covtype"}}
+    HPTuningCase.model_validate(case)
+    case["data"] = {"source": "make_regression", "generation_kwargs": {"n_samples": 10}}
+    with pytest.raises(ValueError):
+        HPTuningCase.model_validate(case)
+
+
+def test_splits_tied_to_n_jobs_need_a_number_of_jobs():
+    case = {"algorithm": {"estimator": "Ridge"}, "data": {"dataset": "covtype"}}
+    tied = HPTuningCase.model_validate(case | {"hptuning": {"n_splits": "n_jobs", "n_jobs": 4}})
+    assert tied.hptuning.n_splits_count == 4
+    assert tied.name() == HPTuningCase.model_validate(
+        case | {"hptuning": {"n_splits": 4, "n_jobs": 4}}
+    ).name()
+    with pytest.raises(ValueError):
+        HPTuningCase.model_validate(case | {"hptuning": {"n_splits": "n_jobs", "n_jobs": -1}})

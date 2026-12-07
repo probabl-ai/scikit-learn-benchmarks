@@ -2,7 +2,7 @@
 parts of a run that are bookkeeping rather than the benchmark itself."""
 
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import cProfile
 import json
 import logging
@@ -13,6 +13,8 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
+from sklearn.metrics import silhouette_score
 
 from ..config import Data
 from .datasets import _measure_order, _shape_desc, load_raw_data
@@ -227,6 +229,46 @@ def quality_metrics(task: str, model, X_train, y_train, X_test, y_test) -> dict:
     }
 
 
+@contextmanager
+def capture_cv_task_times(search):
+    """Yields a list that the fit of `search` fills with the fit and score
+    times of each (candidate, split) task. `cv_results_` only keeps their
+    mean and standard deviation per candidate."""
+    task_times: list[dict] = []
+    original_format_results = search._format_results
+
+    # Called once by the search, in the main process, with the results of
+    # all the tasks: it works whatever joblib backend ran them.
+    def timed_format_results(candidate_params, n_splits, out, more_results=None):
+        for i, task in enumerate(out):
+            task_times.append(
+                {
+                    "candidate_index": i // n_splits,
+                    "split_index": i % n_splits,
+                    "fit_time_s": task["fit_time"],
+                    "score_time_s": task["score_time"],
+                }
+            )
+        return original_format_results(candidate_params, n_splits, out, more_results)
+
+    search._format_results = timed_format_results
+    try:
+        yield task_times
+    finally:
+        search._format_results = original_format_results
+
+
+def silhouette(pipeline, X, y=None) -> float:
+    """Scorer of a clustering pipeline, in the space its last step clusters
+    in. A candidate that finds a single cluster gets the worst score: the
+    silhouette is not defined for it."""
+    X_transformed = pipeline[:-1].transform(X)
+    labels = pipeline[-1].predict(X_transformed)
+    if len(set(labels)) < 2:
+        return -1.0
+    return silhouette_score(X_transformed, labels)
+
+
 class Recorder:
     """Writes one JSON line per repeat, as soon as it finishes, in the format
     the orchestrator and the dashboards read.
@@ -320,4 +362,27 @@ class Recorder:
             print({step: round(ms, 3) for step, ms in row["time_ms"].items()})
             return
         self._output.write(json.dumps(row, default=_as_jsonable) + "\n")
+        self._output.flush()
+
+    def write_search(self, search, X, y, *, duration: float, task_times: list[dict]) -> None:
+        """`search` is a fitted search over pipelines, `duration` the time of
+        its fit in seconds, `task_times` come from `capture_cv_task_times`."""
+        scoring = search.scoring if isinstance(search.scoring, str) else search.scoring.__name__
+        # Shape seen by the estimator, after the preprocessing of the best candidate.
+        best_preprocessor = clone(search.estimator).set_params(**search.best_params_)[:-1]
+        fit_n_features = best_preprocessor.fit_transform(X, y).shape[1]
+        row = {
+            "data_desc": {
+                "raw": {"n_samples": len(X), "n_features": X.shape[1]},
+                "fit": {"n_samples": len(X), "n_features": fit_n_features},
+            },
+            "duration_s": duration,
+            "scoring": scoring,
+            "best_score": float(search.best_score_),
+            "cv_task_times": task_times,
+        }
+        if self._output is None:
+            print({"duration_s": round(duration, 3), "best_score": row["best_score"]})
+            return
+        self._output.write(json.dumps(row) + "\n")
         self._output.flush()

@@ -939,9 +939,12 @@ def detailed_results_table_html(
     env_label: Callable[[MethodResult | BenchmarkRecord], str] | None = None,
     scores_comparable: Callable[[MethodResult, MethodResult], bool] | None = None,
     default_variant_filter: str | None = None,
+    hide_empty_columns: bool = False,
     json_url_fn: Callable[[Path], str | None] = json_viewer_url,
     profile_url_fn: Callable[[Path], str | None] = profile_viewer_url,
 ) -> str:
+    """`hide_empty_columns` is for a table without a baseline, or without
+    predict times: it drops the columns that no row has a value for."""
     rows_by_key: dict[str, dict] = {}
 
     resolve_baseline_label = (
@@ -1073,6 +1076,8 @@ def detailed_results_table_html(
             )
             continue
         if not _spec_visible(spec, rows):
+            continue
+        if hide_empty_columns and all(row.get(spec.field) is None for row in rows):
             continue
         title = variant_column_title if spec.field == "variant" else spec.title
         column = _spec_column_dict(spec, title=title)

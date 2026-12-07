@@ -223,7 +223,7 @@ def _trees_encoder(options: dict, imports: dict, modules: set) -> tuple[list[str
     )
     remove_nans = options["remove_nans"]
     if options["encoding"] == "ordinal":
-        imports["sklearn.preprocessing"] = ["OrdinalEncoder"]
+        imports.setdefault("sklearn.preprocessing", []).extend(["OrdinalEncoder"])
         if not remove_nans:
             modules.add("numpy as np")
         keywords = {
@@ -235,14 +235,14 @@ def _trees_encoder(options: dict, imports: dict, modules: set) -> tuple[list[str
         }
         lines = [call("categories_encoder", "OrdinalEncoder", [], keywords)]
     elif options["encoding"] == "one-hot":
-        imports["sklearn.preprocessing"] = ["OneHotEncoder"]
+        imports.setdefault("sklearn.preprocessing", []).extend(["OneHotEncoder"])
         keywords = {"handle_unknown": "infrequent_if_exist", "max_categories": 10, "min_frequency": 5}
         lines = [call("categories_encoder", "OneHotEncoder", [], keywords)]
     else:
         raise KeyError(options["encoding"])
     numeric = "passthrough"
     if remove_nans:
-        imports["sklearn.impute"] = ["SimpleImputer"]
+        imports.setdefault("sklearn.impute", []).extend(["SimpleImputer"])
         numeric = expr("SimpleImputer", keywords={"strategy": options["numeric_impute_strategy"]})
     transformers = [
         ("encoder", Code("categories_encoder"), _CATEGORICAL),
@@ -258,8 +258,8 @@ def _linear_encoder(options: dict, task: str, facts: dict, imports: dict):
         options,
         {"nystroem": None, "passthrough_columns": (), "spline_kwargs": None},
     )
-    imports["sklearn.pipeline"] = ["FeatureUnion"]
-    imports["sklearn.preprocessing"] = ["OneHotEncoder", "SplineTransformer", "TargetEncoder"]
+    imports.setdefault("sklearn.pipeline", []).extend(["FeatureUnion"])
+    imports.setdefault("sklearn.preprocessing", []).extend(["OneHotEncoder", "SplineTransformer", "TargetEncoder"])
     one_hot_keywords = {
         "sparse_output": False,
         "handle_unknown": "infrequent_if_exist",
@@ -269,7 +269,7 @@ def _linear_encoder(options: dict, task: str, facts: dict, imports: dict):
     # "auto" would take an integer regression target (a price, a year) for classes.
     target_keywords = {"target_type": "continuous"} if task == "regression" else {}
     if tuple(facts["sklearn_version"]) >= (1, 9):
-        imports["sklearn.model_selection"].append("KFold")
+        imports.setdefault("sklearn.model_selection", []).append("KFold")
         folds = expr("KFold", keywords={"n_splits": 5, "shuffle": True, "random_state": 0})
         target_keywords |= {"cv": folds}
     else:
@@ -302,38 +302,54 @@ def _linear_encoder(options: dict, task: str, facts: dict, imports: dict):
 
     nystroem = options["nystroem"]
     if nystroem is not None:
-        imports["sklearn.kernel_approximation"] = ["Nystroem"]
+        imports.setdefault("sklearn.kernel_approximation", []).extend(["Nystroem"])
         nystroem = {"kernel": "poly", "degree": 2, "n_components": 300, "random_state": 721} | nystroem
         lines.append(call("nystroem", "Nystroem", [], nystroem))
     return lines, nystroem is not None
 
 
-def real_data_code(data, implementation, task: str, facts: dict) -> DataCode:
+@dataclass
+class Encoder:
+    """Statements building `encoder`, the transformer of a preprocessing kind
+    (none without a kind), then `nystroem` when `has_nystroem`."""
+
+    lines: list[str]
+    has_nystroem: bool = False
+    uses_y: bool = False
+    # What the encoded features are, for `conversion`.
+    x_kind: str = "pandas"
+    x_dtype: str | None = None
+
+
+def encoder_code(data, task: str, facts: dict, imports: dict, modules: set) -> Encoder:
     dataset = facts["dataset"]
     kind = data.preprocessing_kind
-    n_classes = dataset.get("n_classes")
     options = (dataset.get("preprocessing_defaults") or {}).get(kind, {}) | data.preprocessing_kwargs
+    if kind in ("trees", "linear"):
+        imports.setdefault("sklearn.compose", []).extend(["ColumnTransformer", "make_column_selector"])
+    if kind == "trees":
+        lines, encoding = _trees_encoder(options, imports, modules)
+        return Encoder(lines, x_kind="ndarray" if encoding == "ordinal" else "unknown")
+    if kind == "linear":
+        lines, has_nystroem = _linear_encoder(options, task, facts, imports)
+        return Encoder(lines, has_nystroem, uses_y=True, x_kind="ndarray", x_dtype="float64")
+    if kind == "hgb":
+        _options("hgb", options, {})
+        imports.setdefault("sklbench.runners.datasets.preprocessing", []).extend(["HGBCategoricalCapper"])
+        return Encoder(["encoder = HGBCategoricalCapper()"])
+    if kind is not None:
+        raise KeyError(kind)
+    return Encoder([], x_kind="sparse" if dataset.get("sparse") else "pandas")
+
+
+def real_data_code(data, implementation, task: str, facts: dict) -> DataCode:
+    dataset = facts["dataset"]
+    n_classes = dataset.get("n_classes")
     imports = {"sklearn.model_selection": ["train_test_split"]}
     modules = set()
-
-    encoder_lines, uses_y = [], False
-    x_kind, x_dtype = ("sparse" if dataset.get("sparse") else "pandas"), None
-    nystroem = False
-    if kind == "trees":
-        encoder_lines, encoding = _trees_encoder(options, imports, modules)
-        x_kind = "ndarray" if encoding == "ordinal" else "unknown"
-    elif kind == "linear":
-        encoder_lines, nystroem = _linear_encoder(options, task, facts, imports)
-        uses_y = True
-        x_kind, x_dtype = "ndarray", "float64"
-    elif kind == "hgb":
-        _options("hgb", options, {})
-        imports["sklbench.runners.datasets.preprocessing"] = ["HGBCategoricalCapper"]
-        encoder_lines = ["encoder = HGBCategoricalCapper()"]
-    elif kind is not None:
-        raise KeyError(kind)
-    if kind in ("trees", "linear"):
-        imports["sklearn.compose"] = ["ColumnTransformer", "make_column_selector"]
+    encoder = encoder_code(data, task, facts, imports, modules)
+    encoder_lines, uses_y, nystroem = list(encoder.lines), encoder.uses_y, encoder.has_nystroem
+    x_kind, x_dtype = encoder.x_kind, encoder.x_dtype
 
     x, y = _conversions(data, implementation, facts, x_kind, x_dtype, None, n_classes)
     split_kwargs = _split_kwargs(data, dataset)
