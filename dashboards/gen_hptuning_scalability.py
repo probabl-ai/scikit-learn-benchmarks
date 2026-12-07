@@ -38,13 +38,13 @@ from sklbench.reporting.matching import (
 )
 
 
-SOURCE_ENVS = ["sklearn-pypi", "sklearn-cf-mkl", "intel"]
+SOURCE_ENVS = ["sklearn-pypi"]
 # The `intel` pixi env is sklearn patched with sklearnex; plots name the library.
 ENV_LABELS = {"intel": "sklearnex"}
-# Variants run by hand next to `SOURCE_ENVS`, see ABOUT_HTML.
+# The two variants of the experiment, see ABOUT_HTML.
 RC_ENV = "sklearn-pypi 1.10.0rc1"
 THREADS_ENV = "free-threaded, threads (lock-free attempt)"
-ENV_ORDER = [*(ENV_LABELS.get(env, env) for env in SOURCE_ENVS), RC_ENV, THREADS_ENV]
+ENV_ORDER = [RC_ENV, THREADS_ENV]
 ENV_COLORS = variant_color_map(ENV_ORDER)
 
 ESTIMATOR_ORDER = [
@@ -70,79 +70,88 @@ SOURCE_CONFIG_OVERRIDES = {
 }
 
 ABOUT_HTML = """<section class="panel">
-  <p>A hyper-parameter search has two levels of parallelism: its outer
-  <code><dfn>n_jobs</dfn></code> fits <dfn>candidates</dfn> in parallel, and each fit can use
-  <dfn>threads</dfn> itself. This dashboard sweeps the outer <code>n_jobs</code> to
-  check how the two levels interact.</p>
-  <p>Each search fits 8 fixed candidates, each on <code>n_jobs</code> random 80/20
-  <dfn>CV splits</dfn>. So every outer worker has 8 fits to do at every
-  <code>n_jobs</code>, and each fit is the same on every machine (same data size and
-  number of trees). With many workers, that is more splits than anyone runs
-  in practice: this measures the throughput of the search, not its
-  statistical quality.</p>
+  <p>This page is an experiment: on free-threaded Python, can a
+  hyper-parameter search use <dfn>threads</dfn> as outer workers instead of
+  <dfn>worker processes</dfn>? It runs the same searches in two ways:</p>
+  <ul>
+    <li><b>sklearn-pypi 1.10.0rc1</b> is the baseline: scikit-learn 1.10.0rc1
+    from <dfn>PyPI</dfn> on Python 3.14 with the GIL, and the outer
+    <code><dfn>n_jobs</dfn></code> on <dfn term="joblib">joblib</dfn>'s default backend
+    (<dfn>loky</dfn>), which fits <dfn>candidates</dfn> in separate worker
+    processes.</li>
+    <li><b>free-threaded, threads (lock-free attempt)</b> runs the outer
+    <code>n_jobs</code> with
+    <code>joblib.parallel_config(backend="threading")</code> on Python 3.14t.
+    scikit-learn is built from
+    <a href="https://github.com/cakedev0/scikit-learn/pull/19">cakedev0/scikit-learn#19</a>
+    (commit <code>c61933c15e</code>), which removes the locks that threads
+    contend on in the Python parts of a fit. joblib is built from
+    <a href="https://github.com/joblib/joblib/pull/1871">joblib#1871</a>
+    and threadpoolctl from
+    <a href="https://github.com/joblib/threadpoolctl/pull/316">threadpoolctl#316</a>,
+    so that each thread worker limits its own BLAS and OpenMP threads and a
+    nested <code>n_jobs=-1</code> gets <code>n_logical_cpus // n_jobs</code>
+    threads. Both were installed over the locked packages, so the software
+    tab lists the locked versions of joblib and threadpoolctl for this
+    line.</li>
+  </ul>
+  <p>The two lines also differ in what comes with those choices: the Python
+  build, and conda-forge packages instead of PyPI wheels (another OpenBLAS
+  build). The points at <code>n_jobs=1</code>, where no outer worker runs,
+  show that part of the gap.</p>
+  <p>On the benchmarked cases:</p>
+  <ul>
+    <li><b>RandomForest</b> and <b>ExtraTrees</b> searches are 1.1x to 3x
+    faster with threads in most cases. The gain is the largest at
+    <code>n_jobs=1</code>, where a forest fits its trees on all the cores
+    without the GIL. Threads are 1.15x to 1.25x slower in two places: with 16
+    workers on the desktop, and for RandomForestClassifier on kddcup09_churn
+    from 16 workers on the Graviton4 VM.</li>
+    <li><b>HistGradientBoosting</b> is slower with threads: up to 1.8x with
+    64 workers on the Graviton4 VM, and 1.3x to 1.9x at <code>n_jobs=1</code>
+    on the laptop and the desktop, where most of the gap closes with more
+    workers.</li>
+    <li><b>LogisticRegression</b> is faster with threads at low
+    <code>n_jobs</code> (up to 5x on the laptop and the desktop, about 2x from
+    2 to 8 workers on the Graviton4 VM) and the same with one worker per
+    core.</li>
+    <li><b>Ridge</b> on year_prediction_msd is where threads lose the most:
+    1.9x slower with 8 workers on the three machines, and 9.8x with 32
+    workers on the Graviton4 VM (150 s instead of 15 s). The fits spend their
+    time in multithreaded BLAS products, and OpenBLAS runs the ones of
+    concurrent threads of a process one after the other. The gap disappears
+    with one worker per core, when each worker has a single BLAS thread. On
+    ames_housing, Ridge is 3x slower with 64 thread workers on the Graviton4
+    VM (4.5 s instead of 1.5 s).</li>
+  </ul>
+  <p>The Xeon server is not there yet: in separate tests with 43 workers, the
+  RandomForestRegressor search on ames_housing takes about 30 s with threads
+  and 4 s with loky.</p>
   <details class="about-section">
     <summary>How to read</summary>
-    <p>The outer <code><dfn>n_jobs</dfn></code> uses <dfn term="joblib">joblib</dfn>'s default backend (<dfn>loky</dfn>),
-    which fits candidates in separate <dfn>worker processes</dfn>. Inner parallelism
-    depends on the estimator:</p>
+    <p>Each search fits 8 fixed candidates, each on <code>n_jobs</code> random
+    80/20 <dfn>CV splits</dfn>. So every outer worker has 8 fits to do at
+    every <code>n_jobs</code>, and each fit is the same on every machine (same
+    data size and number of trees).</p>
+    <p>Inner parallelism depends on the estimator:</p>
     <ul>
       <li>HistGradientBoosting uses <dfn>OpenMP threads</dfn>, Ridge and
       LogisticRegression use <dfn term="blas">BLAS</dfn> threads. joblib limits both to
-      <code>n_logical_cpus // n_jobs</code> threads in each worker process.
-      With <dfn>SMT</dfn>, that is 2 threads per <dfn>physical core</dfn>: on the Xeon server
-      (172 cores, 344 <dfn>logical CPUs</dfn>), <code>n_jobs=86</code> gives 4 threads
-      per worker. The laptop has no SMT.</li>
-      <li>RandomForest and ExtraTrees fit their trees with joblib's <dfn>threading
-      backend</dfn> and <code>n_jobs=-1</code>. joblib does not limit this nested
-      call, so each worker process starts one thread per core, which can lead
-      to <dfn>oversubscription</dfn>.
-      <a href="https://github.com/joblib/joblib/pull/1825">joblib#1825</a>
-      would limit nested <code>n_jobs=-1</code> calls like it does for OpenMP
-      and BLAS.</li>
-      <li>scikit-learn-intelex uses <dfn>oneTBB</dfn> threads. It reads the
-      OpenMP limit set by joblib and applies it to its own threads, so they
-      don't oversubscribe the machine either.</li>
+      <code>n_logical_cpus // n_jobs</code> threads in each worker (process
+      or, with joblib#1871, thread).</li>
+      <li>RandomForest and ExtraTrees fit their trees in threads with
+      <code>n_jobs=-1</code>. For the baseline, joblib does not limit this
+      nested call: each worker process starts one thread per core, which can
+      lead to <dfn>oversubscription</dfn>.</li>
     </ul>
     <p>There is one tab per machine and one plot per (estimator, dataset)
     pair. The x-axis is the outer <code>n_jobs</code> (log scale), the y-axis
     is the wall time of the search divided by its number of
-    <code><dfn>.fit()</dfn></code> calls, with one line per <dfn>environment</dfn>. Since each fit
-    is the same everywhere, the y-axis also compares machines. The marker
-    size is the <dfn>CPU load</dfn> (100% means all cores busy). The line shape tells
-    how the two levels interact:</p>
-    <ul>
-      <li>going down as 1/n_jobs: a single fit has little inner parallelism,
-      and the search scales with outer workers;</li>
-      <li>flat: a single fit was likely already using all cores, so outer
-      workers bring nothing;</li>
-      <li>rising: oversubscription, or bad interactions between joblib and
-      the inner threading layer (they don't coordinate).</li>
-    </ul>
-  </details>
-  <details class="about-section">
-    <summary>Free-threaded variant with threads as outer workers</summary>
-    <p>Some machines have two more lines, from runs made by hand to see whether
-    free-threaded Python lets a search use threads instead of worker
-    processes:</p>
-    <ul>
-      <li><b>sklearn-pypi 1.10.0rc1</b> is the baseline: the
-      <code>sklearn-pypi</code> environment (Python 3.14 with the GIL) with
-      scikit-learn 1.10.0rc1, and loky worker processes as on the other
-      lines.</li>
-      <li><b>free-threaded, threads (lock-free attempt)</b> runs the same
-      searches with <code>joblib.parallel_config(backend="threading")</code> on
-      Python 3.14t, with scikit-learn from
-      <a href="https://github.com/cakedev0/scikit-learn/pull/19">cakedev0/scikit-learn#19</a>
-      (commit <code>c61933c15e</code>), which removes the locks that threads
-      contend on in the Python parts of a fit. joblib is built from
-      <a href="https://github.com/joblib/joblib/pull/1871">joblib#1871</a>
-      and threadpoolctl from
-      <a href="https://github.com/joblib/threadpoolctl/pull/316">threadpoolctl#316</a>,
-      so that each thread worker limits its own BLAS and OpenMP threads and a
-      nested <code>n_jobs=-1</code> gets <code>n_logical_cpus // n_jobs</code>
-      threads. Both were installed over the locked packages: the software tab
-      still lists joblib 1.6.0 and threadpoolctl 3.8.0 for this line.</li>
-    </ul>
+    <code><dfn>.fit()</dfn></code> calls, with one line per variant. The
+    forests have <code>n_jobs=-1</code>, so all the cores are in use at every
+    point of their sweep: compare the two lines of a plot more than the shape
+    of one. The marker size is the <dfn>CPU load</dfn> (100% means all cores
+    busy).</p>
   </details>
 </section>"""
 
