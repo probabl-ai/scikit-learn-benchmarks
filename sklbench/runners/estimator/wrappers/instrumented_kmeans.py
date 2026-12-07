@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import contextlib as _contextlib
-import contextvars as _contextvars
 from dataclasses import dataclass as _dataclass
+import threading as _threading
 import time as _time
 
 from sklearn.cluster import KMeans as _KMeans
@@ -25,37 +25,69 @@ class _KMeansTimings:
 
 # Timings of the instrumented fit running in the current thread, if any. All
 # the patched functions are called in the thread that called `fit`.
-_fit_timings: _contextvars.ContextVar[_KMeansTimings | None] = _contextvars.ContextVar(
-    "sklbench_kmeans_fit_timings", default=None
-)
+# A thread-local and not a ContextVar: reading a ContextVar from many threads
+# gets slower with the number of threads on free-threaded Python.
+_current_fit = _threading.local()
+
+_ORIGINALS = {
+    name: getattr(_kmeans_module, name)
+    for name in [
+        "_kmeans_single_lloyd",
+        "_kmeans_single_elkan",
+        "lloyd_iter_chunked_dense",
+        "lloyd_iter_chunked_sparse",
+        "_inertia_dense",
+        "_inertia_sparse",
+    ]
+}
 
 
-def _timed(func, field):
-    def wrapper(*args, **kwargs):
-        timings = _fit_timings.get()
-        if timings is None:
-            return func(*args, **kwargs)
-        t0 = _time.perf_counter()
-        try:
-            return func(*args, **kwargs)
-        finally:
-            dt = _time.perf_counter() - t0
-            setattr(timings, field, getattr(timings, field) + dt)
-
-    return wrapper
+def _call_timed(name, field, args, kwargs):
+    func = _ORIGINALS[name]
+    timings = getattr(_current_fit, "timings", None)
+    if timings is None:
+        return func(*args, **kwargs)
+    t0 = _time.perf_counter()
+    try:
+        return func(*args, **kwargs)
+    finally:
+        dt = _time.perf_counter() - t0
+        setattr(timings, field, getattr(timings, field) + dt)
 
 
-def _timed_single_run(func, field):
-    timed_func = _timed(func, field)
+def _call_timed_single_run(name, field, args, kwargs):
+    result = _call_timed(name, field, args, kwargs)
+    timings = getattr(_current_fit, "timings", None)
+    if timings is not None:
+        timings.n_iter_total += result[-1]
+    return result
 
-    def wrapper(*args, **kwargs):
-        result = timed_func(*args, **kwargs)
-        timings = _fit_timings.get()
-        if timings is not None:
-            timings.n_iter_total += result[-1]
-        return result
 
-    return wrapper
+# Module-level functions and not closures made by a factory: calling the same
+# closure from many threads gets slower with the number of threads on
+# free-threaded Python.
+def _timed_kmeans_single_lloyd(*args, **kwargs):
+    return _call_timed_single_run("_kmeans_single_lloyd", "lloyd", args, kwargs)
+
+
+def _timed_kmeans_single_elkan(*args, **kwargs):
+    return _call_timed_single_run("_kmeans_single_elkan", "elkan", args, kwargs)
+
+
+def _timed_lloyd_iter_chunked_dense(*args, **kwargs):
+    return _call_timed("lloyd_iter_chunked_dense", "lloyd_iter", args, kwargs)
+
+
+def _timed_lloyd_iter_chunked_sparse(*args, **kwargs):
+    return _call_timed("lloyd_iter_chunked_sparse", "lloyd_iter", args, kwargs)
+
+
+def _timed_inertia_dense(*args, **kwargs):
+    return _call_timed("_inertia_dense", "inertia", args, kwargs)
+
+
+def _timed_inertia_sparse(*args, **kwargs):
+    return _call_timed("_inertia_sparse", "inertia", args, kwargs)
 
 
 # Patched once, at import. Estimators fitted at the same time in several
@@ -66,22 +98,12 @@ def _timed_single_run(func, field):
 # `_kmeans_single_*`, so swapping them is enough. The single-run functions
 # are the threadpoolctl-decorated ones, so `lloyd_time_` includes the cost
 # of entering/leaving that BLAS limit context.
-for _name, _field in [
-    ("_kmeans_single_lloyd", "lloyd"),
-    ("_kmeans_single_elkan", "elkan"),
-]:
-    setattr(
-        _kmeans_module,
-        _name,
-        _timed_single_run(getattr(_kmeans_module, _name), _field),
-    )
-for _name, _field in [
-    ("lloyd_iter_chunked_dense", "lloyd_iter"),
-    ("lloyd_iter_chunked_sparse", "lloyd_iter"),
-    ("_inertia_dense", "inertia"),
-    ("_inertia_sparse", "inertia"),
-]:
-    setattr(_kmeans_module, _name, _timed(getattr(_kmeans_module, _name), _field))
+_kmeans_module._kmeans_single_lloyd = _timed_kmeans_single_lloyd
+_kmeans_module._kmeans_single_elkan = _timed_kmeans_single_elkan
+_kmeans_module.lloyd_iter_chunked_dense = _timed_lloyd_iter_chunked_dense
+_kmeans_module.lloyd_iter_chunked_sparse = _timed_lloyd_iter_chunked_sparse
+_kmeans_module._inertia_dense = _timed_inertia_dense
+_kmeans_module._inertia_sparse = _timed_inertia_sparse
 
 
 @_contextlib.contextmanager
@@ -97,11 +119,12 @@ def _instrument_kmeans(estimator):
             timings.init += _time.perf_counter() - t0
 
     estimator._init_centroids = timed_init_centroids
-    token = _fit_timings.set(timings)
+    outer_timings = getattr(_current_fit, "timings", None)
+    _current_fit.timings = timings
     try:
         yield timings
     finally:
-        _fit_timings.reset(token)
+        _current_fit.timings = outer_timings
         del estimator._init_centroids
 
 

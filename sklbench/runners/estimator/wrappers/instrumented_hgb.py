@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import contextlib as _contextlib
-import contextvars as _contextvars
 from dataclasses import dataclass as _dataclass
+import threading as _threading
 import time as _time
 
 from sklearn.ensemble import (
@@ -37,14 +37,14 @@ class _HGBTTimings:
 
 # Timings of the instrumented fit running in the current thread, if any. The
 # growers of a fit are created and used in the thread that called `fit`.
-_fit_timings: _contextvars.ContextVar[_HGBTTimings | None] = _contextvars.ContextVar(
-    "sklbench_hgbt_fit_timings", default=None
-)
+# A thread-local and not a ContextVar: reading a ContextVar from many threads
+# gets slower with the number of threads on free-threaded Python.
+_current_fit = _threading.local()
 
 
 class _TimedTreeGrower(_hgbt_module.TreeGrower):
     def __init__(self, *args, **kwargs):
-        timings = self._sklbench_timings = _fit_timings.get()
+        timings = self._sklbench_timings = getattr(_current_fit, "timings", None)
         t0 = _time.perf_counter()
         try:
             super().__init__(*args, **kwargs)
@@ -137,11 +137,12 @@ def _instrument_hgbt(estimator):
 
     estimator._preprocess_X = timed_preprocess_x
     estimator._bin_data = timed_bin_data
-    token = _fit_timings.set(timings)
+    outer_timings = getattr(_current_fit, "timings", None)
+    _current_fit.timings = timings
     try:
         yield timings
     finally:
-        _fit_timings.reset(token)
+        _current_fit.timings = outer_timings
         del estimator._preprocess_X
         del estimator._bin_data
 

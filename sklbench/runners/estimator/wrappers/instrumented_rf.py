@@ -14,26 +14,24 @@ __all__ = [
 ]
 
 
-_INTERVALS_ATTRIBUTE = "_sklbench_tree_intervals"
+_INTERVAL_ATTRIBUTE = "_sklbench_fit_interval"
 _original_parallel_build_trees = _forest_module._parallel_build_trees
 
 
 def _timed_parallel_build_trees(*args, **kwargs):
     tree = args[0] if args else kwargs["tree"]
-    # The trees of an instrumented forest carry the list of their forest
-    # during its fit.
-    tree_intervals = getattr(tree, _INTERVALS_ATTRIBUTE, None)
-    if tree_intervals is None:
+    # The trees of an instrumented forest are marked during its fit.
+    if not hasattr(tree, _INTERVAL_ATTRIBUTE):
         return _original_parallel_build_trees(*args, **kwargs)
     t0 = _time.perf_counter()
     try:
         return _original_parallel_build_trees(*args, **kwargs)
     finally:
-        # One (start, end) pair per tree, appended by whichever worker thread
-        # finished it. No lock: `list.append` is atomic, and a lock taken once
-        # per tree by every worker would be a contention point at high thread
-        # counts, in the thread scaling this wrapper measures.
-        tree_intervals.append((t0, _time.perf_counter()))
+        # Stored on the tree, not appended to a list of the forest: an object
+        # written by all the worker threads is a contention point at high
+        # thread counts on free-threaded Python, in the thread scaling this
+        # wrapper measures.
+        setattr(tree, _INTERVAL_ATTRIBUTE, (t0, _time.perf_counter()))
 
 
 # Patched once, at import. Forests fitted at the same time in several threads
@@ -44,23 +42,26 @@ _forest_module._parallel_build_trees = _timed_parallel_build_trees
 
 
 class _InstrumentedForestMixin:
+    _sklbench_fitting = False
+
     def _make_estimator(self, append=True, random_state=None):
         tree = super()._make_estimator(append=append, random_state=random_state)
-        tree_intervals = getattr(self, _INTERVALS_ATTRIBUTE, None)
-        if tree_intervals is not None:
-            setattr(tree, _INTERVALS_ATTRIBUTE, tree_intervals)
+        if self._sklbench_fitting:
+            setattr(tree, _INTERVAL_ATTRIBUTE, None)
         return tree
 
     def fit(self, X, y, sample_weight=None):
         t0 = _time.perf_counter()
-        tree_intervals: list[tuple[float, float]] = []
-        setattr(self, _INTERVALS_ATTRIBUTE, tree_intervals)
+        self._sklbench_fitting = True
         try:
             result = super().fit(X, y, sample_weight=sample_weight)
         finally:
-            delattr(self, _INTERVALS_ATTRIBUTE)
-            for tree in getattr(self, "estimators_", []):
-                vars(tree).pop(_INTERVALS_ATTRIBUTE, None)
+            del self._sklbench_fitting
+            tree_intervals = [
+                interval
+                for tree in getattr(self, "estimators_", [])
+                if (interval := vars(tree).pop(_INTERVAL_ATTRIBUTE, None)) is not None
+            ]
         total = _time.perf_counter() - t0
 
         # `build_trees_time_` is the wall-clock span from the first tree's
