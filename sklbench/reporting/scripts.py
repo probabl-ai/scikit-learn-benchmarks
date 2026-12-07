@@ -66,13 +66,45 @@ def _guessed_estimator_facts(library: str, estimator: str) -> dict | None:
     }
 
 
-def guess_facts(case: EstimatorCase, runs: list[dict]) -> dict | None:
-    """Facts for a record that has none, without the benchmarked library."""
+@lru_cache(maxsize=None)
+def _dataset_facts() -> dict:
+    """Facts of the datasets as they were when the records had none."""
+    path = Path(__file__).parent / "dataset_facts.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def guess_facts(
+    case: EstimatorCase, runs: list[dict], sklearn_version: str | None = None
+) -> dict | None:
+    """Facts for a record that has none, without the benchmarked library.
+    None when they can't be guessed."""
     facts = _guessed_estimator_facts(case.implementation.library, case.algorithm.estimator)
-    if facts is not None and runs and "random_state" in runs[0]:
+    if facts is None:
+        return None
+    facts = dict(facts)
+    if runs and "random_state" in runs[0]:
         seed = (runs[0]["random_state"] or {}).get("estimator")
-        facts = {**facts, "accepts_random_state": seed is not None}
+        facts["accepts_random_state"] = seed is not None
+    data = case.data
+    if data.generation_kwargs is None:
+        if data.dataset not in _dataset_facts():
+            return None
+        facts["dataset"] = _dataset_facts()[data.dataset]
+    if data.preprocessing_kind == "linear":
+        if sklearn_version is None:
+            return None
+        facts["sklearn_version"] = [int(part) for part in sklearn_version.split(".")[:2]]
+    if case.implementation.data_library == "torch":
+        # The only benchmarked device without float64.
+        facts["torch_max_float"] = "float32" if case.implementation.device == "mps" else "float64"
     return facts
+
+
+def _software_env(record: BenchmarkRecord) -> dict:
+    try:
+        return read_env("software", record.software_hash)
+    except FileNotFoundError:
+        return {}
 
 
 @lru_cache(maxsize=None)
@@ -93,14 +125,15 @@ def unformatted_script(record: BenchmarkRecord) -> tuple[str, str] | None:
     if not isinstance(case, EstimatorCase):
         return None
     if record.script is None:
-        facts = guess_facts(case, record.runs)
+        sklearn = _software_env(record).get("runtime_imports", {}).get("sklearn", {})
+        facts = guess_facts(case, record.runs, sklearn.get("version"))
         if facts is None:
             return None
     else:
         facts = record.script["facts"]
     try:
         return case.name(), render_unformatted(case, facts)
-    except (KeyError, ValueError):
+    except (KeyError, TypeError, ValueError):
         return None
 
 
@@ -114,10 +147,7 @@ def script_status(script: str, recorded_hash: str | None) -> str:
 def _run_parameters(record: BenchmarkRecord) -> dict:
     """What the commands of a script page depend on, besides the script."""
     parameters = {}
-    try:
-        env = read_env("software", record.software_hash).get("pixi_environment_name")
-    except FileNotFoundError:
-        env = None
+    env = _software_env(record).get("pixi_environment_name")
     if env:
         parameters["env"] = env
     repository = (record.script or {}).get("repository")

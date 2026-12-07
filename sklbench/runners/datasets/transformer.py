@@ -15,15 +15,12 @@
 # ===============================================================================
 
 import logging
-import warnings
 from functools import lru_cache
 from typing import Callable
 
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
-
-from ...config import Data
 
 logger = logging.getLogger(__name__)
 
@@ -148,16 +145,6 @@ def convert_data(
         if torch_dtype is not None:
             kwargs["dtype"] = torch_dtype
         return torch.asarray(data, **kwargs)
-    elif dformat == "dpctl":
-        warnings.warn(
-            "dpctl tensors are deprecated and support for them "
-            "in scikit-learn_bench will be removed. "
-            "Consider using dpnp arrays instead.",
-            FutureWarning,
-        )
-        import dpctl.tensor
-
-        return dpctl.tensor.asarray(data, dtype=dtype, order=order, device=device)
     elif dformat == "cudf":
         import cudf
 
@@ -172,72 +159,3 @@ def convert_data(
         return cupy.array(data)
     else:
         raise ValueError(f"Unknown data format {dformat}")
-
-
-def convert_subsets(
-    data_params: Data,
-    common_data_format: str | None,
-    device: str | None,
-    data_dict: dict,
-    data_description: dict,
-) -> tuple[tuple, dict]:
-    """Common final step for both the synthetic and loaded paths.
-
-    Converts each `x_train`/`x_test`/`y_train`/`y_test` subset to the requested
-    library/device/order/dtype. A no-op for any subset that has nothing
-    requested (no `implementation.data_library`, no `data.order`/`data.dtype`,
-    no per-subset override).
-    """
-    common_data_order = data_params.order
-    common_data_dtype = data_params.dtype
-
-    if "n_classes" in data_description:
-        required_label_dtype = "int"
-    else:
-        required_label_dtype = None
-
-    for subset_name, subset_content in data_dict.items():
-        if subset_content is None:
-            continue
-        is_label = subset_name.startswith("y")
-
-        subset_options = getattr(data_params, subset_name) or {}
-        data_format = subset_options.get("format", common_data_format)
-        data_order = subset_options.get("order", common_data_order)
-        data_dtype = subset_options.get("dtype", common_data_dtype)
-
-        if is_label and required_label_dtype is not None:
-            data_dtype = required_label_dtype
-
-        dtype_fallbacks = set()
-        converted_data = convert_data(
-            subset_content, data_format, data_order, data_dtype, device,
-            on_dtype_fallback=dtype_fallbacks.add,
-        )
-        data_dict[subset_name] = converted_data
-        if not is_label:
-            data_description[subset_name] = {
-                "format": data_format,
-                "order": data_order,
-                "dtype": data_dtype,
-                "measured_dtype": measure_dtype(converted_data),
-                "samples": converted_data.shape[0],
-            }
-            if dtype_fallbacks:
-                (data_description[subset_name]["dtype_fallback_from"],) = dtype_fallbacks
-            if len(converted_data.shape) == 2:
-                data_description[subset_name]["features"] = converted_data.shape[1]
-            # Only meaningful when the subset is still a pandas DataFrame with
-            # `category` dtype columns intact (e.g. `preprocessing_kind="hgb"`
-            # real datasets with no format/dtype override) - a DataFrame
-            # converted to numpy/another format loses dtype information, so
-            # there's nothing to count.
-            if isinstance(converted_data, pd.DataFrame):
-                n_categorical = int((converted_data.dtypes == "category").sum())
-                if n_categorical:
-                    data_description[subset_name]["n_categorical_features"] = n_categorical
-
-    return (
-        tuple(data_dict[name] for name in ["x_train", "x_test", "y_train", "y_test"]),
-        data_description,
-    )

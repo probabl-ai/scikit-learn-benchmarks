@@ -1,5 +1,6 @@
-"""What rendering a script needs to know about an estimator class, and that
-only an import of the benchmarked library can tell.
+"""What rendering a script needs to know and that only the environment of the
+benchmark can tell: about the estimator class, the dataset in the cache, the
+scikit-learn version and the device.
 
 Resolved in a subprocess, so the orchestrator itself never imports the
 benchmarked libraries (thread pools, GPU contexts), and recorded next to the
@@ -47,23 +48,44 @@ def inspect_estimator(library: str, estimator: str) -> dict:
     return {"estimator_module": module, "accepts_random_state": accepts_random_state}
 
 
+def inspect_case(request: dict) -> dict:
+    """`request` has the `library`, `estimator`, `data` section,
+    `data_library` and `device` of the case."""
+    facts = inspect_estimator(request["library"], request["estimator"])
+    data = request["data"]
+    if data.get("generation_kwargs") is None:
+        from ..config import Data
+        from ..runners.datasets import dataset_facts
+
+        facts["dataset"] = dataset_facts(Data(**data))
+    if data.get("preprocessing_kind") == "linear":
+        import sklearn
+
+        # TargetEncoder and Nystroem changed in 1.9.
+        facts["sklearn_version"] = [int(part) for part in sklearn.__version__.split(".")[:2]]
+    if request["data_library"] == "torch":
+        from ..runners.datasets.transformer import _torch_max_precision_float_dtype
+
+        max_float = _torch_max_precision_float_dtype(request["device"])
+        facts["torch_max_float"] = str(max_float).removeprefix("torch.")
+    return facts
+
+
 @lru_cache(maxsize=None)
-def _resolve(library: str, estimator: str) -> str:
+def _resolve(request: str) -> str:
     result = sp.run(
-        [sys.executable, "-m", __spec__.name, library, estimator],
+        [sys.executable, "-m", __spec__.name, request],
         capture_output=True,
         encoding="utf-8",
     )
     if result.returncode != 0:
-        raise RuntimeError(
-            f"Unable to inspect {library} {estimator}:\n{result.stderr.strip()}"
-        )
+        raise RuntimeError(f"Unable to inspect {request}:\n{result.stderr.strip()}")
     return result.stdout.splitlines()[-1]
 
 
-def resolve_facts(library: str, estimator: str) -> dict:
-    return json.loads(_resolve(library, estimator))
+def resolve_facts(request: dict) -> dict:
+    return json.loads(_resolve(json.dumps(request)))
 
 
 if __name__ == "__main__":
-    print(json.dumps(inspect_estimator(*sys.argv[1:])))
+    print(json.dumps(inspect_case(json.loads(sys.argv[1]))))
