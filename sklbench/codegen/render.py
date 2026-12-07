@@ -170,9 +170,7 @@ def _render_estimator(case: EstimatorCase, facts: dict) -> str:
         modules.add(config_module)
 
     imports.setdefault(facts["estimator_module"], []).append(estimator)
-    imports.setdefault("sklbench.runners.script_helpers", []).extend(
-        ["Recorder", "describe_data", "quality_metrics"]
-    )
+    imports.setdefault("sklbench.runners.script_helpers", []).append("Recorder")
 
     source_config = case.metadata.get("source_config")
     return _ENVIRONMENT.get_template("estimator.py.j2").render(
@@ -189,7 +187,7 @@ def _render_estimator(case: EstimatorCase, facts: dict) -> str:
         raw=raw,
         preprocess=data_code.preprocess,
         describe=call(
-            "data_desc", "describe_data", [raw, "X_train", "X_test"], data_code.describe_kwargs
+            "data_desc", "recorder.describe_data", [raw, "X_train", "X_test"], data_code.describe_kwargs
         ),
         model=call("model", estimator, [], estimator_params),
         watch_sklearnex_dispatch=implementation.library == "sklearnex",

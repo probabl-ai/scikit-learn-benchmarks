@@ -161,13 +161,8 @@ def _inlined(conversions: dict[str, Conversion]) -> list[str]:
     return comments + statements
 
 
-def _describe_kwargs(data, implementation, n_classes, x: Conversion) -> dict:
-    kwargs = {
-        "format": implementation.data_library,
-        "order": data.order,
-        "dtype": data.dtype,
-        "n_classes": n_classes,
-    }
+def _describe_kwargs(n_classes, x: Conversion) -> dict:
+    kwargs = {"n_classes": n_classes}
     if x.float64_fallback:
         kwargs["dtype_fallback_from"] = "float64"
     elif x.float64_fallback is None:
@@ -192,7 +187,7 @@ def synthetic_data_code(data, implementation, facts) -> DataCode:
         preprocess=_inlined({"X_train": x, "X_test": x, "y_train": y, "y_test": y}),
         imports={},
         modules=x.modules | y.modules,
-        describe_kwargs=_describe_kwargs(data, implementation, n_classes, x),
+        describe_kwargs=_describe_kwargs(n_classes, x),
     )
 
 
@@ -393,5 +388,5 @@ def real_data_code(data, implementation, task: str, facts: dict) -> DataCode:
         preprocess=[f"X_train, X_test, y_train, y_test = preprocess({arguments})"],
         imports=imports,
         modules=modules | x.modules | y.modules,
-        describe_kwargs=_describe_kwargs(data, implementation, n_classes, x),
+        describe_kwargs=_describe_kwargs(n_classes, x),
     )

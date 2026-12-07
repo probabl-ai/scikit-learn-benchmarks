@@ -47,9 +47,8 @@ with Recorder.from_argv(n_runs={{ n_runs }}) as recorder:
         {{ line }}
 {% endfor %}
         preprocessing_time = perf_counter() - tic
-{% endif %}
-        {{ describe }}
 
+{% endif %}
         {{ model }}
 {% if watch_sklearnex_dispatch %}
         recorder.watch_sklearnex_dispatch()
@@ -63,10 +62,11 @@ with Recorder.from_argv(n_runs={{ n_runs }}) as recorder:
         model.predict(X_test)
         predict_time = perf_counter() - tic
 
+        {{ describe }}
         recorder.write(
             model,
             times={ {{- '"preprocessing": preprocessing_time, ' if preprocess }}"fit": fit_time, "predict": predict_time},
-            metrics=quality_metrics({{ task }}, model, X_train, y_train, X_test, y_test),
+            metrics=recorder.quality_metrics({{ task }}, model, X_train, y_train, X_test, y_test),
             data_desc=data_desc,
             seeds={{ seeds }},
         )

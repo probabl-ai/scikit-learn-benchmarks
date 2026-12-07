@@ -174,61 +174,6 @@ def load_data(**data_fields) -> tuple:
     return raw_data["x"], raw_data["y"]
 
 
-def describe_data(
-    X_raw,
-    X_train,
-    X_test,
-    *,
-    format: str | None = None,
-    order: str | None = None,
-    dtype: str | None = None,
-    n_classes: int | None = None,
-    dtype_fallback_from: str | None = None,
-    float64_unsupported: bool = False,
-) -> dict:
-    """What `Recorder.write` records about the data: the shapes, layouts and
-    dtypes measured on `X_raw` (before preprocessing) and on the subsets
-    given to the estimator, next to the `format`, `order` and `dtype` the
-    case asked for.
-
-    `float64_unsupported` is for a device without float64, when the script
-    can't tell whether the data was float64."""
-    raw_order = _measure_order(X_raw)
-    if float64_unsupported and measure_dtype(X_train) == "float32":
-        raw_dtypes = X_raw.dtypes if isinstance(X_raw, pd.DataFrame) else [X_raw.dtype]
-        if np.result_type(*raw_dtypes) == np.float64:
-            dtype_fallback_from = "float64"
-
-    data_desc = {}
-    for step, subset in (("fit", X_train), ("predict", X_test)):
-        data_desc[step] = {
-            "format": format,
-            "order": order or _measure_order(subset),
-            "raw_order": raw_order,
-            "dtype": dtype,
-            "measured_dtype": measure_dtype(subset),
-            **_shape_desc(subset),
-        }
-        if dtype_fallback_from is not None:
-            data_desc[step]["dtype_fallback_from"] = dtype_fallback_from
-    data_desc["preprocessing"] = {
-        **_shape_desc(X_raw),
-        "raw_order": raw_order,
-        "order": data_desc["fit"]["order"],
-    }
-    if n_classes is not None:
-        for step_desc in data_desc.values():
-            step_desc["n_classes"] = n_classes
-    return data_desc
-
-
-def quality_metrics(task: str, model, X_train, y_train, X_test, y_test) -> dict:
-    return {
-        "fit": get_subset_metrics_of_estimator(task, "training", model, (X_train, y_train)),
-        "predict": get_subset_metrics_of_estimator(task, "inference", model, (X_test, y_test)),
-    }
-
-
 @contextmanager
 def capture_cv_task_times(search):
     """Yields a list that the fit of `search` fills with the fit and score
@@ -331,6 +276,54 @@ class Recorder:
         self._dispatch_log = self._dispatch_log_capture.enter_context(
             capture_sklearnex_dispatch_log()
         )
+
+    def describe_data(
+        self,
+        X_raw,
+        X_train,
+        X_test,
+        *,
+        n_classes: int | None = None,
+        dtype_fallback_from: str | None = None,
+        float64_unsupported: bool = False,
+    ) -> dict:
+        """What `write` records about the data: the shapes, layouts and
+        dtypes measured on `X_raw` (before preprocessing) and on the subsets
+        given to the estimator.
+
+        `float64_unsupported` is for a device without float64, when the script
+        can't tell whether the data was float64."""
+        raw_order = _measure_order(X_raw)
+        if float64_unsupported and measure_dtype(X_train) == "float32":
+            raw_dtypes = X_raw.dtypes if isinstance(X_raw, pd.DataFrame) else [X_raw.dtype]
+            if np.result_type(*raw_dtypes) == np.float64:
+                dtype_fallback_from = "float64"
+
+        data_desc = {}
+        for step, subset in (("fit", X_train), ("predict", X_test)):
+            data_desc[step] = {
+                "order": _measure_order(subset),
+                "raw_order": raw_order,
+                "measured_dtype": measure_dtype(subset),
+                **_shape_desc(subset),
+            }
+            if dtype_fallback_from is not None:
+                data_desc[step]["dtype_fallback_from"] = dtype_fallback_from
+        data_desc["preprocessing"] = {
+            **_shape_desc(X_raw),
+            "raw_order": raw_order,
+            "order": data_desc["fit"]["order"],
+        }
+        if n_classes is not None:
+            for step_desc in data_desc.values():
+                step_desc["n_classes"] = n_classes
+        return data_desc
+
+    def quality_metrics(self, task: str, model, X_train, y_train, X_test, y_test) -> dict:
+        return {
+            "fit": get_subset_metrics_of_estimator(task, "training", model, (X_train, y_train)),
+            "predict": get_subset_metrics_of_estimator(task, "inference", model, (X_test, y_test)),
+        }
 
     def write(self, model, *, times: dict, metrics: dict, data_desc: dict, seeds: dict) -> None:
         """`times` are in seconds."""

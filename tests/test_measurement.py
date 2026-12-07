@@ -330,7 +330,7 @@ def test_float64_data_falls_back_to_float32_on_a_device_without_float64(monkeypa
             def predict(self, x):
                 return torch.zeros(len(x))
 
-        monkeypatch.setattr("sklbench.runners.script_helpers.quality_metrics", lambda *args: {})
+        monkeypatch.setattr("sklbench.runners.script_helpers.Recorder.quality_metrics", lambda *args: {})
         (row,) = _run_script(monkeypatch, tmp_path, case, Spy, torch_max_float=max_float)
         return seen[0].dtype, row["data_desc"]["fit"].get("dtype_fallback_from")
 
