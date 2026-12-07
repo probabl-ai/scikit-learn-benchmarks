@@ -9,7 +9,7 @@ from dashboards import gen_cross_comparison as fits
 from dashboards import gen_hptuning_scalability as hptuning
 from dashboards import gen_hptuning_taskset as taskset
 from sklbench.reporting.comparison import CONTENT_HTML, baseline_pick_html, page_rows, write_data_files
-from sklbench.reporting.envs import read_env, software_build_name, summarize_software_env
+from sklbench.reporting.envs import read_env, summarize_software_env
 from sklbench.reporting.html import BASE_TEMPLATE, SOFTWARE_TEMPLATE
 from sklbench.reporting.html.blocks import _slug_id
 from sklbench.reporting.matching import BenchmarkRecord, MethodResult
@@ -74,7 +74,6 @@ SOURCE_CONFIGS = taskset.SOURCE_CONFIGS
 SOURCE_ENVS = taskset.SOURCE_ENVS
 ENTRY_PAGE = "hardware_parallel_fits.html"
 DATA_DIR = "parallel_fits_data"
-BASE_IMPLEMENTATION = "sklearn"
 
 # The config sets the outer `n_jobs` to -1 and one CV split per physical core, so
 # neither is part of a search's identity: each fit is the same on every machine.
@@ -101,33 +100,6 @@ def _on_all_cores(record: BenchmarkRecord) -> bool:
     return taskset._mask_size(record) == logical_cpus
 
 
-def _search_result(record: BenchmarkRecord) -> MethodResult | None:
-    """A search as a "fit" result whose times are the mean time per `.fit()` call
-    (see `gen_hptuning_scalability._seconds_per_fit`), which divides out the
-    machine-dependent `n_splits`."""
-    n_fits = hptuning._n_fits(record)
-    times = [run["duration_s"] * 1000 / n_fits for run in record.runs if "duration_s" in run]
-    if not times:
-        return None
-    n_samples, n_features = hptuning._fit_shape([record])
-    if n_samples is None:
-        n_samples, n_features = hptuning._dataset_shape(record)
-    case = without_keys(record.case, excluded_names={"bench"})
-    case["implementation"] = record.case.get("implementation") or {"library": BASE_IMPLEMENTATION}
-    return MethodResult(
-        hardware_hash=record.hardware_hash,
-        software=software_build_name(record.software_hash),
-        software_hash=record.software_hash,
-        method="fit",
-        timestamp_recorded=record.timestamp_recorded,
-        case=case,
-        times=times,
-        data_desc={"samples": n_samples, "features": n_features},
-        metrics={},
-        record=record,
-    )
-
-
 def _variant_of(result: MethodResult | BenchmarkRecord) -> fits.Variant:
     return fits.Variant(hptuning._env(result.record if isinstance(result, MethodResult) else result), result.hardware_hash)
 
@@ -147,7 +119,7 @@ def read_results() -> tuple[list[MethodResult], list[BenchmarkRecord]]:
         record for record in taskset.read_records()
         if record.hardware_hash in HARDWARE_NAMES and _on_all_cores(record)
     ]
-    results = [result for record in records if (result := _search_result(record))]
+    results = [result for record in records if (result := hptuning.search_result(record))]
     return results, [record for record in records if record.failed_case is not None and not record.runs]
 
 
