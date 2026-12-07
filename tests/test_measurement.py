@@ -294,6 +294,10 @@ def test_a_search_fits_each_candidate_on_each_split(monkeypatch, tmp_path, mixed
     assert row["data_desc"]["raw"] == {"n_samples": 200, "n_features": 3}
     assert row["scoring"] == "r2"
 
+    # Nothing to subsample when the dataset is smaller than `max_samples`.
+    row, _ = _run_search(monkeypatch, tmp_path, _search_case(max_samples=1000))
+    assert row["data_desc"]["raw"]["n_samples"] == 300
+
 
 @pytest.mark.parametrize("split_kwargs", [{}, {"test_size": 0.3}])
 def test_train_and_test_partition_the_data(monkeypatch, tmp_path, split_kwargs):
