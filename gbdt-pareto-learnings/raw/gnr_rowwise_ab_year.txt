@@ -1,0 +1,8 @@
+year         p=90 max_bins=255 hist=  450KB t= 1  fit col  12.90s row+ub  15.64s  hist col  10.13s row+ub  12.70s  hist col/row 0.80
+year         p=90 max_bins=255 hist=  450KB t=16  fit col   1.81s row+ub   3.19s  hist col   0.97s row+ub   2.34s  hist col/row 0.41
+year         p=90 max_bins= 63 hist=  112KB t= 1  fit col  12.98s row+ub  11.60s  hist col  10.97s row+ub   9.41s  hist col/row 1.17
+year         p=90 max_bins= 63 hist=  112KB t=16  fit col   1.82s row+ub   3.63s  hist col   1.03s row+ub   2.81s  hist col/row 0.37
+year         p=90 max_bins= 15 hist=   28KB t= 1  fit col  12.77s row+ub  10.34s  hist col  11.03s row+ub   8.47s  hist col/row 1.30
+year         p=90 max_bins= 15 hist=   28KB t=16  fit col   1.82s row+ub   4.06s  hist col   1.04s row+ub   3.24s  hist col/row 0.32
+year_26feat  p=26 max_bins=255 hist=  130KB t= 1  fit col   4.60s row+ub   5.14s  hist col   3.13s row+ub   3.57s  hist col/row 0.88
+year_26feat  p=26 max_bins=255 hist=  130KB t=16  fit col   1.51s row+ub   1.53s  hist col   0.63s row+ub   1.00s  hist col/row 0.63

@@ -1,0 +1,4 @@
+seed preprocessing cap auc_200 auc_500 train_auc_500 max_abs_leaf fit_s
+0 hgb 100.0 0.99247 0.99658 0.99820 5.000 44.7
+0 hgb_target 100.0 0.99237 0.99664 0.99832 5.000 78.9
+9 hgb_target 100.0 0.99278 0.99675 0.99848 5.000 77.8

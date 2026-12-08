@@ -1,0 +1,120 @@
+shuttle seed=3 hgb test_logloss=0.22387 test_acc=0.99440 n_iter=11 max_abs_leaf=4590.06 fit=0s
+shuttle seed=1 hgb test_logloss=0.29981 test_acc=0.99224 n_iter=13 max_abs_leaf=5342.03 fit=0s
+shuttle seed=2 hgb test_logloss=0.28706 test_acc=0.99181 n_iter=11 max_abs_leaf=6711.84 fit=1s
+shuttle seed=0 hgb test_logloss=0.21308 test_acc=0.99457 n_iter=11 max_abs_leaf=4998.47 fit=1s
+shuttle seed=4 hgb test_logloss=0.25980 test_acc=0.99336 n_iter=11 max_abs_leaf=11252.63 fit=1s
+shuttle seed=2 lightgbm test_logloss=6.35365 test_acc=0.82371  fit=1s
+shuttle seed=0 lightgbm test_logloss=1.96687 test_acc=0.94543  fit=1s
+shuttle seed=3 lightgbm test_logloss=2.77163 test_acc=0.92310  fit=1s
+shuttle seed=2 hgb_cap100 test_logloss=0.00128 test_acc=0.99974 n_iter=46 max_abs_leaf=10.00 fit=1s
+shuttle seed=4 hgb_cap100 test_logloss=0.00135 test_acc=0.99983 n_iter=100 max_abs_leaf=10.00 fit=2s
+shuttle seed=0 hgb_cap100 test_logloss=0.00318 test_acc=0.99957 n_iter=54 max_abs_leaf=10.00 fit=2s
+shuttle seed=1 xgboost test_logloss=0.00014 test_acc=1.00000  fit=1s
+shuttle seed=0 xgboost test_logloss=0.00140 test_acc=0.99957  fit=1s
+shuttle seed=1 lightgbm test_logloss=1.95135 test_acc=0.94586  fit=2s
+shuttle seed=4 lightgbm test_logloss=0.87758 test_acc=0.97560  fit=2s
+shuttle seed=2 xgboost test_logloss=0.00051 test_acc=0.99991  fit=1s
+shuttle seed=3 xgboost test_logloss=0.00049 test_acc=0.99991  fit=1s
+shuttle seed=4 xgboost test_logloss=0.00174 test_acc=0.99966  fit=1s
+shuttle seed=1 hgb_cap100 test_logloss=0.00014 test_acc=0.99991 n_iter=85 max_abs_leaf=10.00 fit=2s
+shuttle seed=3 hgb_cap100 test_logloss=0.00004 test_acc=1.00000 n_iter=99 max_abs_leaf=10.00 fit=2s
+shuttle seed=3 catboost test_logloss=0.00026 test_acc=0.99991  fit=19s
+shuttle seed=1 catboost test_logloss=0.00010 test_acc=1.00000  fit=19s
+shuttle seed=2 catboost test_logloss=0.00023 test_acc=0.99991  fit=19s
+shuttle seed=0 catboost test_logloss=0.00085 test_acc=0.99974  fit=19s
+multiprocessing.pool.RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/site-packages/openml/datasets/dataset.py", line 593, in _parse_data_from_pq
+    data = pd.read_parquet(data_file)
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/site-packages/pandas/io/parquet.py", line 669, in read_parquet
+    return impl.read(
+           ~~~~~~~~~^
+        path,
+        ^^^^^
+    ...<6 lines>...
+        **kwargs,
+        ^^^^^^^^^
+    )
+    ^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/site-packages/pandas/io/parquet.py", line 265, in read
+    pa_table = self.api.parquet.read_table(
+        path_or_handle,
+    ...<3 lines>...
+        **kwargs,
+    )
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/site-packages/pyarrow/parquet/core.py", line 1896, in read_table
+    dataset = ParquetDataset(
+        source,
+    ...<16 lines>...
+        arrow_extensions_enabled=arrow_extensions_enabled,
+    )
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/site-packages/pyarrow/parquet/core.py", line 1465, in __init__
+    [fragment], schema=schema or fragment.physical_schema,
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "pyarrow/_dataset.pyx", line 1479, in pyarrow._dataset.Fragment.physical_schema.__get__
+  File "pyarrow/error.pxi", line 155, in pyarrow.lib.pyarrow_internal_check_status
+  File "pyarrow/error.pxi", line 92, in pyarrow.lib.check_status
+    raise convert_status(status)
+pyarrow.lib.ArrowInvalid: Could not open Parquet input source '<Buffer>': Parquet file size is 0 bytes
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/multiprocessing/pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+                    ~~~~^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/kdd/defaults_and_binary.py", line 71, in run
+    X_train, X_test, y_train, y_test = binary_split(dataset, seed)
+                                       ~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/kdd/defaults_and_binary.py", line 30, in binary_split
+    raw, desc = load_raw_data(case, random_state=seed)
+                ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/sklbench/runners/datasets/__init__.py", line 63, in load_raw_data
+    return load_from_cache_or_compute(
+        dataset_loading_functions[data_params.dataset], **common_kwargs
+    )
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/sklbench/runners/datasets/loading.py", line 143, in load_from_cache_or_compute
+    data, data_desc = function(raw_data_cache=raw_data_cache, **extra_kwargs)
+                      ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/sklbench/runners/datasets/loaders.py", line 314, in load_fraud
+    x, y = load_openml(42175, raw_data_cache, as_frame=True)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/sklbench/runners/datasets/downloaders.py", line 142, in load_openml
+    x, y = fetch_and_correct_openml(data_id, raw_data_cache_dir, as_frame)
+           ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/sklbench/runners/datasets/downloaders.py", line 105, in fetch_and_correct_openml
+    x, y, _, _ = dataset.get_data(
+                 ~~~~~~~~~~~~~~~~^
+        dataset_format="dataframe",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        target=dataset.default_target_attribute,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/site-packages/openml/datasets/dataset.py", line 820, in get_data
+    data, categorical, attribute_names = self._load_data()
+                                         ~~~~~~~~~~~~~~~^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/site-packages/openml/datasets/dataset.py", line 611, in _load_data
+    return self._cache_compressed_file_from_file(Path(file_to_load))
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/site-packages/openml/datasets/dataset.py", line 556, in _cache_compressed_file_from_file
+    attribute_names, categorical, data = self._parse_data_from_file(data_file)
+                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/site-packages/openml/datasets/dataset.py", line 586, in _parse_data_from_file
+    attribute_names, categorical, data = self._parse_data_from_pq(data_file)
+                                         ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/site-packages/openml/datasets/dataset.py", line 595, in _parse_data_from_pq
+    raise Exception(f"File: {data_file}") from e
+Exception: File: data_cache/raw/openml/org/openml/www/datasets/42175/dataset_42175.pq
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/../kdd/defaults_and_binary.py", line 83, in <module>
+    for line in pool.imap_unordered(run, tasks):
+                ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/tmp/claude-1000/-home-arthur-scikit-learn-benchmarks/be9bc767-8203-482e-9e53-434e1894d5e3/scratchpad/wt-gbdt/.pixi/envs/gbdt/lib/python3.14/multiprocessing/pool.py", line 873, in next
+    raise value
+Exception: File: data_cache/raw/openml/org/openml/www/datasets/42175/dataset_42175.pq

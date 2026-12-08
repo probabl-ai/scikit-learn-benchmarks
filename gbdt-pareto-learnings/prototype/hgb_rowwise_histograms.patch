@@ -1,0 +1,407 @@
+diff --git a/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py b/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
+index 5458ce7cd7..0b20cf2c89 100644
+--- a/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
++++ b/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
+@@ -4,6 +4,7 @@
+ # SPDX-License-Identifier: BSD-3-Clause
+ 
+ import itertools
++import os
+ from abc import ABC, abstractmethod
+ from contextlib import contextmanager, nullcontext, suppress
+ from functools import partial
+@@ -140,6 +141,25 @@ def _patch_raw_predict(estimator, raw_predictions):
+     estimator._raw_predict = orig_raw_predict
+ 
+ 
++def _sparse_rows(X_binned, n_bins):
++    """Rows of X_binned without each feature's most frequent bin, in CSR form.
++
++    Codes are feature_idx * n_bins + bin, so that they index the flattened
++    histograms directly.
++    """
++    n_samples, n_features = X_binned.shape
++    most_freq_bins = np.array(
++        [np.bincount(X_binned[:, f], minlength=n_bins).argmax() for f in range(n_features)],
++        dtype=X_binned.dtype,
++    )
++    mask = X_binned != most_freq_bins
++    rows, cols = np.nonzero(mask)
++    codes = (cols * n_bins + X_binned[rows, cols]).astype(np.uint32)
++    row_ptr = np.zeros(n_samples + 1, dtype=np.int64)
++    np.cumsum(mask.sum(axis=1), out=row_ptr[1:])
++    return codes, row_ptr, most_freq_bins
++
++
+ class BaseHistGradientBoosting(BaseEstimator, ABC):
+     """Base class for histogram-based gradient boosting estimators."""
+ 
+@@ -780,6 +800,18 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
+             n_samples=n_samples, dtype=G_H_DTYPE, order="F"
+         )
+ 
++        # Prototype switch for row-wise histograms (one pass over each node's
++        # rows for all features), with a row-major copy of the binned data.
++        X_binned_rowmajor = (
++            np.ascontiguousarray(X_binned_train)
++            if os.environ.get("SKLEARN_HGB_ROWWISE") == "1"
++            else None
++        )
++        sparse_rows = (
++            _sparse_rows(X_binned_train, n_bins)
++            if os.environ.get("SKLEARN_HGB_ROWWISE") == "sparse"
++            else None
++        )
+         for iteration in range(begin_at_stage, self.max_iter):
+             if self.verbose >= 2:
+                 iteration_start_time = time()
+@@ -840,6 +872,8 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
+                     rng=self._feature_subsample_rng,
+                     shrinkage=self.learning_rate,
+                     n_threads=n_threads,
++                    X_binned_rowmajor=X_binned_rowmajor,
++                    sparse_rows=sparse_rows,
+                 )
+                 grower.grow()
+ 
+diff --git a/sklearn/ensemble/_hist_gradient_boosting/grower.py b/sklearn/ensemble/_hist_gradient_boosting/grower.py
+index 55bcb35d4d..d60fdf3620 100644
+--- a/sklearn/ensemble/_hist_gradient_boosting/grower.py
++++ b/sklearn/ensemble/_hist_gradient_boosting/grower.py
+@@ -9,6 +9,7 @@ the gradients and hessians of the training data.
+ # SPDX-License-Identifier: BSD-3-Clause
+ 
+ import numbers
++import os
+ from heapq import heappop, heappush
+ from timeit import default_timer as time
+ 
+@@ -262,6 +263,8 @@ class TreeGrower:
+         rng=np.random.default_rng(),
+         shrinkage=1.0,
+         n_threads=None,
++        X_binned_rowmajor=None,
++        sparse_rows=None,
+     ):
+         self._validate_parameters(
+             X_binned,
+@@ -311,7 +314,19 @@ class TreeGrower:
+ 
+         hessians_are_constant = hessians.shape[0] == 1
+         self.histogram_builder = HistogramBuilder(
+-            X_binned, n_bins, gradients, hessians, hessians_are_constant, n_threads
++            X_binned,
++            n_bins,
++            gradients,
++            hessians,
++            hessians_are_constant,
++            n_threads,
++            X_binned_rowmajor=X_binned_rowmajor,
++            sparse_rows=sparse_rows,
++            n_bins_non_missing=(
++                n_bins_non_missing
++                if os.environ.get("SKLEARN_HGB_USED_BINS") == "1"
++                else None
++            ),
+         )
+         missing_values_bin_idx = n_bins - 1
+         self.splitter = Splitter(
+diff --git a/sklearn/ensemble/_hist_gradient_boosting/histogram.pyx b/sklearn/ensemble/_hist_gradient_boosting/histogram.pyx
+index c2059d71c9..d68b8d32c6 100644
+--- a/sklearn/ensemble/_hist_gradient_boosting/histogram.pyx
++++ b/sklearn/ensemble/_hist_gradient_boosting/histogram.pyx
+@@ -13,7 +13,7 @@ from sklearn.ensemble._hist_gradient_boosting.common import HISTOGRAM_DTYPE
+ from sklearn.ensemble._hist_gradient_boosting.common cimport hist_struct
+ from sklearn.ensemble._hist_gradient_boosting.common cimport X_BINNED_DTYPE_C
+ from sklearn.ensemble._hist_gradient_boosting.common cimport G_H_DTYPE_C
+-from sklearn.utils._typedefs cimport uint8_t
++from sklearn.utils._typedefs cimport uint8_t, uint32_t, int64_t
+ 
+ 
+ # Notes:
+@@ -83,12 +83,21 @@ cdef class HistogramBuilder:
+         G_H_DTYPE_C [::1] ordered_hessians
+         uint8_t hessians_are_constant
+         int n_threads
++        const X_BINNED_DTYPE_C [:, ::1] X_binned_rowmajor
++        bint rowwise
++        const uint32_t [::1] sparse_codes
++        const int64_t [::1] sparse_row_ptr
++        const X_BINNED_DTYPE_C [::1] most_freq_bins
++        bint sparse_rowwise
++        const uint32_t [::1] n_used_bins
++        bint used_bins_only
+ 
+     def __init__(self, const X_BINNED_DTYPE_C [::1, :] X_binned,
+                  unsigned int n_bins, G_H_DTYPE_C [::1] gradients,
+                  G_H_DTYPE_C [::1] hessians,
+                  uint8_t hessians_are_constant,
+-                 int n_threads):
++                 int n_threads, X_binned_rowmajor=None, sparse_rows=None,
++                 n_bins_non_missing=None):
+ 
+         self.X_binned = X_binned
+         self.n_features = X_binned.shape[1]
+@@ -102,6 +111,17 @@ cdef class HistogramBuilder:
+         self.ordered_hessians = hessians.copy()
+         self.hessians_are_constant = hessians_are_constant
+         self.n_threads = n_threads
++        self.rowwise = X_binned_rowmajor is not None
++        if self.rowwise:
++            self.X_binned_rowmajor = X_binned_rowmajor
++        self.sparse_rowwise = sparse_rows is not None
++        # Bins at or above n_bins_non_missing (except the missing-values bin)
++        # are never read by the splitter, so non-root histograms can skip them.
++        self.used_bins_only = n_bins_non_missing is not None
++        if self.used_bins_only:
++            self.n_used_bins = n_bins_non_missing
++        if self.sparse_rowwise:
++            self.sparse_codes, self.sparse_row_ptr, self.most_freq_bins = sparse_rows
+ 
+     def compute_histograms_brute(
+         HistogramBuilder self,
+@@ -145,6 +165,13 @@ cdef class HistogramBuilder:
+             )
+             bint has_interaction_cst = allowed_features is not None
+             int n_threads = self.n_threads
++            bint rowwise = self.rowwise and not has_interaction_cst
++            bint sparse_rowwise = self.sparse_rowwise and not has_interaction_cst
++            bint partial_zero
++            unsigned int f_zero
++            const uint32_t [::1] n_used_bins = (
++                self.n_used_bins if self.used_bins_only else None
++            )
+ 
+         if has_interaction_cst:
+             n_allowed_features = allowed_features.shape[0]
+@@ -166,18 +193,41 @@ cdef class HistogramBuilder:
+                         ordered_gradients[i] = gradients[sample_indices[i]]
+                         ordered_hessians[i] = hessians[sample_indices[i]]
+ 
+-            # Compute histogram of each feature
+-            for f_idx in prange(
+-                n_allowed_features, schedule='static', num_threads=n_threads
+-            ):
+-                if has_interaction_cst:
+-                    feature_idx = allowed_features[f_idx]
++            partial_zero = (
++                self.used_bins_only and sample_indices.shape[0] != gradients.shape[0]
++            )
++            if sparse_rowwise or rowwise:
++                if partial_zero:
++                    for f_zero in range(self.n_features):
++                        _zero_used_bins(histograms, f_zero, self.n_bins,
++                                        n_used_bins[f_zero])
+                 else:
+-                    feature_idx = f_idx
+-
+-                self._compute_histogram_brute_single_feature(
+-                    feature_idx, sample_indices, histograms
+-                )
++                    memset(&histograms[0, 0], 0,
++                           self.n_features * self.n_bins * sizeof(hist_struct))
++            if sparse_rowwise:
++                _build_histogram_rowwise_sparse(
++                    sample_indices, self.sparse_codes, self.sparse_row_ptr,
++                    self.most_freq_bins, ordered_gradients, ordered_hessians,
++                    hessians_are_constant, self.n_bins, self.n_features,
++                    gradients.shape[0], n_used_bins, histograms)
++            elif rowwise:
++                _build_histogram_rowwise(
++                    sample_indices, self.X_binned_rowmajor,
++                    ordered_gradients, ordered_hessians,
++                    hessians_are_constant, self.n_bins, histograms)
++            else:
++                # Compute histogram of each feature
++                for f_idx in prange(
++                    n_allowed_features, schedule='static', num_threads=n_threads
++                ):
++                    if has_interaction_cst:
++                        feature_idx = allowed_features[f_idx]
++                    else:
++                        feature_idx = f_idx
++
++                    self._compute_histogram_brute_single_feature(
++                        feature_idx, sample_indices, histograms
++                    )
+ 
+         return histograms
+ 
+@@ -201,7 +251,11 @@ cdef class HistogramBuilder:
+                 self.hessians_are_constant
+ 
+         # Set histograms to zero.
+-        memset(&histograms[feature_idx, 0], 0, self.n_bins * sizeof(hist_struct))
++        if self.used_bins_only and not root_node:
++            _zero_used_bins(histograms, feature_idx, self.n_bins,
++                            self.n_used_bins[feature_idx])
++        else:
++            memset(&histograms[feature_idx, 0], 0, self.n_bins * sizeof(hist_struct))
+ 
+         if root_node:
+             if hessians_are_constant:
+@@ -274,15 +328,158 @@ cdef class HistogramBuilder:
+             else:
+                 feature_idx = f_idx
+ 
+-            _subtract_histograms(
+-                feature_idx,
+-                self.n_bins,
+-                parent_histograms,
+-                sibling_histograms,
+-            )
++            if self.used_bins_only:
++                _subtract_histograms(
++                    feature_idx,
++                    self.n_used_bins[feature_idx],
++                    parent_histograms,
++                    sibling_histograms,
++                )
++                _subtract_bin(self.n_bins - 1, feature_idx, parent_histograms,
++                              sibling_histograms)
++            else:
++                _subtract_histograms(
++                    feature_idx,
++                    self.n_bins,
++                    parent_histograms,
++                    sibling_histograms,
++                )
+         return parent_histograms
+ 
+ 
++cdef inline void _zero_used_bins(
++        hist_struct [:, ::1] histograms,
++        unsigned int feature_idx,
++        unsigned int n_bins,
++        unsigned int n_used) noexcept nogil:
++    """Zero bins [0, n_used) and the missing-values bin (the last one)."""
++    memset(&histograms[feature_idx, 0], 0, n_used * sizeof(hist_struct))
++    memset(&histograms[feature_idx, n_bins - 1], 0, sizeof(hist_struct))
++
++
++cdef inline void _subtract_bin(
++        unsigned int bin_idx,
++        int feature_idx,
++        hist_struct [:, ::1] hist_a,  # IN and OUT
++        hist_struct [:, ::1] hist_b,  # IN
++) noexcept nogil:
++    hist_a[feature_idx, bin_idx].sum_gradients -= hist_b[feature_idx, bin_idx].sum_gradients
++    hist_a[feature_idx, bin_idx].sum_hessians -= hist_b[feature_idx, bin_idx].sum_hessians
++    hist_a[feature_idx, bin_idx].count -= hist_b[feature_idx, bin_idx].count
++
++
++cdef void _build_histogram_rowwise(
++        const unsigned int [::1] sample_indices,  # IN
++        const X_BINNED_DTYPE_C [:, ::1] X_binned_rowmajor,  # IN
++        const G_H_DTYPE_C [::1] ordered_gradients,  # IN
++        const G_H_DTYPE_C [::1] ordered_hessians,  # IN
++        uint8_t hessians_are_constant,
++        unsigned int n_bins,
++        hist_struct [:, ::1] out) noexcept nogil:  # OUT
++    """Histograms of all features in one pass over the node's rows.
++
++    Each row's bins are contiguous, and its gradient and hessian are read
++    once instead of once per feature."""
++    cdef:
++        unsigned int n_samples = sample_indices.shape[0]
++        unsigned int n_features = X_binned_rowmajor.shape[1]
++        bint root_node = n_samples == X_binned_rowmajor.shape[0]
++        unsigned int i, f, sample_idx
++        const X_BINNED_DTYPE_C* row
++        hist_struct* hist = &out[0, 0]
++        hist_struct* h
++        G_H_DTYPE_C gradient, hessian
++
++    for i in range(n_samples):
++        sample_idx = i if root_node else sample_indices[i]
++        row = &X_binned_rowmajor[sample_idx, 0]
++        gradient = ordered_gradients[i]
++        if hessians_are_constant:
++            for f in range(n_features):
++                h = hist + f * n_bins + row[f]
++                h.sum_gradients += gradient
++                h.count += 1
++        else:
++            hessian = ordered_hessians[i]
++            for f in range(n_features):
++                h = hist + f * n_bins + row[f]
++                h.sum_gradients += gradient
++                h.sum_hessians += hessian
++                h.count += 1
++
++
++cdef void _build_histogram_rowwise_sparse(
++        const unsigned int [::1] sample_indices,  # IN
++        const uint32_t [::1] codes,  # IN
++        const int64_t [::1] row_ptr,  # IN
++        const X_BINNED_DTYPE_C [::1] most_freq_bins,  # IN
++        const G_H_DTYPE_C [::1] ordered_gradients,  # IN
++        const G_H_DTYPE_C [::1] ordered_hessians,  # IN
++        uint8_t hessians_are_constant,
++        unsigned int n_bins,
++        unsigned int n_features,
++        unsigned int n_total_samples,
++        const uint32_t [::1] n_used_bins,  # IN, None for all bins
++        hist_struct [:, ::1] out) noexcept nogil:  # OUT
++    """Row-wise histograms from rows that only store the bins that differ
++    from their feature's most frequent bin (as feature_idx * n_bins + bin).
++
++    The most frequent bin of each feature is filled in last, as the node's
++    totals minus the feature's other bins."""
++    cdef:
++        unsigned int n_samples = sample_indices.shape[0]
++        bint root_node = n_samples == n_total_samples
++        unsigned int i, f, b, sample_idx, m
++        int64_t k
++        hist_struct* hist = &out[0, 0]
++        hist_struct* h
++        G_H_DTYPE_C gradient, hessian
++        double sum_gradients = 0., sum_hessians = 0.
++        double rest_gradients, rest_hessians
++        unsigned int rest_count
++        unsigned int n_scan
++        bint all_bins = n_used_bins is None
++
++    for i in range(n_samples):
++        sample_idx = i if root_node else sample_indices[i]
++        gradient = ordered_gradients[i]
++        sum_gradients += gradient
++        if hessians_are_constant:
++            for k in range(row_ptr[sample_idx], row_ptr[sample_idx + 1]):
++                h = hist + codes[k]
++                h.sum_gradients += gradient
++                h.count += 1
++        else:
++            hessian = ordered_hessians[i]
++            sum_hessians += hessian
++            for k in range(row_ptr[sample_idx], row_ptr[sample_idx + 1]):
++                h = hist + codes[k]
++                h.sum_gradients += gradient
++                h.sum_hessians += hessian
++                h.count += 1
++
++    for f in range(n_features):
++        m = most_freq_bins[f]
++        rest_gradients = sum_gradients
++        rest_hessians = sum_hessians
++        rest_count = n_samples
++        n_scan = n_bins if all_bins else n_used_bins[f]
++        for b in range(n_scan):
++            h = hist + f * n_bins + b
++            rest_gradients -= h.sum_gradients
++            rest_hessians -= h.sum_hessians
++            rest_count -= h.count
++        if not all_bins and m != n_bins - 1:
++            h = hist + f * n_bins + n_bins - 1
++            rest_gradients -= h.sum_gradients
++            rest_hessians -= h.sum_hessians
++            rest_count -= h.count
++        h = hist + f * n_bins + m
++        h.sum_gradients = rest_gradients
++        h.sum_hessians = rest_hessians
++        h.count = rest_count
++
++
+ cpdef void _build_histogram_naive(
+         const int feature_idx,
+         unsigned int [:] sample_indices,  # IN

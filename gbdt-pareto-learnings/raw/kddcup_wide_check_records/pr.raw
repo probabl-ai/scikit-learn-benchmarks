@@ -1,0 +1,2024 @@
+{
+    "hardware_hash": "37bc7b",
+    "software_hash": "3a7d42",
+    "case": {
+        "bench": {
+            "n_runs": 20,
+            "time_limit": 900.0,
+            "env": {
+                "GOMP_SPINCOUNT": "300000",
+                "KMP_BLOCKTIME": "200ms"
+            },
+            "py_spy_profiling": false
+        },
+        "metadata": {
+            "task": "classification",
+            "hp_setting": "wide",
+            "source_config": "configs/_kddcup_wide_check.py"
+        },
+        "algorithm": {
+            "estimator": "HistGradientBoostingClassifier",
+            "estimator_params": {
+                "max_iter": 80,
+                "max_leaf_nodes": 63,
+                "learning_rate": 0.1,
+                "min_samples_leaf": 20,
+                "l2_regularization": 0.0,
+                "max_bins": 255,
+                "early_stopping": false
+            }
+        },
+        "data": {
+            "dataset": "kddcup09_churn",
+            "preprocessing_kind": "hgb"
+        },
+        "implementation": {
+            "library": "sklearn"
+        }
+    },
+    "results": [
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 338.8042519800365,
+                "fit": 1320.292267948389,
+                "predict": 24.64513701852411
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999813845685843,
+                    "Brier score": 0.008425471145264846,
+                    "logloss": 0.04817123763818783
+                },
+                "predict": {
+                    "ROC AUC": 0.6602552415411064,
+                    "Brier score": 0.0683753834070043,
+                    "logloss": 0.2892977152296224
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.3202775899553671,
+                "other_time": 0.11921708786394447,
+                "preprocess_time": 0.05008202092722058,
+                "binning_time": 0.050561067066155374,
+                "binning_train_time": 0.050561067066155374,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.04426468792371452,
+                "bin_transform_time": 0.006277229054830968,
+                "tree_time": 1.136850031092763,
+                "grower_init_time": 0.20123365172185004,
+                "grow_time": 0.8991837623761967,
+                "make_predictor_time": 0.03643261699471623,
+                "hist_time": 0.7373305265791714,
+                "find_split_time": 0.274880382232368,
+                "apply_split_time": 0.060481329914182425,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 0,
+                "data": 0
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 321.94812409579754,
+                "fit": 1306.7344289738685,
+                "predict": 24.759127991274
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999506557903322,
+                    "Brier score": 0.00818256293528724,
+                    "logloss": 0.047288682889009274
+                },
+                "predict": {
+                    "ROC AUC": 0.6801358692615646,
+                    "Brier score": 0.06849956164755532,
+                    "logloss": 0.28375624510091285
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.3067195770563558,
+                "other_time": 0.05934908159542829,
+                "preprocess_time": 0.051078703021630645,
+                "binning_time": 0.12855938798747957,
+                "binning_train_time": 0.12855938798747957,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.12038205494172871,
+                "bin_transform_time": 0.008153086993843317,
+                "tree_time": 1.1000085872365162,
+                "grower_init_time": 0.19666651682928205,
+                "grow_time": 0.8710658876225352,
+                "make_predictor_time": 0.032276182784698904,
+                "hist_time": 0.7168841590173542,
+                "find_split_time": 0.2657389492960647,
+                "apply_split_time": 0.057335352641530335,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 1,
+                "data": 1
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 314.7913150023669,
+                "fit": 1214.303330052644,
+                "predict": 21.31777990143746
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999737069658889,
+                    "Brier score": 0.008629917451123714,
+                    "logloss": 0.04879132570382717
+                },
+                "predict": {
+                    "ROC AUC": 0.6705611502836833,
+                    "Brier score": 0.06754423015801386,
+                    "logloss": 0.28487344835561873
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.214298317907378,
+                "other_time": 0.04683221993036568,
+                "preprocess_time": 0.0496178490575403,
+                "binning_time": 0.13587719399947673,
+                "binning_train_time": 0.13587719399947673,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.12729252805002034,
+                "bin_transform_time": 0.008562623057514429,
+                "tree_time": 1.005934779299423,
+                "grower_init_time": 0.19895726128015667,
+                "grow_time": 0.7830137936398387,
+                "make_predictor_time": 0.02396372437942773,
+                "hist_time": 0.6954216841841117,
+                "find_split_time": 0.2186362313805148,
+                "apply_split_time": 0.04771840572357178,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 2,
+                "data": 2
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 319.3574089091271,
+                "fit": 1399.4811419397593,
+                "predict": 24.20923497993499
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999692344868069,
+                    "Brier score": 0.008605239303435621,
+                    "logloss": 0.04871565246815615
+                },
+                "predict": {
+                    "ROC AUC": 0.6772265485549409,
+                    "Brier score": 0.06812681293839407,
+                    "logloss": 0.28412792248426033
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.399473803001456,
+                "other_time": 0.06535175291355699,
+                "preprocess_time": 0.04995840601623058,
+                "binning_time": 0.17347859498113394,
+                "binning_train_time": 0.17347859498113394,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.11803000594954938,
+                "bin_transform_time": 0.055421482073143125,
+                "tree_time": 1.1481043030507863,
+                "grower_init_time": 0.21817000245209783,
+                "grow_time": 0.8925150466384366,
+                "make_predictor_time": 0.03741925396025181,
+                "hist_time": 0.7189672250533476,
+                "find_split_time": 0.28008460253477097,
+                "apply_split_time": 0.08235809777397662,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 3,
+                "data": 3
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 314.55404299777,
+                "fit": 1674.7207070002332,
+                "predict": 24.271797039546072
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999794559841751,
+                    "Brier score": 0.008333586743636896,
+                    "logloss": 0.04777739558356302
+                },
+                "predict": {
+                    "ROC AUC": 0.6618777388371893,
+                    "Brier score": 0.0683674822517632,
+                    "logloss": 0.2882959685518779
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.6747127160197124,
+                "other_time": 0.06487461179494858,
+                "preprocess_time": 0.049904891988262534,
+                "binning_time": 0.12196407001465559,
+                "binning_train_time": 0.12196407001465559,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.11384812800679356,
+                "bin_transform_time": 0.008094138000160456,
+                "tree_time": 1.4758359920233488,
+                "grower_init_time": 0.23282099748030305,
+                "grow_time": 1.2051481447415426,
+                "make_predictor_time": 0.03786684980150312,
+                "hist_time": 0.9239269595127553,
+                "find_split_time": 0.3921963049797341,
+                "apply_split_time": 0.09183295234106481,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 4,
+                "data": 4
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 317.30830296874046,
+                "fit": 1220.5077239777893,
+                "predict": 20.963325048796833
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999879784905165,
+                    "Brier score": 0.008422072367506766,
+                    "logloss": 0.04829743975082841
+                },
+                "predict": {
+                    "ROC AUC": 0.6809566014687902,
+                    "Brier score": 0.06756454624010555,
+                    "logloss": 0.2810941514890799
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.2205027629388496,
+                "other_time": 0.04645806679036468,
+                "preprocess_time": 0.050137490034103394,
+                "binning_time": 0.12881581101100892,
+                "binning_train_time": 0.12881581101100892,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.12047813192475587,
+                "bin_transform_time": 0.008318119100295007,
+                "tree_time": 1.0191806245129555,
+                "grower_init_time": 0.19567483570426702,
+                "grow_time": 0.7994165593991056,
+                "make_predictor_time": 0.024089229409582913,
+                "hist_time": 0.7083450878271833,
+                "find_split_time": 0.2171891174511984,
+                "apply_split_time": 0.04941105097532272,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 5,
+                "data": 5
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 320.2940300107002,
+                "fit": 1193.1551339803264,
+                "predict": 21.194547065533698
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999795019028516,
+                    "Brier score": 0.008445932733292565,
+                    "logloss": 0.04827218872527896
+                },
+                "predict": {
+                    "ROC AUC": 0.6862559261217507,
+                    "Brier score": 0.06671634384997645,
+                    "logloss": 0.2780293612510917
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.1931501179933548,
+                "other_time": 0.04340674402192235,
+                "preprocess_time": 0.05004587292205542,
+                "binning_time": 0.19369290908798575,
+                "binning_train_time": 0.19369290908798575,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.0907873009564355,
+                "bin_transform_time": 0.10288900998421013,
+                "tree_time": 0.9288772555300966,
+                "grower_init_time": 0.17416653281543404,
+                "grow_time": 0.7318380591459572,
+                "make_predictor_time": 0.02287266356870532,
+                "hist_time": 0.6361085454700515,
+                "find_split_time": 0.1934672495117411,
+                "apply_split_time": 0.05765343748498708,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 6,
+                "data": 6
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 328.46073200926185,
+                "fit": 1864.441798068583,
+                "predict": 20.90464497450739
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999807141559087,
+                    "Brier score": 0.008593336632515026,
+                    "logloss": 0.04872945984836505
+                },
+                "predict": {
+                    "ROC AUC": 0.6754559901100445,
+                    "Brier score": 0.0674303507849274,
+                    "logloss": 0.2822799933397655
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.8644369549583644,
+                "other_time": 0.048659082036465406,
+                "preprocess_time": 0.05074190301820636,
+                "binning_time": 0.1219995180144906,
+                "binning_train_time": 0.1219995180144906,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.11389741895254701,
+                "bin_transform_time": 0.008082148968242109,
+                "tree_time": 1.6676707760198042,
+                "grower_init_time": 0.21166196069680154,
+                "grow_time": 1.4313744911924005,
+                "make_predictor_time": 0.02463432413060218,
+                "hist_time": 1.0128300588112324,
+                "find_split_time": 0.44548276835121214,
+                "apply_split_time": 0.1640568122966215,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 7,
+                "data": 7
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 322.050882037729,
+                "fit": 1215.1199789950624,
+                "predict": 24.771803990006447
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999740559478296,
+                    "Brier score": 0.00834363957495781,
+                    "logloss": 0.04791002635244426
+                },
+                "predict": {
+                    "ROC AUC": 0.6790513617802861,
+                    "Brier score": 0.06726923609253731,
+                    "logloss": 0.2814349317016432
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.2151147139957175,
+                "other_time": 0.047687543206848204,
+                "preprocess_time": 0.049796172068454325,
+                "binning_time": 0.13104515289887786,
+                "binning_train_time": 0.13104515289887786,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.12283706292510033,
+                "bin_transform_time": 0.008186085033230484,
+                "tree_time": 1.011241280590184,
+                "grower_init_time": 0.21329571038950235,
+                "grow_time": 0.7732901354320347,
+                "make_predictor_time": 0.024655434768646955,
+                "hist_time": 0.7027909342432395,
+                "find_split_time": 0.21511244343128055,
+                "apply_split_time": 0.04824846098199487,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 8,
+                "data": 8
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 333.198064006865,
+                "fit": 1312.806018977426,
+                "predict": 27.000018977560103
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999737712520359,
+                    "Brier score": 0.008391654476118142,
+                    "logloss": 0.04802545532997921
+                },
+                "predict": {
+                    "ROC AUC": 0.672941450122948,
+                    "Brier score": 0.06822649057736326,
+                    "logloss": 0.2846270535195265
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.3128002199809998,
+                "other_time": 0.054424475063569844,
+                "preprocess_time": 0.04992268490605056,
+                "binning_time": 0.11417190998326987,
+                "binning_train_time": 0.11417190998326987,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.10605337796732783,
+                "bin_transform_time": 0.008096192963421345,
+                "tree_time": 1.1214715125970542,
+                "grower_init_time": 0.2281894702464342,
+                "grow_time": 0.8660916797816753,
+                "make_predictor_time": 0.027190362568944693,
+                "hist_time": 0.7547520236112177,
+                "find_split_time": 0.24732821737416089,
+                "apply_split_time": 0.06999953323975205,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 9,
+                "data": 9
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 332.43381592910737,
+                "fit": 1348.4982469817623,
+                "predict": 28.611115063540637
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999824958005533,
+                    "Brier score": 0.008511316682958672,
+                    "logloss": 0.04853445439243702
+                },
+                "predict": {
+                    "ROC AUC": 0.6834014483232773,
+                    "Brier score": 0.06760038220485041,
+                    "logloss": 0.2807914660620109
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.3484922259813175,
+                "other_time": 0.05289791140239686,
+                "preprocess_time": 0.04992085404228419,
+                "binning_time": 0.12549159897025675,
+                "binning_train_time": 0.12549159897025675,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.11723470001015812,
+                "bin_transform_time": 0.00823400099761784,
+                "tree_time": 1.1479385806014761,
+                "grower_init_time": 0.21812391141429543,
+                "grow_time": 0.9020579501520842,
+                "make_predictor_time": 0.027756719035096467,
+                "hist_time": 0.787039075163193,
+                "find_split_time": 0.25250425236299634,
+                "apply_split_time": 0.05849284876603633,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 10,
+                "data": 10
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 334.1095910873264,
+                "fit": 1359.4409769866616,
+                "predict": 27.84116903785616
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999767375985319,
+                    "Brier score": 0.008704156322502451,
+                    "logloss": 0.04917743924358526
+                },
+                "predict": {
+                    "ROC AUC": 0.68179674189016,
+                    "Brier score": 0.06695524661158983,
+                    "logloss": 0.27850767772529944
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.3594343790318817,
+                "other_time": 0.051323182065971196,
+                "preprocess_time": 0.05058564594946802,
+                "binning_time": 0.17771391104906797,
+                "binning_train_time": 0.17771391104906797,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.11725202400702983,
+                "bin_transform_time": 0.060435561928898096,
+                "tree_time": 1.1072720777010545,
+                "grower_init_time": 0.21483024465851486,
+                "grow_time": 0.8649813953088596,
+                "make_predictor_time": 0.02746043773368001,
+                "hist_time": 0.7545346893602982,
+                "find_split_time": 0.2435969066573307,
+                "apply_split_time": 0.0592098745983094,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 11,
+                "data": 11
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 333.33251206204295,
+                "fit": 2539.978017914109,
+                "predict": 28.213509009219706
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999320311751813,
+                    "Brier score": 0.008375173597047732,
+                    "logloss": 0.0478551816462753
+                },
+                "predict": {
+                    "ROC AUC": 0.6613323974261178,
+                    "Brier score": 0.06862728911175174,
+                    "logloss": 0.2888851678005678
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 2.539970568032004,
+                "other_time": 0.05879015871323645,
+                "preprocess_time": 0.04969448898918927,
+                "binning_time": 0.12831666599959135,
+                "binning_train_time": 0.12831666599959135,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.12014462903607637,
+                "bin_transform_time": 0.008151661022566259,
+                "tree_time": 2.334894566447474,
+                "grower_init_time": 0.2250794388819486,
+                "grow_time": 2.0780898154480383,
+                "make_predictor_time": 0.03172531211748719,
+                "hist_time": 1.4869311903603375,
+                "find_split_time": 0.7147361432434991,
+                "apply_split_time": 0.07379614282399416,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 12,
+                "data": 12
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 344.1823759349063,
+                "fit": 1350.3354389686137,
+                "predict": 29.3308780528605
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999713100109805,
+                    "Brier score": 0.00852995975050733,
+                    "logloss": 0.04859669491859461
+                },
+                "predict": {
+                    "ROC AUC": 0.6817330770664896,
+                    "Brier score": 0.06760638216097425,
+                    "logloss": 0.28126339159849795
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.3503296879353002,
+                "other_time": 0.055150640895590186,
+                "preprocess_time": 0.04987284599337727,
+                "binning_time": 0.11559999303426594,
+                "binning_train_time": 0.11559999303426594,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.10768230899702758,
+                "bin_transform_time": 0.007896944996900856,
+                "tree_time": 1.159604202141054,
+                "grower_init_time": 0.2339412490837276,
+                "grow_time": 0.8957649589283392,
+                "make_predictor_time": 0.029897994128987193,
+                "hist_time": 0.7944952609250322,
+                "find_split_time": 0.25376475660596043,
+                "apply_split_time": 0.05748045817017555,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 13,
+                "data": 13
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 342.6675150403753,
+                "fit": 1392.5865879282355,
+                "predict": 29.58694100379944
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999742396225353,
+                    "Brier score": 0.008411758293990441,
+                    "logloss": 0.048056306602920464
+                },
+                "predict": {
+                    "ROC AUC": 0.666369417124279,
+                    "Brier score": 0.06809036265956013,
+                    "logloss": 0.2869893869158565
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.392581155989319,
+                "other_time": 0.05526905530132353,
+                "preprocess_time": 0.050056178006343544,
+                "binning_time": 0.11371084803249687,
+                "binning_train_time": 0.11371084803249687,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.10554738994687796,
+                "bin_transform_time": 0.008142211940139532,
+                "tree_time": 1.2037849482148886,
+                "grower_init_time": 0.24011626420542598,
+                "grow_time": 0.9334288104437292,
+                "make_predictor_time": 0.030239873565733433,
+                "hist_time": 0.8374834475107491,
+                "find_split_time": 0.2542231985135004,
+                "apply_split_time": 0.05784154043067247,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 14,
+                "data": 14
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 342.2575780423358,
+                "fit": 1435.2662099990994,
+                "predict": 30.382986064068973
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999823121258478,
+                    "Brier score": 0.00828493685074003,
+                    "logloss": 0.04760930314116215
+                },
+                "predict": {
+                    "ROC AUC": 0.6686969325023481,
+                    "Brier score": 0.06822018440981362,
+                    "logloss": 0.2877003364238187
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.4352604609448463,
+                "other_time": 0.051962235127575696,
+                "preprocess_time": 0.049826969974674284,
+                "binning_time": 0.2581001790240407,
+                "binning_train_time": 0.2581001790240407,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.12638599704951048,
+                "bin_transform_time": 0.131698808982037,
+                "tree_time": 1.1044201966142282,
+                "grower_init_time": 0.21286119287833571,
+                "grow_time": 0.8625098839402199,
+                "make_predictor_time": 0.029049119795672596,
+                "hist_time": 0.7526954134227708,
+                "find_split_time": 0.2442475693533197,
+                "apply_split_time": 0.05572346528060734,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 15,
+                "data": 15
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 343.1887859478593,
+                "fit": 1479.7752840677276,
+                "predict": 29.063240974210203
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999313240275646,
+                    "Brier score": 0.00841444308239102,
+                    "logloss": 0.04812643812932041
+                },
+                "predict": {
+                    "ROC AUC": 0.6691045049993796,
+                    "Brier score": 0.06729696716366693,
+                    "logloss": 0.2842484021416234
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.4797688249964267,
+                "other_time": 0.055269864620640874,
+                "preprocess_time": 0.05047144589480013,
+                "binning_time": 0.20346615207381546,
+                "binning_train_time": 0.20346615207381546,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.1165393739938736,
+                "bin_transform_time": 0.08690915303304791,
+                "tree_time": 1.1994697760092095,
+                "grower_init_time": 0.2354672143701464,
+                "grow_time": 0.9350941480370238,
+                "make_predictor_time": 0.028908413602039218,
+                "hist_time": 0.8137986658839509,
+                "find_split_time": 0.27630462660454214,
+                "apply_split_time": 0.05726761475671083,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 16,
+                "data": 16
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 329.4381989398971,
+                "fit": 1315.6552920117974,
+                "predict": 30.749707017093897
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999872437916939,
+                    "Brier score": 0.008067928270863767,
+                    "logloss": 0.0469179184691322
+                },
+                "predict": {
+                    "ROC AUC": 0.6663889723703488,
+                    "Brier score": 0.06821121956957683,
+                    "logloss": 0.2878132742725032
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.3156493230490014,
+                "other_time": 0.05380670237354934,
+                "preprocess_time": 0.04985311895143241,
+                "binning_time": 0.13252635498065501,
+                "binning_train_time": 0.13252635498065501,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.12413206801284105,
+                "bin_transform_time": 0.008373292977921665,
+                "tree_time": 1.1088245508726686,
+                "grower_init_time": 0.22636263421736658,
+                "grow_time": 0.8531005125259981,
+                "make_predictor_time": 0.029361404129303992,
+                "hist_time": 0.7566800356144086,
+                "find_split_time": 0.24307344679255038,
+                "apply_split_time": 0.05607955309096724,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 17,
+                "data": 17
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 341.1700959550217,
+                "fit": 1355.520020937547,
+                "predict": 30.997685971669853
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999750569749754,
+                    "Brier score": 0.008229936416032318,
+                    "logloss": 0.04747983611035686
+                },
+                "predict": {
+                    "ROC AUC": 0.6647208951774117,
+                    "Brier score": 0.06836154186855434,
+                    "logloss": 0.28772309397013257
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 1.355514185037464,
+                "other_time": 0.054917786037549376,
+                "preprocess_time": 0.057075317949056625,
+                "binning_time": 0.1274956010747701,
+                "binning_train_time": 0.1274956010747701,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.1195838910061866,
+                "bin_transform_time": 0.007892401074059308,
+                "tree_time": 1.146182544878684,
+                "grower_init_time": 0.22327753202989697,
+                "grow_time": 0.8927479479461908,
+                "make_predictor_time": 0.030157064902596176,
+                "hist_time": 0.7816413079854101,
+                "find_split_time": 0.2512607785174623,
+                "apply_split_time": 0.05883338104467839,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 18,
+                "data": 18
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        },
+        {
+            "data_desc": {
+                "preprocessing": {
+                    "samples": 50000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "raw_order": "df(F)",
+                    "order": "df(F)",
+                    "n_classes": 2
+                },
+                "fit": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 40000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                },
+                "predict": {
+                    "format": null,
+                    "order": "df(F)",
+                    "raw_order": "df(F)",
+                    "dtype": null,
+                    "measured_dtype": "df(category/float64)",
+                    "samples": 10000,
+                    "features": 207,
+                    "n_categorical_features": 34,
+                    "n_classes": 2
+                }
+            },
+            "time_ms": {
+                "preprocessing": 340.81017097923905,
+                "fit": 2175.88425707072,
+                "predict": 29.734277981333435
+            },
+            "metrics": {
+                "fit": {
+                    "ROC AUC": 0.9999792723094695,
+                    "Brier score": 0.00821422352573661,
+                    "logloss": 0.047375797286008416
+                },
+                "predict": {
+                    "ROC AUC": 0.666771549440073,
+                    "Brier score": 0.06868028452076586,
+                    "logloss": 0.28846858581137785
+                }
+            },
+            "attributes": {
+                "n_iter": 80,
+                "n_features_in": 207,
+                "n_trees_per_iteration": 1,
+                "do_early_stopping": false,
+                "total_time": 2.17587542894762,
+                "other_time": 0.06715057045221329,
+                "preprocess_time": 0.05007190094329417,
+                "binning_time": 0.12238006398547441,
+                "binning_train_time": 0.12238006398547441,
+                "binning_validation_time": 0.0,
+                "bin_fit_time": 0.10978273896034807,
+                "bin_transform_time": 0.012578738969750702,
+                "tree_time": 1.9727690659929067,
+                "grower_init_time": 0.24102291150484234,
+                "grow_time": 1.695249982061796,
+                "make_predictor_time": 0.03649617242626846,
+                "hist_time": 1.294335424900055,
+                "find_split_time": 0.5278313695453107,
+                "apply_split_time": 0.08534778817556798,
+                "tree_n_threads": 16
+            },
+            "random_state": {
+                "estimator": 19,
+                "data": 19
+            },
+            "detected_cores": {
+                "n_detected_physical_cores": 16,
+                "n_detected_logical_cpus": 16
+            },
+            "logs": {
+                "stdout": "",
+                "stderr": ""
+            }
+        }
+    ],
+    "failed_case": null,
+    "system_telemetry": [
+        {
+            "timestamp": "2026-10-09T08:12:22.136+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 25.7,
+            "cpu_freq_mhz": 3466.5003749999996,
+            "temperatures_c": 71.0,
+            "load_avg_1min": 9.943359375,
+            "memory": {
+                "used_percent": 37.1,
+                "available_mb": 19897.203125,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:24.265+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 73.4,
+            "cpu_freq_mhz": 3405.269000000001,
+            "temperatures_c": 75.0,
+            "load_avg_1min": 9.943359375,
+            "memory": {
+                "used_percent": 37.1,
+                "available_mb": 19913.03125,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:26.346+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 71.1,
+            "cpu_freq_mhz": 3485.896,
+            "temperatures_c": 76.0,
+            "load_avg_1min": 9.943359375,
+            "memory": {
+                "used_percent": 37.1,
+                "available_mb": 19918.0546875,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:28.444+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 73.5,
+            "cpu_freq_mhz": 3406.8835,
+            "temperatures_c": 72.0,
+            "load_avg_1min": 10.4287109375,
+            "memory": {
+                "used_percent": 37.2,
+                "available_mb": 19888.41796875,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:30.531+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 73.0,
+            "cpu_freq_mhz": 3468.0532499999995,
+            "temperatures_c": 75.0,
+            "load_avg_1min": 10.4287109375,
+            "memory": {
+                "used_percent": 37.0,
+                "available_mb": 19935.16796875,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:32.664+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 74.0,
+            "cpu_freq_mhz": 3457.9840624999997,
+            "temperatures_c": 80.0,
+            "load_avg_1min": 9.99365234375,
+            "memory": {
+                "used_percent": 37.2,
+                "available_mb": 19868.9140625,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:34.794+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 64.8,
+            "cpu_freq_mhz": 631.5896250000001,
+            "temperatures_c": 80.0,
+            "load_avg_1min": 9.99365234375,
+            "memory": {
+                "used_percent": 36.9,
+                "available_mb": 19979.98046875,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:36.884+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 81.8,
+            "cpu_freq_mhz": 3425.3403124999995,
+            "temperatures_c": 85.0,
+            "load_avg_1min": 10.47509765625,
+            "memory": {
+                "used_percent": 37.0,
+                "available_mb": 19945.7421875,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:38.997+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 58.4,
+            "cpu_freq_mhz": 636.0514375,
+            "temperatures_c": 83.0,
+            "load_avg_1min": 10.47509765625,
+            "memory": {
+                "used_percent": 36.9,
+                "available_mb": 19986.3828125,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:41.098+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 61.5,
+            "cpu_freq_mhz": 1297.0243125000002,
+            "temperatures_c": 74.0,
+            "load_avg_1min": 10.47509765625,
+            "memory": {
+                "used_percent": 37.3,
+                "available_mb": 19841.890625,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:43.272+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 73.0,
+            "cpu_freq_mhz": 3474.6036250000006,
+            "temperatures_c": 77.0,
+            "load_avg_1min": 10.91796875,
+            "memory": {
+                "used_percent": 37.3,
+                "available_mb": 19860.44921875,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:45.385+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 72.3,
+            "cpu_freq_mhz": 2998.265062499999,
+            "temperatures_c": 74.0,
+            "load_avg_1min": 10.91796875,
+            "memory": {
+                "used_percent": 37.2,
+                "available_mb": 19867.08984375,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:47.496+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 83.5,
+            "cpu_freq_mhz": 834.89325,
+            "temperatures_c": 73.0,
+            "load_avg_1min": 11.3251953125,
+            "memory": {
+                "used_percent": 37.1,
+                "available_mb": 19924.05859375,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:49.588+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 62.8,
+            "cpu_freq_mhz": 788.44325,
+            "temperatures_c": 73.0,
+            "load_avg_1min": 11.3251953125,
+            "memory": {
+                "used_percent": 37.1,
+                "available_mb": 19895.55078125,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:51.685+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 64.8,
+            "cpu_freq_mhz": 1111.1913125,
+            "temperatures_c": 72.0,
+            "load_avg_1min": 11.77978515625,
+            "memory": {
+                "used_percent": 37.1,
+                "available_mb": 19896.7890625,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:53.825+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 70.8,
+            "cpu_freq_mhz": 3442.0482500000003,
+            "temperatures_c": 74.0,
+            "load_avg_1min": 11.77978515625,
+            "memory": {
+                "used_percent": 37.1,
+                "available_mb": 19898.11328125,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:55.943+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 88.9,
+            "cpu_freq_mhz": 626.64,
+            "temperatures_c": 85.0,
+            "load_avg_1min": 11.77978515625,
+            "memory": {
+                "used_percent": 36.9,
+                "available_mb": 19983.609375,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:12:58.022+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 60.7,
+            "cpu_freq_mhz": 624.8179375,
+            "temperatures_c": 77.0,
+            "load_avg_1min": 12.1181640625,
+            "memory": {
+                "used_percent": 37.0,
+                "available_mb": 19953.671875,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:13:00.097+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 62.9,
+            "cpu_freq_mhz": 1402.5400625,
+            "temperatures_c": 70.0,
+            "load_avg_1min": 12.1181640625,
+            "memory": {
+                "used_percent": 37.1,
+                "available_mb": 19897.69921875,
+                "swap_used_percent": 0.0
+            }
+        },
+        {
+            "timestamp": "2026-10-09T08:13:02.228+00:00",
+            "case_index": 1,
+            "case_name": "sklearn HistGradientBoostingClassifier kddcup09_churn",
+            "cpu_percent": 95.7,
+            "cpu_freq_mhz": 2775.2009999999996,
+            "temperatures_c": 70.0,
+            "load_avg_1min": 12.42919921875,
+            "memory": {
+                "used_percent": 37.0,
+                "available_mb": 19941.43359375,
+                "swap_used_percent": 0.0
+            }
+        }
+    ]
+}

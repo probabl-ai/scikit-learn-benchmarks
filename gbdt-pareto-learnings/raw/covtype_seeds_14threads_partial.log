@@ -1,0 +1,8 @@
+seed variant setting test_auc train_auc max_abs_leaf fit_s
+0 hgb_target,_p(1-p) long_wide 0.99200 0.99435 21.877 39.4
+0 hgb_target,_p(1-p) longer 0.99664 0.99842 21.877 78.3
+0 hgb_target,_K/(K-1) long_wide 0.99164 0.99340 9.146 31.0
+0 hgb_target,_K/(K-1) longer 0.99601 0.99779 9.146 79.7
+0 hgb_(old),_p(1-p) long_wide 0.99269 0.99444 99.129 20.7
+0 hgb_(old),_p(1-p) longer 0.99669 0.99831 99.129 52.5
+1 hgb_target,_p(1-p) long_wide 0.97605 0.98282 238298.069 26.7
