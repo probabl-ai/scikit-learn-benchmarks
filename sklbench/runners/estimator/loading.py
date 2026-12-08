@@ -119,41 +119,33 @@ def get_module_members(
     return classes_map, functions_map
 
 
-wrapped_estimators = {
-    (
-        "sklearn",
-        "HistGradientBoostingClassifier",
-    ): "instrumented_hgb.HistGradientBoostingClassifier",
-    (
-        "sklearn",
-        "HistGradientBoostingRegressor",
-    ): "instrumented_hgb.HistGradientBoostingRegressor",
-    (
-        "sklearn",
-        "RandomForestClassifier",
-    ): "instrumented_rf.RandomForestClassifier",
-    (
-        "sklearn",
-        "RandomForestRegressor",
-    ): "instrumented_rf.RandomForestRegressor",
-    # Native cuML adapters (sklearn-like ctor kwargs → cuml hyper-params).
+# Always used: they turn scikit-learn-like constructor parameters into the
+# ones of cuML.
+parameter_adapters = {
     ("cuml", "LogisticRegression"): "cuml_estimators.LogisticRegression",
     ("cuml", "Ridge"): "cuml_estimators.Ridge",
     ("cuml", "RandomForestClassifier"): "cuml_estimators.RandomForestClassifier",
     ("cuml", "RandomForestRegressor"): "cuml_estimators.RandomForestRegressor",
     ("cuml", "KMeans"): "cuml_estimators.KMeans",
+}
+# Used when the case sets `algorithm.phase_timings`: they time the phases of `fit`.
+phase_timing_wrappers = {
+    ("sklearn", "HistGradientBoostingClassifier"): "instrumented_hgb.HistGradientBoostingClassifier",
+    ("sklearn", "HistGradientBoostingRegressor"): "instrumented_hgb.HistGradientBoostingRegressor",
+    ("sklearn", "RandomForestClassifier"): "instrumented_rf.RandomForestClassifier",
+    ("sklearn", "RandomForestRegressor"): "instrumented_rf.RandomForestRegressor",
     ("sklearn", "KMeans"): "instrumented_kmeans.KMeans",
 }
 
 
 def wrapper_of(library_name: str, estimator_name: str, phase_timings: bool = False) -> str | None:
-    """The entry of `wrapped_estimators` a case runs through. A wrapper that
-    only times the phases of `fit` is used when the case asks for them."""
-    wrapped_estimator = wrapped_estimators.get((library_name, estimator_name))
-    times_phases = wrapped_estimator is not None and wrapped_estimator.startswith("instrumented_")
-    if phase_timings and not times_phases:
+    """The wrapper of `wrappers/` a case runs through, None without one."""
+    key = (library_name, estimator_name)
+    if not phase_timings:
+        return parameter_adapters.get(key)
+    if key not in phase_timing_wrappers:
         raise ValueError(f"No wrapper times the phases of {library_name} {estimator_name}.")
-    return wrapped_estimator if phase_timings or not times_phases else None
+    return phase_timing_wrappers[key]
 
 
 def _get_wrapped_estimator(library_name: str, estimator_name: str, phase_timings: bool):
