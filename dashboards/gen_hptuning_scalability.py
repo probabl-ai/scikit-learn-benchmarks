@@ -132,9 +132,12 @@ ABOUT_HTML = """<section class="panel">
     ames_housing, Ridge is 2.2x to 3.5x slower from 32 thread workers on the
     two 64-core VMs (3.3 s instead of 1.1 to 1.5 s with 64 workers).</li>
   </ul>
-  <p>The Xeon server is not there yet: in separate tests with 43 workers, the
-  RandomForestRegressor search on ames_housing takes about 30 s with threads
-  and 4 s with loky.</p>
+  <p>The Xeon server tab only has the baseline, up to 344 workers (all its
+  logical CPUs, what <code>n_jobs=-1</code> gives). The thread line is not run
+  there yet: in separate tests with 43 workers, the RandomForestRegressor
+  search on ames_housing takes about 30 s with threads and 4 s with loky. The
+  Ridge search on susy with 344 workers exceeded the 600 s limit of a case and
+  has no point.</p>
   <details class="about-section">
     <summary>How to read</summary>
     <p>Each search fits 8 fixed candidates, each on <code>n_jobs</code> random
