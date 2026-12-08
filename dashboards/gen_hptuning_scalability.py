@@ -38,10 +38,13 @@ from sklbench.reporting.matching import (
 )
 
 
-SOURCE_ENVS = ["sklearn-pypi", "sklearn-cf-mkl", "intel"]
+SOURCE_ENVS = ["sklearn-cf-default"]
 # The `intel` pixi env is sklearn patched with sklearnex; plots name the library.
 ENV_LABELS = {"intel": "sklearnex"}
-ENV_ORDER = [ENV_LABELS.get(env, env) for env in SOURCE_ENVS]
+# The two variants of the experiment, see ABOUT_HTML.
+RC_ENV = "1.10.0rc1 with the GIL, loky"
+THREADS_ENV = "free-threaded, threads (lock-free attempt)"
+ENV_ORDER = [RC_ENV, THREADS_ENV]
 ENV_COLORS = variant_color_map(ENV_ORDER)
 
 ESTIMATOR_ORDER = [
@@ -61,57 +64,105 @@ CPU_METRIC = "CPU utilization (%)"
 
 # Page header and index page label.
 TITLE = "Hyper-parameter search outer-parallelism scalability"
-SOURCE_CONFIGS = ["configs/hptuning.py"]
+SOURCE_CONFIGS = ["configs/hptuning.py", "configs/hptuning_threading.py"]
+SOURCE_CONFIG_OVERRIDES = {
+    "configs/hptuning_threading.py": {"envs": ["sklearn-dev-freethreading"]},
+}
 
 ABOUT_HTML = """<section class="panel">
-  <p>A hyper-parameter search has two levels of parallelism: its outer
-  <code><dfn>n_jobs</dfn></code> fits <dfn>candidates</dfn> in parallel, and each fit can use
-  <dfn>threads</dfn> itself. This dashboard sweeps the outer <code>n_jobs</code> to
-  check how the two levels interact.</p>
-  <p>Each search fits 8 fixed candidates, each on <code>n_jobs</code> random 80/20
-  <dfn>CV splits</dfn>. So every outer worker has 8 fits to do at every
-  <code>n_jobs</code>, and each fit is the same on every machine (same data size and
-  number of trees). With many workers, that is more splits than anyone runs
-  in practice: this measures the throughput of the search, not its
-  statistical quality.</p>
+  <p>This page is an experiment: on free-threaded Python, can a
+  hyper-parameter search use <dfn>threads</dfn> as outer workers instead of
+  <dfn>worker processes</dfn>? It runs the same searches in two ways:</p>
+  <ul>
+    <li><b>1.10.0rc1 with the GIL, loky</b> is the baseline: scikit-learn
+    1.10.0rc1 from <dfn>PyPI</dfn> on Python 3.14.10 with the GIL, and the outer
+    <code><dfn>n_jobs</dfn></code> on <dfn term="joblib">joblib</dfn>'s default backend
+    (<dfn>loky</dfn>), which fits <dfn>candidates</dfn> in separate worker
+    processes.</li>
+    <li><b>free-threaded, threads (lock-free attempt)</b> runs the outer
+    <code>n_jobs</code> with
+    <code>joblib.parallel_config(backend="threading")</code> on Python
+    3.14.10t. scikit-learn is built from
+    <a href="https://github.com/cakedev0/scikit-learn/pull/19">cakedev0/scikit-learn#19</a>
+    (commit <code>868bba0a35</code>), which removes the locks that threads
+    contend on in the Python parts of a fit. joblib is built from
+    <a href="https://github.com/joblib/joblib/pull/1871">joblib#1871</a>
+    and threadpoolctl from
+    <a href="https://github.com/joblib/threadpoolctl/pull/316">threadpoolctl#316</a>,
+    so that each thread worker limits its own BLAS and OpenMP threads and a
+    nested <code>n_jobs=-1</code> gets <code>n_logical_cpus // n_jobs</code>
+    threads.</li>
+  </ul>
+  <p>The two lines use the same NumPy 2.5.5, SciPy 1.18.1 and OpenBLAS 0.3.34
+  from conda-forge. They differ in the Python build and in the OpenMP runtime
+  of scikit-learn (the baseline uses the one bundled in the PyPI wheel). Both
+  runtimes wait actively between parallel regions
+  (<code>GOMP_SPINCOUNT=300000</code>). On the laptop and the desktop it is
+  set explicitly for the thread line, because a recent libgomp sleeps by
+  default on hybrid CPUs. The
+  points at <code>n_jobs=1</code>, where no outer worker runs, show what these
+  differences alone change. scikit-learn 1.10.0rc1, joblib#1871 and
+  threadpoolctl#316 were installed over the locked packages, so the software
+  tab lists the locked versions of these three packages.</p>
+  <p>On the benchmarked cases:</p>
+  <ul>
+    <li><b>RandomForest</b> and <b>ExtraTrees</b> searches are faster with
+    threads at every <code>n_jobs</code> on the laptop and the two 64-core
+    VMs: 2x to 3.4x at <code>n_jobs=1</code>, where a forest fits its trees
+    on all the cores without the GIL, and 1.1x to 1.3x with one worker per
+    core. The desktop shows the same, except with 16 workers where threads
+    are 1.1x to 1.2x slower.</li>
+    <li><b>HistGradientBoosting</b> with one worker per core takes the same
+    time with threads on kddcup09_churn and year_prediction_msd (0.92x to
+    1.04x). On ames_housing (1,460 rows), threads are 2x to 2.7x slower with
+    64 workers on the two 64-core VMs (5.3 to 5.8 s instead of 2.2 to 2.7 s),
+    and 1.1x to 1.2x slower on the laptop and the desktop. At
+    <code>n_jobs=1</code>, the two lines are within 0.73x to 1.04x on the
+    four machines.</li>
+    <li><b>LogisticRegression</b> on amazon_employee_access is 1.1x to 2.1x
+    faster with threads at every <code>n_jobs</code>. On susy the two lines
+    are the same.</li>
+    <li><b>Ridge</b> on year_prediction_msd is where threads lose the most,
+    between 4 workers and half the cores: 1.9x slower with 8 workers on the
+    laptop and the desktop, 7.8x with 32 workers on the EPYC VM and 10x on
+    the Graviton4 VM (156 s instead of 15 s). The fits spend their time in
+    multithreaded BLAS products, and OpenBLAS runs the ones of concurrent
+    threads of a process one after the other. The gap disappears with one
+    worker per core, when each worker has a single BLAS thread. On
+    ames_housing, Ridge is 2.2x to 3.5x slower from 32 thread workers on the
+    two 64-core VMs (3.3 s instead of 1.1 to 1.5 s with 64 workers).</li>
+  </ul>
+  <p>The Xeon server tab only has the baseline, up to 344 workers (all its
+  logical CPUs, what <code>n_jobs=-1</code> gives). The thread line is not run
+  there yet: in separate tests with 43 workers, the RandomForestRegressor
+  search on ames_housing takes about 30 s with threads and 4 s with loky. The
+  Ridge search on susy with 344 workers exceeded the 600 s limit of a case and
+  has no point.</p>
   <details class="about-section">
     <summary>How to read</summary>
-    <p>The outer <code><dfn>n_jobs</dfn></code> uses <dfn term="joblib">joblib</dfn>'s default backend (<dfn>loky</dfn>),
-    which fits candidates in separate <dfn>worker processes</dfn>. Inner parallelism
-    depends on the estimator:</p>
+    <p>Each search fits 8 fixed candidates, each on <code>n_jobs</code> random
+    80/20 <dfn>CV splits</dfn>. So every outer worker has 8 fits to do at
+    every <code>n_jobs</code>, and each fit is the same on every machine (same
+    data size and number of trees).</p>
+    <p>Inner parallelism depends on the estimator:</p>
     <ul>
       <li>HistGradientBoosting uses <dfn>OpenMP threads</dfn>, Ridge and
       LogisticRegression use <dfn term="blas">BLAS</dfn> threads. joblib limits both to
-      <code>n_logical_cpus // n_jobs</code> threads in each worker process.
-      With <dfn>SMT</dfn>, that is 2 threads per <dfn>physical core</dfn>: on the Xeon server
-      (172 cores, 344 <dfn>logical CPUs</dfn>), <code>n_jobs=86</code> gives 4 threads
-      per worker. The laptop has no SMT.</li>
-      <li>RandomForest and ExtraTrees fit their trees with joblib's <dfn>threading
-      backend</dfn> and <code>n_jobs=-1</code>. joblib does not limit this nested
-      call, so each worker process starts one thread per core, which can lead
-      to <dfn>oversubscription</dfn>.
-      <a href="https://github.com/joblib/joblib/pull/1825">joblib#1825</a>
-      would limit nested <code>n_jobs=-1</code> calls like it does for OpenMP
-      and BLAS.</li>
-      <li>scikit-learn-intelex uses <dfn>oneTBB</dfn> threads. It reads the
-      OpenMP limit set by joblib and applies it to its own threads, so they
-      don't oversubscribe the machine either.</li>
+      <code>n_logical_cpus // n_jobs</code> threads in each worker (process
+      or, with joblib#1871, thread).</li>
+      <li>RandomForest and ExtraTrees fit their trees in threads with
+      <code>n_jobs=-1</code>. For the baseline, joblib does not limit this
+      nested call: each worker process starts one thread per core, which can
+      lead to <dfn>oversubscription</dfn>.</li>
     </ul>
     <p>There is one tab per machine and one plot per (estimator, dataset)
     pair. The x-axis is the outer <code>n_jobs</code> (log scale), the y-axis
     is the wall time of the search divided by its number of
-    <code><dfn>.fit()</dfn></code> calls, with one line per <dfn>environment</dfn>. Since each fit
-    is the same everywhere, the y-axis also compares machines. The marker
-    size is the <dfn>CPU load</dfn> (100% means all cores busy). The line shape tells
-    how the two levels interact:</p>
-    <ul>
-      <li>going down as 1/n_jobs: a single fit has little inner parallelism,
-      and the search scales with outer workers;</li>
-      <li>flat: a single fit was likely already using all cores, so outer
-      workers bring nothing;</li>
-      <li>rising: oversubscription, or bad interactions between joblib and
-      the inner threading layer (they don't coordinate).</li>
-    </ul>
+    <code><dfn>.fit()</dfn></code> calls, with one line per variant. The
+    forests have <code>n_jobs=-1</code>, so all the cores are in use at every
+    point of their sweep: compare the two lines of a plot more than the shape
+    of one. The marker size is the <dfn>CPU load</dfn> (100% means all cores
+    busy).</p>
   </details>
 </section>"""
 
@@ -193,7 +244,12 @@ def _n_fits(record: BenchmarkRecord) -> int:
 
 
 def _env(record: BenchmarkRecord) -> str:
+    if record.case["hptuning"].get("joblib_backend", "loky") == "threading":
+        return THREADS_ENV
     build = software_build_name(record.software_hash)
+    sklearn = read_env("software", record.software_hash).get("runtime_imports", {}).get("sklearn", {})
+    if build == "sklearn-cf-default" and sklearn.get("version") == "1.10.0rc1":
+        return RC_ENV
     return ENV_LABELS.get(build, build)
 
 

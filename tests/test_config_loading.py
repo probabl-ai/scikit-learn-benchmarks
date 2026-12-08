@@ -31,6 +31,7 @@ ENV_SENSITIVE_CONFIGS = {
     Path("configs/hptuning.py"): GENERAL_ENVS,
     Path("configs/hptuning_taskset.py"): GENERAL_ENVS,
     Path("configs/hptuning_strong_scaling.py"): GENERAL_ENVS,
+    Path("configs/hptuning_threading.py"): GENERAL_ENVS,
 }
 
 
