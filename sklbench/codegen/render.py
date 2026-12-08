@@ -86,6 +86,7 @@ def case_facts(case: Case) -> dict:
         {
             "library": case.implementation.library,
             "estimator": case.algorithm.estimator,
+            "phase_timings": case.algorithm.phase_timings,
             "data": case.data.model_dump(mode="json", exclude_none=True, exclude_defaults=True),
             "data_library": case.implementation.data_library,
             "device": case.implementation.device,

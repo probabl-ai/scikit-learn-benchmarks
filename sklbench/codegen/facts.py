@@ -30,11 +30,11 @@ def public_module(library: str, estimator: str, estimator_class) -> str:
     return estimator_class.__module__
 
 
-def inspect_estimator(library: str, estimator: str) -> dict:
+def inspect_estimator(library: str, estimator: str, phase_timings: bool = False) -> dict:
     from ..runners.estimator import loading
 
-    wrapped = loading.wrapped_estimators.get((library, estimator))
-    estimator_class = loading.get_estimator(library, estimator)
+    wrapped = loading.wrapper_of(library, estimator, phase_timings)
+    estimator_class = loading.get_estimator(library, estimator, phase_timings)
     if wrapped is not None:
         wrapper_module = wrapped.rsplit(".", 1)[0]
         module = f"{loading.__package__}.wrappers.{wrapper_module}"
@@ -51,7 +51,9 @@ def inspect_estimator(library: str, estimator: str) -> dict:
 def inspect_case(request: dict) -> dict:
     """`request` has the `library`, `estimator`, `data` section,
     `data_library` and `device` of the case."""
-    facts = inspect_estimator(request["library"], request["estimator"])
+    facts = inspect_estimator(
+        request["library"], request["estimator"], request.get("phase_timings", False)
+    )
     data = request["data"]
     if data.get("generation_kwargs") is None:
         from ..config import Data

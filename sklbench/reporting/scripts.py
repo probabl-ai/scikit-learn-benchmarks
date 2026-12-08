@@ -53,6 +53,8 @@ def _guessed_estimator_facts(library: str, estimator: str) -> dict | None:
     estimator_class = _sklearn_estimators().get(estimator)
     if estimator_class is None:
         return None
+    # Records without facts are from when every fit went through its wrapper,
+    # before `algorithm.phase_timings`.
     wrapped = wrapped_estimators.get((library, estimator))
     if wrapped is not None:
         module = f"sklbench.runners.estimator.wrappers.{wrapped.rsplit('.', 1)[0]}"

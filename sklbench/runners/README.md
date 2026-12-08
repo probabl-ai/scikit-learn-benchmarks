@@ -27,8 +27,9 @@ conversion to the library, device, dtype and order of the case. For generated
 data, the conversion is written in the main loop (`sklbench/codegen/data.py`).
 The script imports the rest from `sklbench/runners/script_helpers.py`: loading
 of real datasets, the description of the data, quality metrics, and the
-`Recorder` that writes the result rows. Estimators with phase timers or
-parameter adapters are imported from `estimator/wrappers/`.
+`Recorder` that writes the result rows. Parameter adapters (cuML) are imported from `estimator/wrappers/`, and so
+are the wrappers that time the phases of `fit` when the case sets
+`algorithm.phase_timings` (off by default).
 
 Generated data that needs no conversion has no preprocessing step, so its
 records have no "preprocessing" time.

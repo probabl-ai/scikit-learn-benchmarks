@@ -10,6 +10,9 @@ from .base import BaseCase, JsonDict, Section
 class Algorithm(Section):
     estimator: str
     estimator_params: JsonDict = Field(default_factory=dict)
+    # Runs the estimator through its wrapper of `estimator/wrappers/` that
+    # times the phases of `fit` (HistGradientBoosting, RandomForest, KMeans).
+    phase_timings: bool = False
 
 
 class Data(Section):

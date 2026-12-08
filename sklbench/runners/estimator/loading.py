@@ -146,8 +146,18 @@ wrapped_estimators = {
 }
 
 
-def _get_wrapped_estimator(library_name: str, estimator_name: str):
+def wrapper_of(library_name: str, estimator_name: str, phase_timings: bool = False) -> str | None:
+    """The entry of `wrapped_estimators` a case runs through. A wrapper that
+    only times the phases of `fit` is used when the case asks for them."""
     wrapped_estimator = wrapped_estimators.get((library_name, estimator_name))
+    times_phases = wrapped_estimator is not None and wrapped_estimator.startswith("instrumented_")
+    if phase_timings and not times_phases:
+        raise ValueError(f"No wrapper times the phases of {library_name} {estimator_name}.")
+    return wrapped_estimator if phase_timings or not times_phases else None
+
+
+def _get_wrapped_estimator(library_name: str, estimator_name: str, phase_timings: bool):
+    wrapped_estimator = wrapper_of(library_name, estimator_name, phase_timings)
     if wrapped_estimator is None:
         return None
 
@@ -156,10 +166,10 @@ def _get_wrapped_estimator(library_name: str, estimator_name: str):
     return getattr(module, class_name)
 
 
-def get_estimator(library_name: str, estimator_name: str):
+def get_estimator(library_name: str, estimator_name: str, phase_timings: bool = False):
     # Public classes can be remapped here to wrappers when sklearn API
     # compatibility needs a small adapter.
-    estimator = _get_wrapped_estimator(library_name, estimator_name)
+    estimator = _get_wrapped_estimator(library_name, estimator_name, phase_timings)
     if estimator is not None:
         return estimator
 

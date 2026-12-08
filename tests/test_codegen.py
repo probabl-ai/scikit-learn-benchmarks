@@ -11,6 +11,7 @@ from sklbench.codegen.facts import inspect_estimator
 from sklbench.config import EstimatorCase, HPTuningCase, load_cases_from_script
 from sklbench.config.models.estimator import Algorithm
 from sklbench.reporting.matching import BenchmarkRecord
+from sklbench.runners.estimator.loading import wrapped_estimators
 from sklbench.reporting.scripts import BANNERS, guess_facts, script_url, write_script_pages
 
 
@@ -140,7 +141,18 @@ def test_records_without_facts_get_the_facts_of_a_run(monkeypatch):
 
     for name in names:
         case = _case().model_copy(update={"algorithm": Algorithm(estimator=name)})
-        assert guess_facts(case, runs=[]) == inspect_estimator("sklearn", name), name
+        # These records are from when every fit went through the timing wrappers.
+        timed = wrapped_estimators.get(("sklearn", name), "").startswith("instrumented_")
+        assert guess_facts(case, runs=[]) == inspect_estimator("sklearn", name, timed), name
     # Wrappers don't all take the seed that the scikit-learn class takes.
     unseeded = guess_facts(_case(), runs=[{"random_state": {"estimator": None, "data": 0}}])
     assert not unseeded["accepts_random_state"]
+
+
+def test_phase_timing_wrappers_are_opt_in():
+    name = "HistGradientBoostingRegressor"
+    assert inspect_estimator("sklearn", name)["estimator_module"].startswith("sklearn.")
+    timed = inspect_estimator("sklearn", name, phase_timings=True)
+    assert timed["estimator_module"].endswith("wrappers.instrumented_hgb")
+    with pytest.raises(ValueError):
+        inspect_estimator("sklearn", "Ridge", phase_timings=True)
