@@ -38,11 +38,11 @@ from sklbench.reporting.matching import (
 )
 
 
-SOURCE_ENVS = ["sklearn-pypi"]
+SOURCE_ENVS = ["sklearn-cf-default"]
 # The `intel` pixi env is sklearn patched with sklearnex; plots name the library.
 ENV_LABELS = {"intel": "sklearnex"}
 # The two variants of the experiment, see ABOUT_HTML.
-RC_ENV = "sklearn-pypi 1.10.0rc1"
+RC_ENV = "1.10.0rc1 with the GIL, loky"
 THREADS_ENV = "free-threaded, threads (lock-free attempt)"
 ENV_ORDER = [RC_ENV, THREADS_ENV]
 ENV_COLORS = variant_color_map(ENV_ORDER)
@@ -74,56 +74,59 @@ ABOUT_HTML = """<section class="panel">
   hyper-parameter search use <dfn>threads</dfn> as outer workers instead of
   <dfn>worker processes</dfn>? It runs the same searches in two ways:</p>
   <ul>
-    <li><b>sklearn-pypi 1.10.0rc1</b> is the baseline: scikit-learn 1.10.0rc1
-    from <dfn>PyPI</dfn> on Python 3.14 with the GIL, and the outer
+    <li><b>1.10.0rc1 with the GIL, loky</b> is the baseline: scikit-learn
+    1.10.0rc1 from <dfn>PyPI</dfn> on Python 3.14.10 with the GIL, and the outer
     <code><dfn>n_jobs</dfn></code> on <dfn term="joblib">joblib</dfn>'s default backend
     (<dfn>loky</dfn>), which fits <dfn>candidates</dfn> in separate worker
     processes.</li>
     <li><b>free-threaded, threads (lock-free attempt)</b> runs the outer
     <code>n_jobs</code> with
-    <code>joblib.parallel_config(backend="threading")</code> on Python 3.14t.
-    scikit-learn is built from
+    <code>joblib.parallel_config(backend="threading")</code> on Python
+    3.14.10t. scikit-learn is built from
     <a href="https://github.com/cakedev0/scikit-learn/pull/19">cakedev0/scikit-learn#19</a>
-    (commit <code>c61933c15e</code>), which removes the locks that threads
+    (commit <code>868bba0a35</code>), which removes the locks that threads
     contend on in the Python parts of a fit. joblib is built from
     <a href="https://github.com/joblib/joblib/pull/1871">joblib#1871</a>
     and threadpoolctl from
     <a href="https://github.com/joblib/threadpoolctl/pull/316">threadpoolctl#316</a>,
     so that each thread worker limits its own BLAS and OpenMP threads and a
     nested <code>n_jobs=-1</code> gets <code>n_logical_cpus // n_jobs</code>
-    threads. Both were installed over the locked packages, so the software
-    tab lists the locked versions of joblib and threadpoolctl for this
-    line.</li>
+    threads.</li>
   </ul>
-  <p>The two lines also differ in what comes with those choices: the Python
-  build, and conda-forge packages instead of PyPI wheels (another OpenBLAS
-  build). The points at <code>n_jobs=1</code>, where no outer worker runs,
-  show that part of the gap.</p>
+  <p>The two lines use the same NumPy 2.5.5, SciPy 1.18.1 and OpenBLAS 0.3.34
+  from conda-forge. They differ in the Python build and in the OpenMP runtime
+  of scikit-learn (the baseline uses the one bundled in the PyPI wheel). The
+  points at <code>n_jobs=1</code>, where no outer worker runs, show what these
+  differences alone change. scikit-learn 1.10.0rc1, joblib#1871 and
+  threadpoolctl#316 were installed over the locked packages, so the software
+  tab lists the locked versions of these three packages.</p>
   <p>On the benchmarked cases:</p>
   <ul>
-    <li><b>RandomForest</b> and <b>ExtraTrees</b> searches are 1.1x to 3x
-    faster with threads in most cases. The gain is the largest at
-    <code>n_jobs=1</code>, where a forest fits its trees on all the cores
-    without the GIL. Threads are 1.1x to 1.25x slower in two places: with 16
-    workers on the desktop, and for RandomForestClassifier on kddcup09_churn
-    from 16 workers on the two 64-core VMs.</li>
-    <li><b>HistGradientBoosting</b> is slower with threads: up to 2.4x with
-    64 workers on the two 64-core VMs, and 1.3x to 1.9x at <code>n_jobs=1</code>
-    on the laptop and the desktop, where most of the gap closes with more
-    workers.</li>
-    <li><b>LogisticRegression</b> is faster with threads at low
-    <code>n_jobs</code> (up to 5x on the laptop and the desktop, up to 3x from
-    2 to 8 workers on the two 64-core VMs) and the same with one worker per
-    core.</li>
-    <li><b>Ridge</b> on year_prediction_msd is where threads lose the most:
-    1.6x to 2x slower with 8 workers on the four machines. With 32 workers,
-    they are 7.4x slower on the EPYC VM and 9.8x on the Graviton4 VM (150 s
-    instead of 15 s). The fits spend their
-    time in multithreaded BLAS products, and OpenBLAS runs the ones of
-    concurrent threads of a process one after the other. The gap disappears
-    with one worker per core, when each worker has a single BLAS thread. On
-    ames_housing, Ridge is 2.5x to 3x slower with 64 thread workers on the
-    two 64-core VMs (4.5 s instead of 1.5 s on the Graviton4 VM).</li>
+    <li><b>RandomForest</b> and <b>ExtraTrees</b> searches are faster with
+    threads at every <code>n_jobs</code> on the laptop and the two 64-core
+    VMs: 1.8x to 3.4x at <code>n_jobs=1</code>, where a forest fits its trees
+    on all the cores without the GIL, and 1.1x to 1.3x with one worker per
+    core. The desktop shows the same, except with 16 workers where threads
+    are 1.1x to 1.2x slower.</li>
+    <li><b>HistGradientBoosting</b> with one worker per core takes the same
+    time with threads on kddcup09_churn and year_prediction_msd (0.92x to
+    1.04x). On ames_housing (1,460 rows), threads are 2x to 2.7x slower with
+    64 workers on the two 64-core VMs (5.3 to 5.8 s instead of 2.2 to 2.7 s),
+    and 1.1x to 1.2x slower on the laptop and the desktop. At
+    <code>n_jobs=1</code>, the free-threaded line is 1.15x to 1.9x slower on
+    the laptop and the desktop, and not on the VMs.</li>
+    <li><b>LogisticRegression</b> on amazon_employee_access is 1.1x to 2.1x
+    faster with threads at every <code>n_jobs</code>. On susy the two lines
+    are the same.</li>
+    <li><b>Ridge</b> on year_prediction_msd is where threads lose the most,
+    between 4 workers and half the cores: 1.9x slower with 8 workers on the
+    laptop and the desktop, 7.8x with 32 workers on the EPYC VM and 10x on
+    the Graviton4 VM (156 s instead of 15 s). The fits spend their time in
+    multithreaded BLAS products, and OpenBLAS runs the ones of concurrent
+    threads of a process one after the other. The gap disappears with one
+    worker per core, when each worker has a single BLAS thread. On
+    ames_housing, Ridge is 2.2x to 3.5x slower from 32 thread workers on the
+    two 64-core VMs (3.3 s instead of 1.1 to 1.5 s with 64 workers).</li>
   </ul>
   <p>The Xeon server is not there yet: in separate tests with 43 workers, the
   RandomForestRegressor search on ames_housing takes about 30 s with threads
@@ -238,7 +241,7 @@ def _env(record: BenchmarkRecord) -> str:
         return THREADS_ENV
     build = software_build_name(record.software_hash)
     sklearn = read_env("software", record.software_hash).get("runtime_imports", {}).get("sklearn", {})
-    if build == "sklearn-pypi" and sklearn.get("version") == "1.10.0rc1":
+    if build == "sklearn-cf-default" and sklearn.get("version") == "1.10.0rc1":
         return RC_ENV
     return ENV_LABELS.get(build, build)
 
