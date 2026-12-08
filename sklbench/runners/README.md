@@ -42,7 +42,8 @@ The script of a hyperparameter tuning case declares a `build_pipeline`
 function, with the same encoders as a single fit and the estimator, then the
 candidates, the splits and the timed `GridSearchCV` fit. It imports
 `capture_cv_task_times` to keep the fit and score times of each task. A
-search needs a real dataset, and ignores the conversion options of the case.
+search needs a real dataset, and gets it as loaded: the config rejects
+`data.order`, `data.dtype` and `implementation.data_library`.
 
 The templates (`sklbench/codegen/templates/`) write each statement on one
 line, and `ruff format` wraps them. ruff is pinned in `pixi.toml` so that a

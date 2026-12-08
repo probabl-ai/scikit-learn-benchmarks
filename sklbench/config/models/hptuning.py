@@ -50,9 +50,18 @@ class HPTuningCase(BaseCase):
     hptuning: HPTuning = Field(default_factory=HPTuning)
 
     @model_validator(mode="after")
-    def _check_real_dataset(self) -> "HPTuningCase":
+    def _check_data(self) -> "HPTuningCase":
         if self.data.generation_kwargs is not None:
             raise ValueError("A search needs a real dataset: generation_kwargs is not supported.")
+        # The search gets the data as loaded: its script has no conversion.
+        ignored = {
+            "data.order": self.data.order,
+            "data.dtype": self.data.dtype,
+            "implementation.data_library": self.implementation.data_library,
+        }
+        ignored = [name for name, value in ignored.items() if value is not None]
+        if ignored:
+            raise ValueError(f"A search does not convert its data: {', '.join(ignored)} not supported.")
         return self
 
     def name(self, shortened: bool = False, separator: str = " ") -> str:

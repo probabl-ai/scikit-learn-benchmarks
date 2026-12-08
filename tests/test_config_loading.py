@@ -316,6 +316,20 @@ def test_a_search_on_generated_data_is_rejected_by_the_config():
         HPTuningCase.model_validate(case)
 
 
+@pytest.mark.parametrize(
+    "section, option",
+    [
+        ("data", {"order": "F"}),
+        ("data", {"dtype": "float32"}),
+        ("implementation", {"library": "sklearn", "data_library": "torch"}),
+    ],
+)
+def test_a_search_rejects_the_conversion_options_it_would_ignore(section, option):
+    case = {"algorithm": {"estimator": "Ridge"}, "data": {"dataset": "covtype"}}
+    with pytest.raises(ValueError, match="does not convert"):
+        HPTuningCase.model_validate(case | {section: case.get(section, {}) | option})
+
+
 def test_splits_tied_to_n_jobs_need_a_number_of_jobs():
     case = {"algorithm": {"estimator": "Ridge"}, "data": {"dataset": "covtype"}}
     tied = HPTuningCase.model_validate(case | {"hptuning": {"n_splits": "n_jobs", "n_jobs": 4}})
