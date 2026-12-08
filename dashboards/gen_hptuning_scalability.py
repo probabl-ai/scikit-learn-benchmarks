@@ -95,7 +95,11 @@ ABOUT_HTML = """<section class="panel">
   </ul>
   <p>The two lines use the same NumPy 2.5.5, SciPy 1.18.1 and OpenBLAS 0.3.34
   from conda-forge. They differ in the Python build and in the OpenMP runtime
-  of scikit-learn (the baseline uses the one bundled in the PyPI wheel). The
+  of scikit-learn (the baseline uses the one bundled in the PyPI wheel). Both
+  runtimes wait actively between parallel regions
+  (<code>GOMP_SPINCOUNT=300000</code>). On the laptop and the desktop it is
+  set explicitly for the thread line, because a recent libgomp sleeps by
+  default on hybrid CPUs. The
   points at <code>n_jobs=1</code>, where no outer worker runs, show what these
   differences alone change. scikit-learn 1.10.0rc1, joblib#1871 and
   threadpoolctl#316 were installed over the locked packages, so the software
@@ -104,7 +108,7 @@ ABOUT_HTML = """<section class="panel">
   <ul>
     <li><b>RandomForest</b> and <b>ExtraTrees</b> searches are faster with
     threads at every <code>n_jobs</code> on the laptop and the two 64-core
-    VMs: 1.8x to 3.4x at <code>n_jobs=1</code>, where a forest fits its trees
+    VMs: 2x to 3.4x at <code>n_jobs=1</code>, where a forest fits its trees
     on all the cores without the GIL, and 1.1x to 1.3x with one worker per
     core. The desktop shows the same, except with 16 workers where threads
     are 1.1x to 1.2x slower.</li>
@@ -113,8 +117,8 @@ ABOUT_HTML = """<section class="panel">
     1.04x). On ames_housing (1,460 rows), threads are 2x to 2.7x slower with
     64 workers on the two 64-core VMs (5.3 to 5.8 s instead of 2.2 to 2.7 s),
     and 1.1x to 1.2x slower on the laptop and the desktop. At
-    <code>n_jobs=1</code>, the free-threaded line is 1.15x to 1.9x slower on
-    the laptop and the desktop, and not on the VMs.</li>
+    <code>n_jobs=1</code>, the two lines are within 0.73x to 1.04x on the
+    four machines.</li>
     <li><b>LogisticRegression</b> on amazon_employee_access is 1.1x to 2.1x
     faster with threads at every <code>n_jobs</code>. On susy the two lines
     are the same.</li>
