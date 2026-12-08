@@ -210,12 +210,13 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
     encoder = encoder_code(data, estimator_to_task(estimator), facts, imports, modules)
     lines = list(encoder.lines)
     preprocessor = Code("encoder") if lines else "passthrough"
-    if encoder.has_nystroem:
+    if encoder.nystroem is not None:
+        lines.append(encoder.nystroem)
         imports["sklearn.pipeline"].append("make_pipeline")
         preprocessor = Code("make_pipeline(encoder, nystroem)")
     lines.append(call("estimator", estimator, [], case.algorithm.estimator_params))
     steps = [("preprocessor", preprocessor), ("estimator", Code("estimator"))]
-    lines.append(f"return Pipeline({literal(steps)})")
+    pipeline = f"Pipeline({literal(steps)})"
 
     subsample = None
     if hptuning.max_samples is not None:
@@ -260,7 +261,7 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         imports=_import_groups(imports, modules),
         config_module=config_module,
         set_config=set_config,
-        build_pipeline=function("build_pipeline", "X" if encoder.uses_x else "", lines),
+        build_pipeline=function("build_pipeline", "X" if encoder.uses_x else "", lines, pipeline),
         pipeline="build_pipeline(X)" if encoder.uses_x else "build_pipeline()",
         candidates=literal(hptuning.candidates),
         load=call("X, y", "load_data", [], _present(data, ["source", "dataset", "id", "n_features"])),

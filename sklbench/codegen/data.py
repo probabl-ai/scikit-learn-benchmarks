@@ -5,7 +5,7 @@ Each branch taken here at render time is one the script doesn't have: on the
 target library, on the kind of preprocessing, on the scikit-learn version.
 """
 
-import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .literals import Code, call, expr, literal
@@ -20,18 +20,30 @@ _NOT_CATEGORICAL = expr("make_column_selector", keywords={"dtype_exclude": ["cat
 _NUMERIC = expr("make_column_selector", keywords={"dtype_include": ["number"]})
 
 
+def _method(name: str, *arguments: str) -> Callable[[str], str]:
+    return lambda data: f"{data} = {data}.{name}({', '.join(arguments)})"
+
+
+def _function(name: str, keywords: dict) -> Callable[[str], str]:
+    return lambda data: call(data, name, [data], keywords)
+
+
 @dataclass
 class Conversion:
-    """Statements moving `data` to the library, device, dtype and order of a case."""
+    """Moves a variable to the library, device, dtype and order of a case."""
 
-    lines: list[str] = field(default_factory=list)
+    # Each step gives its statement for the name of the variable.
+    steps: list[Callable[[str], str]] = field(default_factory=list)
+    comments: list[str] = field(default_factory=list)
     modules: set[str] = field(default_factory=set)
-    # Whether float64 data ends up in float32, on a device without float64:
-    # True, False, or None when it depends on the dtype of the data.
-    float64_fallback: bool | None = False
+    # Keywords of `Recorder.describe_data`, on a device without float64.
+    describe_kwargs: dict = field(default_factory=dict)
 
     def __bool__(self) -> bool:
-        return bool(self.lines)
+        return bool(self.steps)
+
+    def statements(self, name: str) -> list[str]:
+        return [step(name) for step in self.steps]
 
 
 def conversion(
@@ -59,24 +71,24 @@ def conversion(
                 f"order={order!r}"
             )
         if dtype is not None:
-            result.lines.append(f"data = data.astype({literal(dtype)})")
+            result.steps.append(_method("astype", literal(dtype)))
         return result
     if kind == "unknown":
         raise ValueError("One-hot encoded data may be sparse: it cannot be converted")
 
     keeps_pandas = data_library == "pandas" or (data_library is None and order is None)
     if kind == "pandas" and not keeps_pandas:
-        result.lines.append("data = data.to_numpy()")
+        result.steps.append(_method("to_numpy"))
         kind, known_dtype = "ndarray", None
     if kind == "pandas":
         if dtype is not None:
-            result.lines.append(f"data = data.astype({literal(dtype)})")
+            result.steps.append(_method("astype", literal(dtype)))
     elif order is not None or dtype is not None:
         # The labels of the generators are already contiguous integers.
         if not (is_label and known_dtype == dtype == "int"):
             function = "np.asfortranarray" if order == "F" else "np.ascontiguousarray"
             keywords = {} if dtype is None else {"dtype": dtype}
-            result.lines.append(call("data", function, ["data"], keywords))
+            result.steps.append(_function(function, keywords))
             result.modules.add("numpy as np")
     if dtype is not None:
         known_dtype = dtype
@@ -85,15 +97,15 @@ def conversion(
         pass
     elif data_library in ("pandas", "cudf"):
         module = "pd" if data_library == "pandas" else "cudf"
-        result.lines.append(f"data = {module}.{'Series' if is_label else 'DataFrame'}(data)")
+        result.steps.append(_function(f"{module}.{'Series' if is_label else 'DataFrame'}", {}))
         result.modules.add("pandas as pd" if data_library == "pandas" else "cudf")
     elif data_library == "dpnp":
         keywords = {"dtype": dtype, "order": order, "device": device}
         keywords = {key: value for key, value in keywords.items() if value is not None}
-        result.lines.append(call("data", "dpnp.array", ["data"], keywords))
+        result.steps.append(_function("dpnp.array", keywords))
         result.modules.add("dpnp")
     elif data_library == "cupy":
-        result.lines.append("data = cupy.array(data)")
+        result.steps.append(_function("cupy.array", {}))
         result.modules.add("cupy")
     elif data_library == "torch":
         keywords = {} if device is None else {"device": device}
@@ -101,32 +113,32 @@ def conversion(
         torch_dtype = _TORCH_DTYPES.get(dtype, dtype)
         is_float64 = torch_dtype == "float64" or (dtype is None and known_dtype == "float64")
         if is_float64 and max_float != "float64":
-            result.lines.append(f"# No float64 on {device}.")
+            result.comments.append(f"# No float64 on {device}.")
             torch_dtype = max_float
-            result.float64_fallback = True
+            result.describe_kwargs = {"dtype_fallback_from": "float64"}
         elif dtype is None and known_dtype is None and max_float != "float64":
-            result.lines.append(f"# No float64 on {device}.")
-            result.lines.append(
-                f"dtype = torch.{max_float} if data.dtype == np.float64 else None"
+            result.comments.append(f"# No float64 on {device}.")
+            result.steps.append(
+                lambda data: f"dtype = torch.{max_float} if {data}.dtype == np.float64 else None"
             )
             keywords["dtype"] = Code("dtype")
             result.modules.add("numpy as np")
-            result.float64_fallback = None
+            # The script can't tell whether the data was float64.
+            result.describe_kwargs = {"float64_unsupported": True}
         if torch_dtype is not None:
             keywords["dtype"] = Code(f"torch.{torch_dtype}")
-        result.lines.append(call("data", "torch.asarray", ["data"], keywords))
+        result.steps.append(_function("torch.asarray", keywords))
         result.modules.add("torch")
     else:
         raise ValueError(f"Unknown data format {data_library}")
     return result
 
 
-def function(name: str, parameters: str, lines: list[str]) -> str:
-    """Source of a function, returning what its last assignment assigns."""
-    *body, last = lines
-    target, _, value = last.partition(" = ")
-    body.append(f"return {value}" if value and target.isidentifier() else last)
-    return "\n".join([f"def {name}({parameters}):", *(f"    {line}" for line in body)])
+def function(name: str, parameters: str, body: list[str], returns: str) -> str:
+    """Source of a function with the statements of `body`, returning the
+    `returns` expression."""
+    lines = [*body, f"return {returns}"]
+    return "\n".join([f"def {name}({parameters}):", *(f"    {line}" for line in lines)])
 
 
 @dataclass
@@ -150,24 +162,20 @@ def _conversions(data, implementation, facts, x_kind, x_dtype, y_dtype, n_classe
 
 def _inlined(conversions: dict[str, Conversion]) -> list[str]:
     """The statements converting each named variable in place."""
-    comments, statements = [], []
-    for name, converted in conversions.items():
-        for line in converted.lines:
-            if line.startswith("#"):
-                if line not in comments:
-                    comments.append(line)
-            else:
-                statements.append(re.sub(r"\bdata\b", name, line))
-    return comments + statements
+    comments = dict.fromkeys(
+        comment for converted in conversions.values() for comment in converted.comments
+    )
+    statements = [
+        statement
+        for name, converted in conversions.items()
+        for statement in converted.statements(name)
+    ]
+    return [*comments, *statements]
 
 
 def _describe_kwargs(n_classes, x: Conversion) -> dict:
-    kwargs = {"n_classes": n_classes}
-    if x.float64_fallback:
-        kwargs["dtype_fallback_from"] = "float64"
-    elif x.float64_fallback is None:
-        kwargs["float64_unsupported"] = True
-    return {key: value for key, value in kwargs.items() if value is not None}
+    kwargs = {} if n_classes is None else {"n_classes": n_classes}
+    return kwargs | x.describe_kwargs
 
 
 def synthetic_data_code(data, implementation, facts) -> DataCode:
@@ -299,8 +307,8 @@ def _linear_encoder(options: dict, task: str, facts: dict, imports: dict):
     if nystroem is not None:
         imports.setdefault("sklearn.kernel_approximation", []).extend(["Nystroem"])
         nystroem = {"kernel": "poly", "degree": 2, "n_components": 300, "random_state": 721} | nystroem
-        lines.append(call("nystroem", "Nystroem", [], nystroem))
-    return lines, nystroem is not None
+        nystroem = call("nystroem", "Nystroem", [], nystroem)
+    return lines, nystroem
 
 
 def _hgb_encoder(imports: dict, modules: set) -> list[str]:
@@ -338,10 +346,11 @@ def _hgb_encoder(imports: dict, modules: set) -> list[str]:
 @dataclass
 class Encoder:
     """Statements building `encoder`, the transformer of a preprocessing kind
-    (none without a kind), then `nystroem` when `has_nystroem`."""
+    (none without a kind)."""
 
     lines: list[str]
-    has_nystroem: bool = False
+    # The statement building `nystroem`, which runs after `encoder`.
+    nystroem: str | None = None
     uses_y: bool = False
     # Whether the statements read the columns of `X`.
     uses_x: bool = False
@@ -360,8 +369,8 @@ def encoder_code(data, task: str, facts: dict, imports: dict, modules: set) -> E
         lines, encoding = _trees_encoder(options, imports, modules)
         return Encoder(lines, x_kind="ndarray" if encoding == "ordinal" else "unknown")
     if kind == "linear":
-        lines, has_nystroem = _linear_encoder(options, task, facts, imports)
-        return Encoder(lines, has_nystroem, uses_y=True, x_kind="ndarray", x_dtype="float64")
+        lines, nystroem = _linear_encoder(options, task, facts, imports)
+        return Encoder(lines, nystroem, uses_y=True, x_kind="ndarray", x_dtype="float64")
     if kind == "hgb":
         _options("hgb", options, {})
         if not dataset.get("categorical"):
@@ -378,49 +387,51 @@ def real_data_code(data, implementation, task: str, facts: dict) -> DataCode:
     imports = {"sklearn.model_selection": ["train_test_split"]}
     modules = set()
     encoder = encoder_code(data, task, facts, imports, modules)
-    encoder_lines, uses_y, nystroem = list(encoder.lines), encoder.uses_y, encoder.has_nystroem
-    x_kind, x_dtype = encoder.x_kind, encoder.x_dtype
 
-    x, y = _conversions(data, implementation, facts, x_kind, x_dtype, None, n_classes)
+    x, y = _conversions(data, implementation, facts, encoder.x_kind, encoder.x_dtype, None, n_classes)
     split_kwargs = _split_kwargs(data, dataset)
     seeded = split_kwargs.get("random_state") is REPEAT
     if seeded:
         split_kwargs["random_state"] = Code("random_state")
-    split = call("X_train, X_test, y_train, y_test", "train_test_split", ["X", "y"], split_kwargs)
-    nystroem_lines = []
-    if nystroem:
-        nystroem_lines = [
-            encoder_lines.pop(),
-            "X_train = nystroem.fit_transform(X_train)",
-            "X_test = nystroem.transform(X_test)",
-        ]
-    lines = [split, *encoder_lines]
-    if encoder_lines:
-        target = ", y_train" if uses_y else ""
-        lines += [
+    split = call("", "train_test_split", ["X", "y"], split_kwargs)
+    subsets = "X_train, X_test, y_train, y_test"
+
+    # What follows the split.
+    body = list(encoder.lines)
+    if encoder.lines:
+        target = ", y_train" if encoder.uses_y else ""
+        body += [
             f"X_train = encoder.fit_transform(X_train{target})",
             "X_test = encoder.transform(X_test)",
         ]
     convert_x = _inlined({"X_train": x, "X_test": x})
+    nystroem = []
+    if encoder.nystroem is not None:
+        nystroem = [
+            encoder.nystroem,
+            "X_train = nystroem.fit_transform(X_train)",
+            "X_test = nystroem.transform(X_test)",
+        ]
     if nystroem and x and tuple(facts["sklearn_version"]) >= (1, 9):
         # Nystroem then runs on the device of the data.
-        lines += convert_x + nystroem_lines
+        body += convert_x + nystroem
         if data.order is not None and implementation.data_library in (None, "numpy"):
             # Nystroem returns a new array, in C order.
             restore = "np.asfortranarray" if data.order == "F" else "np.ascontiguousarray"
-            lines += [f"X_train = {restore}(X_train)", f"X_test = {restore}(X_test)"]
+            body += [f"X_train = {restore}(X_train)", f"X_test = {restore}(X_test)"]
             modules.add("numpy as np")
     else:
-        lines += nystroem_lines + convert_x
-    lines += _inlined({"y_train": y, "y_test": y})
-    lines.append("return X_train, X_test, y_train, y_test")
-    if len(lines) == 2:
-        lines = [lines[0].replace("X_train, X_test, y_train, y_test = ", "return ")]
+        body += nystroem + convert_x
+    body += _inlined({"y_train": y, "y_test": y})
+    if body:
+        body, returns = [f"{subsets} = {split}", *body], subsets
+    else:
+        returns = split
     parameters = "X, y, random_state" if seeded else "X, y"
     arguments = "X, y, random_state=repeat" if seeded else "X, y"
     return DataCode(
-        functions=[function("preprocess", parameters, lines)],
-        preprocess=[f"X_train, X_test, y_train, y_test = preprocess({arguments})"],
+        functions=[function("preprocess", parameters, body, returns)],
+        preprocess=[f"{subsets} = preprocess({arguments})"],
         imports=imports,
         modules=modules | x.modules | y.modules,
         describe_kwargs=_describe_kwargs(n_classes, x),
