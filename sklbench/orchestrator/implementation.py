@@ -4,7 +4,6 @@ import json
 import logging
 import math
 import os
-import re
 import shlex
 import sys
 import tempfile
@@ -20,7 +19,6 @@ from .env import benchmark_repo_commit, get_environment_info
 from .system_monitor import SystemMonitor
 
 logger = logging.getLogger(__name__)
-_UNSAFE_FILENAME_CHARS = re.compile(r"[^A-Za-z0-9_.-]+")
 _MAX_LOG_CHARS = 4000
 
 
@@ -43,10 +41,7 @@ def _timestamp() -> str:
 
 
 def _case_basename(bench_case: Case) -> str:
-    case_slug = bench_case.name(shortened=True, separator="_")
-    case_slug = _UNSAFE_FILENAME_CHARS.sub("_", case_slug).strip("_")
-    case_hash = hash_from_json_repr(bench_case.json_dict())
-    return f"{case_slug}_{case_hash}_{_timestamp()}"
+    return f"{bench_case.slug()}_{_timestamp()}"
 
 
 def _truncate_log(log: str) -> str:

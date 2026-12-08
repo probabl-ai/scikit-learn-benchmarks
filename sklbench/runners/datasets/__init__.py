@@ -22,7 +22,12 @@ import scipy.sparse as sp
 
 from ...config import Data
 from .loaders import dataset_loading_functions, load_openml_data
-from .loading import load_data_description, load_from_cache_or_compute
+from .loading import (
+    has_data_description,
+    is_cached_as_sparse,
+    load_data_description,
+    load_from_cache_or_compute,
+)
 
 
 def load_raw_data(data_params: Data) -> tuple[dict, dict]:
@@ -64,12 +69,12 @@ def dataset_facts(data_params: Data) -> dict:
     the cache yet."""
     data_name = data_params.name(shortened=False)
     data_cache = os.environ.get("SKLBENCH_DATA_CACHE", "data_cache")
-    if not os.path.isfile(os.path.join(data_cache, f"{data_name}.json")):
+    if not has_data_description(data_cache, data_name):
         load_raw_data(data_params)
     description = load_data_description(data_cache, data_name)
     keys = ("default_split", "n_classes", "preprocessing_defaults")
     facts = {key: description[key] for key in keys if key in description}
-    if os.path.isfile(os.path.join(data_cache, f"{data_name}_x.csr.npz")):
+    if is_cached_as_sparse(data_cache, data_name, "x"):
         facts["sparse"] = True
     if description.get("categorical_columns", {}).get("x"):
         facts["categorical"] = True

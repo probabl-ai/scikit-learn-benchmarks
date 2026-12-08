@@ -17,7 +17,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from ..config import Case, EstimatorCase, HPTuningCase, validate_case
 from ..runners.estimator.tasks import estimator_to_task
-from .data import REPEAT, encoder_code, function, real_data_code, synthetic_data_code
+from .data import GENERATOR_MODULES, REPEAT, encoder_code, function, real_data_code, synthetic_data_code
 from .facts import resolve_facts
 from .literals import Code, call, expr, literal
 
@@ -28,17 +28,6 @@ _ENVIRONMENT = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
     keep_trailing_newline=True,
-)
-_SKLEARN_GENERATORS = [
-    "make_blobs",
-    "make_circles",
-    "make_classification",
-    "make_moons",
-    "make_regression",
-]
-_GENERATOR_MODULES = dict.fromkeys(_SKLEARN_GENERATORS, "sklearn.datasets") | dict.fromkeys(
-    ["make_trees_classification_data", "make_trees_regression_data"],
-    "sklbench.runners.datasets.synthetic",
 )
 
 
@@ -133,7 +122,7 @@ def _render_estimator(case: EstimatorCase, facts: dict) -> str:
     data_seed = seeded_kwargs.get("random_state", REPEAT)
 
     if synthetic:
-        if data.source not in _GENERATOR_MODULES:
+        if data.source not in GENERATOR_MODULES:
             raise ValueError(f"Unknown {data.source} function for synthetic data generation")
         n_samples = data.generation_kwargs["n_samples"]
         generation_kwargs = data.generation_kwargs | {
@@ -143,7 +132,7 @@ def _render_estimator(case: EstimatorCase, facts: dict) -> str:
         split_kwargs = {"train_size": n_samples, "test_size": n_samples, "random_state": data_seed}
         data_code = synthetic_data_code(data, implementation, facts)
         imports = {
-            _GENERATOR_MODULES[data.source]: [data.source],
+            GENERATOR_MODULES[data.source]: [data.source],
             "sklearn.model_selection": ["train_test_split"],
         }
         template_data = {

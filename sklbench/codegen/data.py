@@ -12,6 +12,17 @@ from .literals import Code, call, expr, literal
 
 REPEAT = Code("repeat")
 
+# Where the generators of synthetic data are imported from.
+GENERATOR_MODULES = {
+    "make_blobs": "sklearn.datasets",
+    "make_circles": "sklearn.datasets",
+    "make_classification": "sklearn.datasets",
+    "make_moons": "sklearn.datasets",
+    "make_regression": "sklearn.datasets",
+    "make_trees_classification_data": "sklbench.runners.datasets.synthetic",
+    "make_trees_regression_data": "sklbench.runners.datasets.synthetic",
+}
+
 # Aliases of the case format for torch, whose dtypes are not named as in numpy.
 _TORCH_DTYPES = {"float": "float32", "double": "float64", "int": "int64", "long": "int64"}
 
@@ -178,9 +189,18 @@ def _describe_kwargs(n_classes, x: Conversion) -> dict:
     return kwargs | x.describe_kwargs
 
 
+def _synthetic_n_classes(data) -> int | None:
+    """Number of classes of generated data, None for the other tasks."""
+    if data.source in ("make_classification", "make_trees_classification_data"):
+        return data.generation_kwargs.get("n_classes", 2)
+    if data.source in ("make_circles", "make_moons"):
+        return 2
+    return None
+
+
 def synthetic_data_code(data, implementation, facts) -> DataCode:
     as_frame = data.generation_kwargs.get("as_frame", False)
-    n_classes = data.synthetic_n_classes()
+    n_classes = _synthetic_n_classes(data)
     x, y = _conversions(
         data,
         implementation,
