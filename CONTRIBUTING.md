@@ -340,6 +340,13 @@ enhancements, new configs, etc.
 Once the PR is merged into `main`, the GitHub Pages workflow regenerates and
 deploys the dashboards.
 
+After deleting records, list the saved scripts and environments that no record
+refers to anymore, and delete them with `--delete`:
+
+```bash
+pixi run -e reporting python scripts/prune_results.py
+```
+
 Each dashboard lists where its results come from, in a collapsed section under
 the record count: the CI run, the PR and the commit that added them. Records
 written by a GitHub Actions run store the run URL (`ci_run_url`). For the
