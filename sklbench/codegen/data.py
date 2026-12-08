@@ -303,6 +303,38 @@ def _linear_encoder(options: dict, task: str, facts: dict, imports: dict):
     return lines, nystroem is not None
 
 
+def _hgb_encoder(imports: dict, modules: set) -> list[str]:
+    imports.setdefault("sklearn.compose", []).append("ColumnTransformer")
+    imports.setdefault("sklearn.pipeline", []).append("make_pipeline")
+    imports.setdefault("sklearn.preprocessing", []).extend(["FunctionTransformer", "OrdinalEncoder"])
+    modules.update(["numpy as np", "pandas as pd"])
+    ordinal = {
+        "handle_unknown": "use_encoded_value",
+        "unknown_value": Code("np.nan"),
+        "encoded_missing_value": -1,
+        "min_frequency": 5,
+        "max_categories": 252,
+    }
+    transformers = [("categorical", Code("ordinal_encoder"), Code("categorical_columns"))]
+    capper = {"remainder": "passthrough", "verbose_feature_names_out": False}
+    dtype = Code('dict.fromkeys(categorical_columns, "category")')
+    return [
+        "# HistGradientBoosting takes at most 255 categories per feature: the rare",
+        "# ones are grouped, and the columns stay categorical.",
+        'categorical_columns = list(X.select_dtypes("category").columns)',
+        call("ordinal_encoder", "OrdinalEncoder", [], ordinal),
+        call("capper", "ColumnTransformer", [literal(transformers)], capper),
+        'capper.set_output(transform="pandas")',
+        call(
+            "as_categories",
+            "FunctionTransformer",
+            ["pd.DataFrame.astype"],
+            {"kw_args": {"dtype": dtype}},
+        ),
+        "encoder = make_pipeline(capper, as_categories)",
+    ]
+
+
 @dataclass
 class Encoder:
     """Statements building `encoder`, the transformer of a preprocessing kind
@@ -311,6 +343,8 @@ class Encoder:
     lines: list[str]
     has_nystroem: bool = False
     uses_y: bool = False
+    # Whether the statements read the columns of `X`.
+    uses_x: bool = False
     # What the encoded features are, for `conversion`.
     x_kind: str = "pandas"
     x_dtype: str | None = None
@@ -330,8 +364,9 @@ def encoder_code(data, task: str, facts: dict, imports: dict, modules: set) -> E
         return Encoder(lines, has_nystroem, uses_y=True, x_kind="ndarray", x_dtype="float64")
     if kind == "hgb":
         _options("hgb", options, {})
-        imports.setdefault("sklbench.runners.datasets.preprocessing", []).extend(["HGBCategoricalCapper"])
-        return Encoder(["encoder = HGBCategoricalCapper()"])
+        if not dataset.get("categorical"):
+            return Encoder([])
+        return Encoder(_hgb_encoder(imports, modules), uses_x=True)
     if kind is not None:
         raise KeyError(kind)
     return Encoder([], x_kind="sparse" if dataset.get("sparse") else "pandas")

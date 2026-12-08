@@ -280,6 +280,23 @@ def test_the_hgb_encoder_keeps_categories(monkeypatch, tmp_path, mixed_dataset, 
     assert isinstance(features["zone"].dtype, pd.CategoricalDtype)
 
 
+def test_the_hgb_encoder_keeps_at_most_252_categories(monkeypatch, tmp_path):
+    # Each id is frequent enough to be kept without the cap.
+    x = pd.DataFrame({"id": pd.Categorical(np.arange(30000) % 600), "area": np.arange(30000.0)})
+    _register_dataset(monkeypatch, tmp_path, "ids", x, np.arange(30000.0))
+    case = _case()
+    case.data = Data(dataset="ids", preprocessing_kind="hgb")
+    facts = _dataset_facts(case.data)
+
+    x_train, x_test, _ = _subsets(monkeypatch, tmp_path, case, **facts)
+    assert x_train["id"].nunique() <= 252 and x_test["id"].nunique() <= 252
+
+    # Nothing to encode in a dataset without categories.
+    del facts["dataset"]["categorical"]
+    estimator = {"estimator_module": "fake_estimators", "accepts_random_state": True}
+    assert "OrdinalEncoder" not in render(case, estimator | facts)
+
+
 def test_a_search_fits_each_candidate_on_each_split(monkeypatch, tmp_path, mixed_dataset):
     case = _search_case(n_splits=3, test_size=0.2, max_samples=200)
 

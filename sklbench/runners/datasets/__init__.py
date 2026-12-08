@@ -71,6 +71,8 @@ def dataset_facts(data_params: Data) -> dict:
     facts = {key: description[key] for key in keys if key in description}
     if os.path.isfile(os.path.join(data_cache, f"{data_name}_x.csr.npz")):
         facts["sparse"] = True
+    if description.get("categorical_columns", {}).get("x"):
+        facts["categorical"] = True
     return facts
 
 
