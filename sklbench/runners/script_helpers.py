@@ -17,31 +17,19 @@ from sklearn.base import clone
 from sklearn.metrics import silhouette_score
 
 from ..config import Data
-from .datasets import _measure_order, _shape_desc, load_raw_data
-from .datasets.transformer import measure_dtype
+from .datasets import load_raw_data, measure_dtype, measure_order, shape_desc
 from .estimator.loading import capture_sklearnex_dispatch_log, sklearnex_used_onedal
 from .estimator.metrics import get_subset_metrics_of_estimator
 
 
-
 def detected_core_counts() -> dict:
-    """Cores joblib sees under the process's current CPU affinity (e.g. a
-    benchmark case's `cpu_affinity`, applied once for the whole runner
-    subprocess). Fixed for the life of the process - call this once per case
-    run, not once per timed call: it can't differ between `fit` and
-    `predict`, or between repeats of the same case.
+    """Cores joblib sees under the CPU affinity of the process, which the
+    orchestrator sets once for the whole script (`bench.cpu_affinity`).
 
-    Known limitation: upstream joblib's `cpu_count(only_physical_cores=True)`
-    doesn't collapse SMT/hyper-threading siblings when the restriction comes
-    from CPU affinity rather than from the OS's own core count - see
-    https://github.com/joblib/loky/pull/651. So on hybrid/SMT hardware,
-    `n_detected_physical_cores` is inflated to the logical count whenever a
-    case's `cpu_affinity` includes both siblings of a physical core (e.g. the
-    `with_siblings=True` cases in `models_scalability.py`/
-    `hgb_scalability.py`). Not currently read by any dashboard/reporting
-    code - just recorded here - so this is silently wrong metadata rather
-    than a behavior bug, but fix this call site (or land #651) before
-    anything starts consuming it for per-core normalization."""
+    Under an affinity mask, joblib counts the SMT siblings of a core as
+    physical cores (https://github.com/joblib/loky/pull/651): with both
+    siblings in the mask, `n_detected_physical_cores` is the logical count.
+    No dashboard reads it yet."""
     return {
         "n_detected_physical_cores": joblib.cpu_count(only_physical_cores=True),
         "n_detected_logical_cpus": joblib.cpu_count(only_physical_cores=False),
@@ -138,20 +126,9 @@ def _collect_model_attributes(estimator) -> dict[str, Any]:
         if not hasattr(estimator, attribute_name):
             continue
         value = getattr(estimator, attribute_name)
-        if attribute_name == "support_vectors_" and value is not None:
-            value = len(value)
         jsonable = _as_jsonable(value)
         if jsonable is not None:
             attributes[attribute_name.rstrip("_")] = jsonable
-
-    # XXX: for sklearnex this is to slow:
-    # if hasattr(estimator, "estimators_") and hasattr(estimator.estimators_[0], "tree_"):
-    #     attributes["avg_n_leaves"] = statistics.mean(
-    #         tree.tree_.n_leaves for tree in estimator.estimators_
-    #     )
-    #     attributes["avg_max_depth"] = statistics.mean(
-    #         tree.tree_.max_depth for tree in estimator.estimators_
-    #     )
 
     for name, value in vars(estimator).items():
         if not name.endswith("_") or name.startswith("_"):
@@ -293,7 +270,7 @@ class Recorder:
 
         `float64_unsupported` is for a device without float64, when the script
         can't tell whether the data was float64."""
-        raw_order = _measure_order(X_raw)
+        raw_order = measure_order(X_raw)
         if float64_unsupported and measure_dtype(X_train) == "float32":
             raw_dtypes = X_raw.dtypes if isinstance(X_raw, pd.DataFrame) else [X_raw.dtype]
             if np.result_type(*raw_dtypes) == np.float64:
@@ -302,15 +279,15 @@ class Recorder:
         data_desc = {}
         for step, subset in (("fit", X_train), ("predict", X_test)):
             data_desc[step] = {
-                "order": _measure_order(subset),
+                "order": measure_order(subset),
                 "raw_order": raw_order,
                 "measured_dtype": measure_dtype(subset),
-                **_shape_desc(subset),
+                **shape_desc(subset),
             }
             if dtype_fallback_from is not None:
                 data_desc[step]["dtype_fallback_from"] = dtype_fallback_from
         data_desc["preprocessing"] = {
-            **_shape_desc(X_raw),
+            **shape_desc(X_raw),
             "raw_order": raw_order,
             "order": data_desc["fit"]["order"],
         }

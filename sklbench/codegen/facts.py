@@ -65,9 +65,12 @@ def inspect_case(request: dict) -> dict:
         # TargetEncoder and Nystroem changed in 1.9.
         facts["sklearn_version"] = [int(part) for part in sklearn.__version__.split(".")[:2]]
     if request["data_library"] == "torch":
-        from ..runners.datasets.transformer import _torch_max_precision_float_dtype
+        # What the array API dispatch of scikit-learn uses to pick a dtype:
+        # some devices (MPS) have no float64.
+        from sklearn.externals.array_api_compat import torch as xp_torch
+        from sklearn.utils._array_api import _max_precision_float_dtype
 
-        max_float = _torch_max_precision_float_dtype(request["device"])
+        max_float = _max_precision_float_dtype(xp_torch, request["device"])
         facts["torch_max_float"] = str(max_float).removeprefix("torch.")
     return facts
 

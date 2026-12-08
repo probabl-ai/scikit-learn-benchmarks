@@ -199,7 +199,7 @@ def data_layout_label(case: dict, data_desc: dict) -> str | None:
     """The data's memory layout: the config-forced value where a config varies
     it (see configs/_synthetic_linear.py's `order` field), else the measured
     layouts before and after preprocessing as "raw->final" (e.g. "F->C",
-    "df->C" - see sklbench/runners/datasets/__init__.py's `_measure_order`).
+    "df->C" - see sklbench/runners/datasets/__init__.py's `measure_order`).
     Just the final layout for results recorded before `raw_order` existed."""
     forced_order = case.get("data", {}).get("order")
     if forced_order is not None:

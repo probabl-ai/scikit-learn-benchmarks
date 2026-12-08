@@ -87,10 +87,10 @@ def _first_features(x, n_features: int):
         return x[:, :n_features].tocsr()
     # A fresh copy in the original layout, so the sliced dataset looks like
     # a natively narrower one rather than a strided view of the full array.
-    return np.array(x[:, :n_features], order="F" if _measure_order(x) == "F" else "C")
+    return np.array(x[:, :n_features], order="F" if measure_order(x) == "F" else "C")
 
 
-def _measure_order(data) -> str | None:
+def measure_order(data) -> str | None:
     """The array's actual memory layout ("C"/"F"), for libraries that expose
     numpy-style contiguity flags. None for other formats with no equivalent
     concept.
@@ -110,7 +110,7 @@ def _measure_order(data) -> str | None:
     if isinstance(data, pd.DataFrame):
         blocks = data._mgr.blocks
         if len(blocks) == 1 and isinstance(blocks[0].values, np.ndarray):
-            layout = _measure_order(blocks[0].values.T)
+            layout = measure_order(blocks[0].values.T)
         else:
             layout = "F"
         return f"df({layout})" if layout is not None else "df"
@@ -127,7 +127,16 @@ def _measure_order(data) -> str | None:
     return None
 
 
-def _shape_desc(data) -> dict:
+def measure_dtype(data) -> str | None:
+    """The array's actual dtype, e.g. "float32". A pandas DataFrame is
+    "df(<dtypes>)", listing its distinct column dtypes."""
+    if isinstance(data, pd.DataFrame):
+        return f"df({'/'.join(sorted({str(dtype) for dtype in data.dtypes}))})"
+    dtype = getattr(data, "dtype", None)
+    return str(dtype).removeprefix("torch.") if dtype is not None else None
+
+
+def shape_desc(data) -> dict:
     desc = {"samples": data.shape[0]}
     if len(data.shape) == 2:
         desc["features"] = data.shape[1]

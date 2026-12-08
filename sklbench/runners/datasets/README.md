@@ -6,8 +6,9 @@ Data handling steps:
    - if not cached, download or generate the dataset and store it in the raw
      and/or regular cache;
    - if cached, load it from the cached files.
-2. Split the data into subsets if requested.
-3. Convert it to the requested form (dtype, format, memory order, etc.).
+2. The generated script of the case (see `sklbench/codegen`) splits it,
+   encodes it and converts it to the requested form (dtype, library, memory
+   order).
 
 Data sources:
 
