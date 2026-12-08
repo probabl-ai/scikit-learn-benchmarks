@@ -59,7 +59,7 @@ from sklbench.reporting.html import (
 )
 
 
-from sklbench.reporting.scripts import write_script_pages
+from sklbench.reporting.scripts import write_script_page
 
 
 SKLEARN_DEV_PIXI_ENV = "sklearn-dev"
@@ -317,7 +317,8 @@ if __name__ == "__main__":
 
     output = output_dir / "pr_comparison.html"
     output.write_text(html)
-    write_script_pages(output_dir)
+    # The workflow copies `results/` to the site, next to the page.
+    write_script_page(output_dir, "results/scripts")
     print(f"Dashboard written to {output}")
 
     # To publish one of dashboards/gen_*.py's other dashboards alongside this

@@ -1,9 +1,8 @@
 """Renders a benchmark case into the stand-alone script that runs it.
 
 `render` only reads the case and its `facts` (see `facts.py`): it imports none
-of the benchmarked libraries, so the script of a record can be rendered again
-anywhere and compared, by hash, to the one that ran. The templates don't care
-about line lengths, ruff formats their output.
+of the benchmarked libraries. The templates don't care about line lengths,
+ruff formats their output.
 """
 
 import hashlib
@@ -44,8 +43,7 @@ _GENERATOR_MODULES = dict.fromkeys(_SKLEARN_GENERATORS, "sklearn.datasets") | di
 
 
 def format_scripts(scripts: list[str]) -> list[str]:
-    """Formats with the ruff of the environment, in one call for all of them:
-    the dashboards format thousands of scripts."""
+    """Formats with the ruff of the environment, in one call for all of them."""
     search_path = os.pathsep.join([sysconfig.get_path("scripts"), os.environ.get("PATH", "")])
     ruff = shutil.which("ruff", path=search_path)
     if ruff is None:
@@ -54,8 +52,8 @@ def format_scripts(scripts: list[str]) -> list[str]:
         paths = [Path(directory) / f"{index}.py" for index in range(len(scripts))]
         for path, script in zip(paths, scripts):
             path.write_text(script, encoding="utf-8")
-        # Isolated from any configuration file: the hash of a script must
-        # not depend on where it is rendered.
+        # Isolated from any configuration file: a script must not depend on
+        # where it is rendered.
         options = ["--isolated", "--no-cache", "--quiet", f"--line-length={_LINE_LENGTH}"]
         sp.run([ruff, "format", *options, directory], check=True, capture_output=True)
         return [path.read_text(encoding="utf-8") for path in paths]
@@ -279,10 +277,3 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
 
 def script_hash(script: str) -> str:
     return hashlib.sha256(script.encode("utf-8")).hexdigest()
-
-
-def script_record(case: Case) -> dict:
-    """What a result record keeps about the script that ran: enough to render
-    it again and to tell whether the templates changed since."""
-    facts = case_facts(case)
-    return {"sha256": script_hash(render(case, facts)), "facts": facts}

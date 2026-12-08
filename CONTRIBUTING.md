@@ -90,8 +90,8 @@ The repository has a few layers:
     - `sklbench/orchestrator/`: captures the environment, launches one
       subprocess per case, captures logs and errors, and writes result files.
     - `sklbench/codegen/`: renders a case into the stand-alone script that
-      runs it (`python -m sklbench.codegen --record ...` to get the script of
-      a result).
+      runs it (`python -m sklbench.codegen --config ...` to write the scripts of
+      a config).
     - `sklbench/runners/`: what the generated scripts import; see
       [sklbench/runners/README.md](sklbench/runners/README.md).
     - `sklbench/reporting/`: result matching, environment summaries and HTML

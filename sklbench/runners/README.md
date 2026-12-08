@@ -13,7 +13,6 @@ One expanded benchmark case runs in its own subprocess:
 is what the orchestrator runs. To read or reuse the script of a case:
 
 ```bash
-python -m sklbench.codegen --record results/records/NAME.json
 python -m sklbench.codegen --config configs/all_models.py -o scripts/
 python script.py  # prints the times of each repeat
 ```
@@ -49,14 +48,14 @@ The templates (`sklbench/codegen/templates/`) write each statement on one
 line, and `ruff format` wraps them. ruff is pinned in `pixi.toml` so that a
 script is formatted the same way in every environment.
 
-The record of a run keeps the hash of its script, the `facts` needed to
-render it again (see `sklbench/codegen/facts.py`) and the commit of this
-repository. The "script" link of the
-"Detailed results" tables of the dashboards opens the script rendered again
-from the record (`sklbench/reporting/scripts.py`), and says whether it is the
-one that ran: its hash differs after a change of the templates or of the ruff
-version. The page also gives the commands to run the script in the
-environment of the result: the commit to check out and the pixi environment.
+The orchestrator saves the script of a run as `results/scripts/<sha256>.py`,
+to commit with the record, which keeps the hash and the commit of this
+repository. Runs of the same script share one file. The "script" link of the
+"Detailed results" tables of the dashboards opens `script.html`
+(`sklbench/reporting/scripts.py`), one page for the whole site: it downloads
+the script named in the link and gives the commands to run it in the
+environment of the result (the commit to check out and the pixi environment).
+Records from before the scripts were saved have no link.
 
 ## CLI contract
 

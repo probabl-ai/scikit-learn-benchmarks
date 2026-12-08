@@ -15,7 +15,6 @@ include = ["sklbench*", "dashboards*"]
 
 [tool.setuptools.package-data]
 "sklbench.codegen" = ["templates/*.j2"]
-"sklbench.reporting" = ["dataset_facts.json"]
 "sklbench.reporting.html" = ["base.css", "favicon.svg", "speedup_comparison.js", "speedup_core.js"]
 
 [tool.ruff]

@@ -47,6 +47,8 @@ def main() -> None:
         relpaths.add(str(record.record_path.relative_to(RESULTS_DIR)))
         if record.profile_path is not None:
             relpaths.add(str(record.profile_path.relative_to(RESULTS_DIR)))
+        if record.script is not None:
+            relpaths.add(f"scripts/{record.script['sha256']}.py")
 
     for software_hash in main_software_hashes:
         relpaths.add(f"software-envs/{software_hash}.json")

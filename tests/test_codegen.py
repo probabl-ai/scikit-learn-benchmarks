@@ -2,6 +2,8 @@
 
 import ast
 from datetime import datetime
+import json
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -9,13 +11,13 @@ import pytest
 from sklbench.codegen import format_scripts, render, render_unformatted, script_hash
 from sklbench.codegen.facts import inspect_estimator
 from sklbench.config import EstimatorCase, HPTuningCase, load_cases_from_script
-from sklbench.config.models.estimator import Algorithm
 from sklbench.reporting.matching import BenchmarkRecord
-from sklbench.runners.estimator.loading import wrapped_estimators
-from sklbench.reporting.scripts import BANNERS, guess_facts, script_url, write_script_pages
+from sklbench.reporting.scripts import script_url, write_script_page
 
 
 FACTS = {"estimator_module": "some_library.linear_model", "accepts_random_state": True}
+# As `dataset_facts` reads them from a data cache.
+DATASET_FACTS = json.loads((Path(__file__).parent / "dataset_facts.json").read_text())
 
 
 def _case(**estimator_params):
@@ -24,6 +26,18 @@ def _case(**estimator_params):
         data={"source": "make_regression", "generation_kwargs": {"n_samples": 400, "n_features": 5}},
         implementation={"library": "sklearn"},
     )
+
+
+def _facts(case):
+    """Facts like the ones of a run, without its libraries and data cache."""
+    facts = dict(FACTS)
+    if case.data.generation_kwargs is None:
+        facts["dataset"] = DATASET_FACTS[case.data.dataset]
+    if case.data.preprocessing_kind == "linear":
+        facts["sklearn_version"] = [1, 9]
+    if case.implementation.data_library == "torch":
+        facts["torch_max_float"] = "float32" if case.implementation.device == "mps" else "float64"
+    return facts
 
 
 def _model_keywords(script, estimator):
@@ -52,9 +66,7 @@ def test_every_estimator_case_gets_a_script_with_its_own_parameters(monkeypatch,
     ]
     assert cases
 
-    # The facts of the datasets and of the environment, as for an old record.
-    facts = [guess_facts(case, [], sklearn_version="1.9.1") | FACTS for case in cases]
-    scripts = format_scripts([render_unformatted(*pair) for pair in zip(cases, facts)])
+    scripts = format_scripts([render_unformatted(case, _facts(case)) for case in cases])
     for case, script in zip(cases, scripts):
         compile(script, "script.py", "exec")
         keywords = _model_keywords(script, case.algorithm.estimator)
@@ -67,8 +79,7 @@ def test_every_search_case_gets_a_script_with_its_own_candidates(monkeypatch, pi
     cases = load_cases_from_script("configs/hptuning.py")
     assert cases and all(isinstance(case, HPTuningCase) for case in cases)
 
-    facts = [guess_facts(case, [], sklearn_version="1.9.1") for case in cases]
-    scripts = format_scripts([render_unformatted(*pair) for pair in zip(cases, facts)])
+    scripts = format_scripts([render_unformatted(case, _facts(case)) for case in cases])
     for case, script in zip(cases, scripts):
         compile(script, "script.py", "exec")
         (candidates,) = [
@@ -93,60 +104,24 @@ def test_a_script_only_depends_on_the_case_and_its_facts():
     assert script_hash(script) != script_hash(render(_case(alpha=2.0), other_facts))
 
 
-def _record(case, runs=(), **fields):
-    return BenchmarkRecord("hardware", "software", datetime.now(), {}, list(runs), raw_case=case, **fields)
+def _record(**fields):
+    return BenchmarkRecord("hardware", "software", datetime.now(), {}, [], **fields)
 
 
-def test_a_script_page_says_whether_it_shows_the_script_that_ran(tmp_path):
-    case = _case(alpha=2.0).json_dict()
-    ran = {"sha256": script_hash(render(case, FACTS)), "facts": FACTS}
-
-    urls = {
-        "ran": script_url(_record(case, script=ran)),
-        "changed": script_url(_record(case, script={**ran, "sha256": "of older templates"})),
-        "unrecorded": script_url(_record(case)),
-    }
-    write_script_pages(tmp_path)
-
-    for status, url in urls.items():
-        page = (tmp_path / url.split("#")[0]).read_text()
-        assert BANNERS[status] in page and "Ridge" in page
-
-
-def test_a_script_link_carries_the_environment_and_commit_of_its_record(tmp_path, monkeypatch):
+def test_a_script_link_names_the_script_environment_and_commit_of_its_record(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     envs = tmp_path / "results" / "software-envs"
     envs.mkdir(parents=True)
     (envs / "software.json").write_text('{"pixi_environment_name": "sklearn-mkl"}')
-    case = _case(alpha=2.0).json_dict()
-    script = {"sha256": "any", "facts": FACTS}
-    repository = {"commit": "0123abc", "dirty": False}
+    script = {"sha256": "0123", "repository": {"commit": "0123abc", "dirty": False}}
 
-    old, new = script_url(_record(case)), script_url(_record(case, script=script | {"repository": repository}))
+    url = urlsplit(script_url(_record(script=script)))
 
-    assert parse_qs(urlsplit(old).fragment) == {"env": ["sklearn-mkl"]}
-    assert parse_qs(urlsplit(new).fragment) == {"env": ["sklearn-mkl"], "commit": ["0123abc"]}
-    write_script_pages(tmp_path)
-    assert (tmp_path / urlsplit(new).path).is_file()
-
-
-def test_records_without_facts_get_the_facts_of_a_run(monkeypatch):
-    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "sklearn-pypi")
-    names = {
-        case.algorithm.estimator
-        for case in load_cases_from_script("configs/all_models.py")
-        if isinstance(case, EstimatorCase)
-    }
-    assert names
-
-    for name in names:
-        case = _case().model_copy(update={"algorithm": Algorithm(estimator=name)})
-        # These records are from when every fit went through the timing wrappers.
-        timed = wrapped_estimators.get(("sklearn", name), "").startswith("instrumented_")
-        assert guess_facts(case, runs=[]) == inspect_estimator("sklearn", name, timed), name
-    # Wrappers don't all take the seed that the scikit-learn class takes.
-    unseeded = guess_facts(_case(), runs=[{"random_state": {"estimator": None, "data": 0}}])
-    assert not unseeded["accepts_random_state"]
+    assert parse_qs(url.fragment) == {"sha": ["0123"], "env": ["sklearn-mkl"], "commit": ["0123abc"]}
+    write_script_page(tmp_path, "https://example.org/results/scripts")
+    assert "https://example.org/results/scripts" in (tmp_path / url.path).read_text()
+    # A record from before the scripts were saved.
+    assert script_url(_record()) is None
 
 
 def test_phase_timing_wrappers_are_opt_in():

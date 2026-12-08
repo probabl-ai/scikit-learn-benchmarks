@@ -127,8 +127,7 @@ class BenchmarkRecord:
     profile_path: Path | None = None
     failed_case: dict | None = None
     ci_run_url: str | None = None
-    # What `sklbench.reporting.scripts` renders the script of the record from.
-    raw_case: dict | None = None
+    # Hash of the script that ran, see `sklbench.reporting.scripts`.
     script: dict | None = None
 
     @property
@@ -379,7 +378,6 @@ def read_benchmark_records(path=None) -> list[BenchmarkRecord]:
                 profile_path=profile_path,
                 failed_case=result_file.get("failed_case"),
                 ci_run_url=result_file.get("ci_run_url"),
-                raw_case=result_file["case"],
                 script=result_file.get("script"),
             )
         )

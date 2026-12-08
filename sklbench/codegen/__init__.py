@@ -4,7 +4,6 @@ from .render import (
     render,
     render_unformatted,
     script_hash,
-    script_record,
 )
 
 __all__ = [
@@ -13,5 +12,4 @@ __all__ = [
     "render",
     "render_unformatted",
     "script_hash",
-    "script_record",
 ]

@@ -30,7 +30,7 @@ pydantic = "*"
 pytest = "*"
 jinja2 = "*"
 # Formats the generated benchmark scripts (sklbench/codegen). Pinned: the
-# recorded hash of a script only matches a script formatted the same way.
+# runs of a script only share its saved file if it is formatted the same way.
 ruff = "==0.17.6"
 
 [pypi-dependencies]

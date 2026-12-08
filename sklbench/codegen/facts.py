@@ -3,8 +3,7 @@ benchmark can tell: about the estimator class, the dataset in the cache, the
 scikit-learn version and the device.
 
 Resolved in a subprocess, so the orchestrator itself never imports the
-benchmarked libraries (thread pools, GPU contexts), and recorded next to the
-script hash, so a record can be rendered again without those libraries.
+benchmarked libraries (thread pools, GPU contexts).
 """
 
 from functools import lru_cache

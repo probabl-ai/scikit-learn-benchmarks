@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ..codegen import script_record
+from ..codegen import case_facts, render, script_hash
 from ..config import Case
 from .commands import run_runner_from_case
 from .env import benchmark_repo_commit, get_environment_info
@@ -123,7 +123,7 @@ def _py_spy_timeout(normal_run_duration: float, n_runs: int) -> float:
 
 
 def _run_cprofile_pass(
-    bench_case: Case, basename: str, profiles_dir: Path
+    bench_case: Case, script: str, basename: str, profiles_dir: Path
 ) -> tuple[int, dict | None]:
     """One reduced-n_runs cProfile pass, gzipped to `results/profiles/`.
 
@@ -137,6 +137,7 @@ def _run_cprofile_pass(
         raw_cprofile_path = Path(cprofile_tmp_dir) / f"{basename}.prof"
         cprofile_return_code, _, cprofile_failed_case = run_runner_from_case(
             bench_case,
+            script,
             cprofile_output=raw_cprofile_path,
             n_runs_override=cprofile_n_runs,
         )
@@ -208,6 +209,15 @@ def _github_actions_run_url() -> str | None:
     )
 
 
+def save_script(scripts_dir: Path, script: str) -> dict:
+    """Saves the generated script of a case as `<sha256>.py`, and returns
+    what the record keeps about it. The dashboards show the saved file."""
+    sha256 = script_hash(script)
+    scripts_dir.mkdir(parents=True, exist_ok=True)
+    (scripts_dir / f"{sha256}.py").write_text(script, encoding="utf-8")
+    return {"sha256": sha256, "repository": benchmark_repo_commit()}
+
+
 def save_benchmark_record(
     record_path: Path,
     bench_case: Case,
@@ -227,8 +237,7 @@ def save_benchmark_record(
         "failed_case": failed_case,
     }
     if script is not None:
-        # Hash of the generated script that ran and what it takes to render
-        # it again (see `sklbench/codegen`).
+        # See `save_script`.
         record["script"] = script
     ci_run_url = _github_actions_run_url()
     if ci_run_url is not None:
@@ -329,6 +338,7 @@ def orchestrate_benchmarks(
             args,
             return_code,
             records_dir,
+            results_root / "scripts",
             profiles_dir,
             hardware_hash,
             software_hash,
@@ -345,6 +355,7 @@ def _run_all_cases(
     args,
     return_code: int,
     records_dir: Path,
+    scripts_dir: Path,
     profiles_dir: Path,
     hardware_hash: str,
     software_hash: str,
@@ -362,12 +373,12 @@ def _run_all_cases(
         case_start = time.monotonic()
         case_start_wall = datetime.now(timezone.utc)
         rows = None
-        script = None
+        script_record = None
         try:
-            script = script_record(bench_case)
-            script["repository"] = benchmark_repo_commit()
+            script = render(bench_case, case_facts(bench_case))
+            script_record = save_script(scripts_dir, script)
             normal_run_start = time.monotonic()
-            bench_return_code, rows, failed_case = run_runner_from_case(bench_case)
+            bench_return_code, rows, failed_case = run_runner_from_case(bench_case, script)
             normal_run_duration = time.monotonic() - normal_run_start
             save_benchmark_record(
                 record_path,
@@ -379,7 +390,7 @@ def _run_all_cases(
                 system_telemetry=system_monitor.samples_between(
                     case_start_wall, datetime.now(timezone.utc)
                 ),
-                script=script,
+                script=script_record,
             )
             record_saved = True
             if bench_return_code != 0:
@@ -401,6 +412,7 @@ def _run_all_cases(
                     raw_profile_path = Path(profile_tmp_dir) / f"{basename}.raw"
                     profile_return_code, _, profile_failed_case = run_runner_from_case(
                         bench_case,
+                        script,
                         py_spy_output=raw_profile_path,
                         n_runs_override=profile_n_runs,
                         timeout_override=_py_spy_timeout(
@@ -425,7 +437,7 @@ def _run_all_cases(
                         return_code=profile_return_code,
                     )
                     profile_return_code, profile_failed_case = _run_cprofile_pass(
-                        bench_case, basename, profiles_dir
+                        bench_case, script, basename, profiles_dir
                     )
                     cprofile_already_run = True
 
@@ -445,7 +457,7 @@ def _run_all_cases(
                 and not cprofile_already_run
             ):
                 cprofile_return_code, cprofile_failed_case = _run_cprofile_pass(
-                    bench_case, basename, profiles_dir
+                    bench_case, script, basename, profiles_dir
                 )
                 if cprofile_return_code != 0:
                     return_code = cprofile_return_code
@@ -473,7 +485,7 @@ def _run_all_cases(
                     failed_case,
                     hardware_hash,
                     software_hash,
-                    script=script,
+                    script=script_record,
                 )
             _log_failed_case(
                 bench_case,
@@ -498,7 +510,7 @@ def _run_all_cases(
                     failed_case,
                     hardware_hash,
                     software_hash,
-                    script=script,
+                    script=script_record,
                 )
             _log_failed_case(
                 bench_case,
