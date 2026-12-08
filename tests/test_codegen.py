@@ -105,19 +105,26 @@ def test_a_script_only_depends_on_the_case_and_its_facts():
 
 
 def _record(**fields):
-    return BenchmarkRecord("hardware", "software", datetime.now(), {}, [], **fields)
+    return BenchmarkRecord("hardware", "software", datetime.now(), fields.pop("case", {}), [], **fields)
 
 
-def test_a_script_link_names_the_script_environment_and_commit_of_its_record(tmp_path, monkeypatch):
+def test_a_script_link_names_the_script_and_how_its_record_ran_it(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     envs = tmp_path / "results" / "software-envs"
     envs.mkdir(parents=True)
     (envs / "software.json").write_text('{"pixi_environment_name": "sklearn-mkl"}')
     script = {"sha256": "0123", "repository": {"commit": "0123abc", "dirty": False}}
 
-    url = urlsplit(script_url(_record(script=script)))
+    record = _record(script=script, case={"env": {"OMP_NUM_THREADS": "8"}}, cpu_affinity=[0, 2])
+    url = urlsplit(script_url(record))
 
-    assert parse_qs(url.fragment) == {"sha": ["0123"], "env": ["sklearn-mkl"], "commit": ["0123abc"]}
+    assert parse_qs(url.fragment) == {
+        "sha": ["0123"],
+        "env": ["sklearn-mkl"],
+        "vars": ["OMP_NUM_THREADS=8"],
+        "cpus": ["0,2"],
+        "commit": ["0123abc"],
+    }
     write_script_page(tmp_path, "https://example.org/results/scripts")
     assert "https://example.org/results/scripts" in (tmp_path / url.path).read_text()
     # A record from before the scripts were saved.

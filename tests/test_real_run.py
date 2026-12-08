@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import statistics
 import subprocess as sp
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -88,6 +89,8 @@ def test_real_runs_reach_the_dashboards_with_their_own_times(results_dir, monkey
     candidate = rows["sklearn-cf-mkl"]
     assert candidate["n_samples"] > 0 and candidate["n_features"] == 5
     assert candidate["status"] == "ok"
+    sha256 = parse_qs(urlsplit(candidate["script_url"]).fragment)["sha"][0]
+    assert (results_dir / "scripts" / f"{sha256}.py").is_file()
     assert 0 <= candidate["r2"] <= 1
 
 

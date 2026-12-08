@@ -8,6 +8,7 @@ scripts were saved have no link.
 
 from html import escape
 from pathlib import Path
+import shlex
 from urllib.parse import urlencode
 
 from .envs import read_env
@@ -29,6 +30,15 @@ def script_url(record: BenchmarkRecord | None) -> str | None:
         env = None
     if env:
         parameters["env"] = env
+    # `bench.env` and `bench.cpu_affinity` are set by the orchestrator, not
+    # by the script.
+    variables = record.case.get("env")
+    if variables:
+        parameters["vars"] = " ".join(
+            f"{name}={shlex.quote(value)}" for name, value in variables.items()
+        )
+    if record.cpu_affinity:
+        parameters["cpus"] = ",".join(map(str, record.cpu_affinity))
     repository = record.script.get("repository")
     if repository:
         parameters["commit"] = repository["commit"]
@@ -60,11 +70,13 @@ _PAGE = """<!doctype html>
 cd scikit-learn-benchmarks
 <span id="checkout" hidden>git checkout <span id="commit"></span>
 </span>curl -L -o script.py <span id="script-url"></span>
-pixi run -e <span id="env">ENV</span> python script.py</pre>
+<span id="vars"></span><span id="taskset"></span>pixi run -e <span id="env">ENV</span> python script.py</pre>
     <p id="env-note"><code>ENV</code> is the pixi environment of the result.</p>
     <p id="commit-note" hidden>The commit of the run was not recorded: the
     latest versions of the repository and of its environments may differ
     from the ones of the run.</p>
+    <p id="cpus-note" hidden>The run was pinned to these CPUs
+    (<code>taskset</code> is for Linux).</p>
     <p id="dirty-note" hidden>The run had uncommitted changes on top of this
     commit.</p>
     <pre><code id="script" class="language-python">Loading the script...</code></pre>
@@ -82,6 +94,13 @@ if (parameters.has("env")) {
   element("env").textContent = parameters.get("env");
   element("env-note").hidden = true;
   element("commit-note").hidden = parameters.has("commit");
+}
+if (parameters.has("vars")) {
+  element("vars").textContent = parameters.get("vars") + " ";
+}
+if (parameters.has("cpus")) {
+  element("taskset").textContent = `taskset -c ${parameters.get("cpus")} `;
+  element("cpus-note").hidden = false;
 }
 if (parameters.has("commit")) {
   element("commit").textContent = parameters.get("commit");

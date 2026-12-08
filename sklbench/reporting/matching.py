@@ -129,6 +129,7 @@ class BenchmarkRecord:
     ci_run_url: str | None = None
     # Hash of the script that ran, see `sklbench.reporting.scripts`.
     script: dict | None = None
+    cpu_affinity: list[int] | None = None
 
     @property
     def implementation(self) -> Implementation:
@@ -379,6 +380,7 @@ def read_benchmark_records(path=None) -> list[BenchmarkRecord]:
                 failed_case=result_file.get("failed_case"),
                 ci_run_url=result_file.get("ci_run_url"),
                 script=result_file.get("script"),
+                cpu_affinity=(result_file["case"].get("bench") or {}).get("cpu_affinity"),
             )
         )
 
