@@ -210,7 +210,7 @@ def save_script(scripts_dir: Path, script: str) -> dict:
     sha256 = script_hash(script)
     scripts_dir.mkdir(parents=True, exist_ok=True)
     (scripts_dir / f"{sha256}.py").write_text(script, encoding="utf-8")
-    return {"sha256": sha256, "repository": benchmark_repo_commit()}
+    return {"sha256": sha256}
 
 
 def save_benchmark_record(
@@ -234,6 +234,10 @@ def save_benchmark_record(
     if script is not None:
         # See `save_script`.
         record["script"] = script
+    # The checkout of this repository that ran the case.
+    repository = benchmark_repo_commit()
+    if repository is not None:
+        record["repository"] = repository
     ci_run_url = _github_actions_run_url()
     if ci_run_url is not None:
         record["ci_run_url"] = ci_run_url

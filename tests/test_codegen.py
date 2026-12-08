@@ -113,9 +113,10 @@ def test_a_script_link_names_the_script_and_how_its_record_ran_it(tmp_path, monk
     envs = tmp_path / "results" / "software-envs"
     envs.mkdir(parents=True)
     (envs / "software.json").write_text('{"pixi_environment_name": "sklearn-mkl"}')
-    script = {"sha256": "0123", "repository": {"commit": "0123abc", "dirty": False}}
+    script = {"sha256": "0123"}
+    repository = {"commit": "0123abc", "dirty": False}
 
-    record = _record(script=script, case={"env": {"OMP_NUM_THREADS": "8"}}, cpu_affinity=[0, 2])
+    record = _record(script=script, repository=repository, case={"env": {"OMP_NUM_THREADS": "8"}}, cpu_affinity=[0, 2])
     url = urlsplit(script_url(record))
 
     assert parse_qs(url.fragment) == {

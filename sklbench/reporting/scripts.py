@@ -39,7 +39,7 @@ def script_url(record: BenchmarkRecord | None) -> str | None:
         )
     if record.cpu_affinity:
         parameters["cpus"] = ",".join(map(str, record.cpu_affinity))
-    repository = record.script.get("repository")
+    repository = record.repository
     if repository:
         parameters["commit"] = repository["commit"]
         if repository["dirty"]:
