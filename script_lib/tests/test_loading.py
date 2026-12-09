@@ -1,7 +1,7 @@
 import numpy as np
 import scipy.sparse as sp
 
-from sklbench.runners.datasets.loading import load_data_from_cache, save_data_to_cache
+from sklbench_script_lib.datasets.loading import load_data_from_cache, save_data_to_cache
 
 
 def test_sparse_data_round_trips_through_cache(tmp_path):

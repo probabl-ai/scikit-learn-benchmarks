@@ -41,6 +41,8 @@ ruff = "==0.17.6"
 # declared directly in the `intel`/`skl-intel` features instead, the only
 # ones where it's needed (it's also a transitive `dpnp` dependency there).
 scikit-learn-benchmarks = { path = ".", editable = true }
+# What the generated scripts import (see script_lib/README.md).
+sklbench-script-lib = { path = "script_lib", editable = true }
 openml = ">=0.15.1"
 nvidia-ml-py = "*"
 py-spy = "*"

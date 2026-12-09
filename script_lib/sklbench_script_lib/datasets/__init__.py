@@ -20,7 +20,6 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from ...config import Data
 from .loaders import dataset_loading_functions, load_openml_data
 from .loading import (
     has_data_description,
@@ -30,11 +29,30 @@ from .loading import (
 )
 
 
-def load_raw_data(data_params: Data) -> tuple[dict, dict]:
-    """Fetches the real dataset of a case, from the cache when it is there.
+def _cache_name(dataset: str | None, source: str | None, id) -> str:
+    if dataset is not None:
+        return dataset
+    if source == "fetch_openml":
+        return f"openml_{id}"
+    raise ValueError(f"Unable to get data from dataset={dataset!r}, source={source!r}")
+
+
+def load_raw_data(
+    *,
+    dataset: str | None = None,
+    source: str | None = None,
+    id: int | str | None = None,
+    n_features: int | None = None,
+) -> tuple[dict, dict]:
+    """Fetches a real dataset, from the cache when it is there: a named
+    `dataset` (see the README), or the OpenML dataset `id` with
+    `source="fetch_openml"`. `n_features` keeps the first columns only.
     Returns `(raw_data, data_description)`.
+
+    The cache is the directory `SKLBENCH_DATA_CACHE` (`data_cache` in the
+    current directory by default).
     """
-    data_name = data_params.name(shortened=False)
+    data_name = _cache_name(dataset, source, id)
     data_cache = os.environ.get("SKLBENCH_DATA_CACHE", "data_cache")
     raw_data_cache = os.path.join(data_cache, "raw")
     common_kwargs = {
@@ -45,32 +63,31 @@ def load_raw_data(data_params: Data) -> tuple[dict, dict]:
     os.makedirs(data_cache, exist_ok=True)
     os.makedirs(raw_data_cache, exist_ok=True)
 
-    if data_params.dataset is not None and data_params.dataset in dataset_loading_functions:
+    if dataset is not None and dataset in dataset_loading_functions:
         raw_data, data_description = load_from_cache_or_compute(
-            dataset_loading_functions[data_params.dataset], **common_kwargs
+            dataset_loading_functions[dataset], **common_kwargs
         )
-    elif data_params.source == "fetch_openml":
+    elif source == "fetch_openml":
         raw_data, data_description = load_from_cache_or_compute(
-            load_openml_data, openml_id=data_params.id, **common_kwargs
+            load_openml_data, openml_id=id, **common_kwargs
         )
     else:
-        raise ValueError(
-            "Unable to get data from bench_case:\n"
-            f"{data_params.model_dump(exclude_none=True)}"
-        )
-    if data_params.n_features is not None:
-        raw_data = {**raw_data, "x": _first_features(raw_data["x"], data_params.n_features)}
+        raise ValueError(f"Unknown dataset {dataset!r} (source={source!r}).")
+    if n_features is not None:
+        raw_data = {**raw_data, "x": _first_features(raw_data["x"], n_features)}
     return raw_data, data_description
 
 
-def dataset_facts(data_params: Data) -> dict:
+def dataset_facts(
+    *, dataset: str | None = None, source: str | None = None, id: int | str | None = None
+) -> dict:
     """What the script of a case needs to know about its real dataset before
-    loading it (see `sklbench/codegen`). Loads the dataset if it is not in
-    the cache yet."""
-    data_name = data_params.name(shortened=False)
+    loading it (for the code generation of scikit-learn-benchmarks). Loads
+    the dataset if it is not in the cache yet."""
+    data_name = _cache_name(dataset, source, id)
     data_cache = os.environ.get("SKLBENCH_DATA_CACHE", "data_cache")
     if not has_data_description(data_cache, data_name):
-        load_raw_data(data_params)
+        load_raw_data(dataset=dataset, source=source, id=id)
     description = load_data_description(data_cache, data_name)
     keys = ("default_split", "n_classes", "preprocessing_defaults")
     facts = {key: description[key] for key in keys if key in description}

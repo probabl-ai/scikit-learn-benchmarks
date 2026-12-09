@@ -17,8 +17,8 @@ from sklearn.base import BaseEstimator
 
 from sklbench.config import EstimatorCase, HPTuningCase
 from sklbench.config.models.estimator import Data
-from sklbench.runners.datasets import dataset_facts
-from sklbench.runners.datasets.loaders import dataset_loading_functions
+from sklbench_script_lib.datasets import dataset_facts
+from sklbench_script_lib.datasets.loaders import dataset_loading_functions
 
 
 GENERATION = {"n_samples": 300, "n_features": 4}
@@ -190,7 +190,7 @@ def mixed_dataset(monkeypatch, tmp_path):
 
 def _dataset_facts(data):
     return {
-        "dataset": dataset_facts(data),
+        "dataset": dataset_facts(dataset=data.dataset, source=data.source, id=data.id),
         "sklearn_version": [int(part) for part in sklearn.__version__.split(".")[:2]],
     }
 
@@ -347,7 +347,7 @@ def test_float64_data_falls_back_to_float32_on_a_device_without_float64(monkeypa
             def predict(self, x):
                 return torch.zeros(len(x))
 
-        monkeypatch.setattr("sklbench.runners.script_helpers.Recorder.quality_metrics", lambda *args: {})
+        monkeypatch.setattr("sklbench_script_lib.helpers.Recorder.quality_metrics", lambda *args: {})
         (row,) = _run_script(monkeypatch, tmp_path, case, Spy, torch_max_float=max_float)
         return seen[0].dtype, row["data_desc"]["fit"].get("dtype_fallback_from")
 

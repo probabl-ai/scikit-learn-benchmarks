@@ -19,8 +19,8 @@ GENERATOR_MODULES = {
     "make_classification": "sklearn.datasets",
     "make_moons": "sklearn.datasets",
     "make_regression": "sklearn.datasets",
-    "make_trees_classification_data": "sklbench.runners.datasets.synthetic",
-    "make_trees_regression_data": "sklbench.runners.datasets.synthetic",
+    "make_trees_classification_data": "sklbench_script_lib.datasets.synthetic",
+    "make_trees_regression_data": "sklbench_script_lib.datasets.synthetic",
 }
 
 # Aliases of the case format for torch, whose dtypes are not named as in numpy.

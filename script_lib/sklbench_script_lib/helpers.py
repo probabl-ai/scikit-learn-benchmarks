@@ -1,5 +1,5 @@
-"""What a generated benchmark script (see `sklbench/codegen`) imports: the
-parts of a run that are bookkeeping rather than the benchmark itself."""
+"""What a generated benchmark script imports: the parts of a run that are
+bookkeeping rather than the benchmark itself."""
 
 import argparse
 from contextlib import ExitStack, contextmanager
@@ -16,10 +16,57 @@ import pandas as pd
 from sklearn.base import clone
 from sklearn.metrics import silhouette_score
 
-from ..config import Data
 from .datasets import load_raw_data, measure_dtype, measure_order, shape_desc
-from .estimator.loading import capture_sklearnex_dispatch_log, sklearnex_used_onedal
-from .estimator.metrics import get_subset_metrics_of_estimator
+from .metrics import get_subset_metrics_of_estimator
+
+
+# Emitted by sklearnex's own dispatcher (`sklearnex._utils.PatchingConditionsChain
+# .write_log`, via `sklearnex._device_offload.dispatch`) on every patched method
+# call. This is the only reliable oneDAL-vs-fallback signal for estimators whose
+# accelerated path never sets a detectable attribute on the estimator instance -
+# e.g. LogisticRegression on CPU, which routes through daal4py's
+# `logistic_regression_path` monkeypatch and never touches `_onedal_estimator`.
+_SKLEARNEX_ONEDAL_LOG_MARKER = "running accelerated version on"
+_SKLEARNEX_FALLBACK_LOG_MARKER = "fallback to original Scikit-learn"
+
+
+class _ListLogHandler(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage())
+
+
+@contextmanager
+def capture_sklearnex_dispatch_log():
+    """Capture sklearnex's dispatch decision log lines for the duration of the
+    `with` block. Yields the (live-appended) list of captured messages."""
+    sklearnex_logger = logging.getLogger("sklearnex")
+    handler = _ListLogHandler()
+    previous_level = sklearnex_logger.level
+    previous_propagate = sklearnex_logger.propagate
+    sklearnex_logger.addHandler(handler)
+    sklearnex_logger.setLevel(logging.INFO)
+    sklearnex_logger.propagate = False
+    try:
+        yield handler.messages
+    finally:
+        sklearnex_logger.removeHandler(handler)
+        sklearnex_logger.setLevel(previous_level)
+        sklearnex_logger.propagate = previous_propagate
+
+
+def sklearnex_used_onedal(messages: list[str]) -> bool | None:
+    """Whether sklearnex actually dispatched to oneDAL, based on captured
+    dispatch log lines. `None` when no dispatch decision was captured at all
+    (unexpected - e.g. logging got reconfigured elsewhere)."""
+    if not messages:
+        return None
+    if any(_SKLEARNEX_FALLBACK_LOG_MARKER in message for message in messages):
+        return False
+    return any(_SKLEARNEX_ONEDAL_LOG_MARKER in message for message in messages)
 
 
 def detected_core_counts() -> dict:
@@ -147,7 +194,7 @@ def _collect_model_attributes(estimator) -> dict[str, Any]:
 def load_data(**data_fields) -> tuple:
     """`(X, y)` of the real dataset selected by `data_fields` (fields of a
     case's `data` section), downloaded once and then read from the cache."""
-    raw_data, _ = load_raw_data(Data(**data_fields))
+    raw_data, _ = load_raw_data(**data_fields)
     return raw_data["x"], raw_data["y"]
 
 

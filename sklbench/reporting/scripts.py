@@ -79,6 +79,11 @@ cd scikit-learn-benchmarks
     (<code>taskset</code> is for Linux).</p>
     <p id="dirty-note" hidden>The run had uncommitted changes on top of this
     commit.</p>
+    <p>To run it in an environment of yours instead, install what the script
+    imports from the repository, then the libraries it benchmarks.</p>
+    <pre class="run-commands">pip install "sklbench-script-lib[datasets] @ git+https://github.com/probabl-ai/scikit-learn-benchmarks<span id="pip-commit"></span>#subdirectory=script_lib"
+curl -L -o script.py <span id="pip-script-url"></span>
+python script.py</pre>
     <pre><code id="script" class="language-python">Loading the script...</code></pre>
   </section></div>
   </main>
@@ -104,6 +109,7 @@ if (parameters.has("cpus")) {
 }
 if (parameters.has("commit")) {
   element("commit").textContent = parameters.get("commit");
+  element("pip-commit").textContent = "@" + parameters.get("commit");
   element("checkout").hidden = false;
   element("dirty-note").hidden = !parameters.has("dirty");
 }
@@ -111,6 +117,7 @@ if (parameters.has("commit")) {
 const sha = parameters.get("sha") || "";
 const url = new URL(`${document.body.dataset.scriptsUrl}/${sha}.py`, location.href).href;
 element("script-url").textContent = url;
+element("pip-script-url").textContent = url;
 const code = element("script");
 // The hash comes from the link: nothing else may end up in the URL.
 if (!/^[0-9a-f]{64}$/.test(sha)) {

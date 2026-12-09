@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pytest
 
-from sklbench.runners.estimator.wrappers import (
+from sklbench_script_lib.wrappers import (
     instrumented_hgb,
     instrumented_kmeans,
     instrumented_rf,

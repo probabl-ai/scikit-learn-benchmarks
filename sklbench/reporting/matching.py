@@ -188,7 +188,7 @@ class MethodResult:
     def is_sklearnex_fallback(self) -> bool:
         """Whether sklearnex silently fell back to stock scikit-learn for this
         result (no oneDAL acceleration), per `has_onedal_estimator` recorded in
-        `sklbench/runners/script_helpers.py`."""
+        `script_lib/sklbench_script_lib/helpers.py`."""
         if self.implementation.library != "sklearnex":
             return False
         values = self.attributes.get("has_onedal_estimator")

@@ -2,7 +2,7 @@
 
 import pytest
 
-from sklbench.runners.estimator.wrappers.cuml_estimators import (
+from sklbench_script_lib.wrappers.cuml_estimators import (
     map_kmeans_params,
     map_logistic_regression_params,
     map_random_forest_params,
@@ -82,7 +82,7 @@ def test_kmeans_keeps_kmeanspp_and_one_restart():
 
 
 def test_parameter_adapters_register_cuml():
-    from sklbench.runners.estimator.loading import parameter_adapters
+    from sklbench.codegen.estimators import parameter_adapters
 
     for name in (
         "LogisticRegression",

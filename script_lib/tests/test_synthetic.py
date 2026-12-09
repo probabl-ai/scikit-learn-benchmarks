@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sklbench.runners.datasets.synthetic import (
+from sklbench_script_lib.datasets.synthetic import (
     make_trees_classification_data,
     make_trees_regression_data,
     tree_synthetic_transform,

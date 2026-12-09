@@ -16,10 +16,10 @@ import tempfile
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from ..config import Case, EstimatorCase, HPTuningCase, validate_case
-from ..runners.estimator.tasks import estimator_to_task
 from .data import GENERATOR_MODULES, REPEAT, encoder_code, function, real_data_code, synthetic_data_code
 from .facts import resolve_facts
 from .literals import Code, call, expr, literal
+from .tasks import estimator_to_task
 
 _LINE_LENGTH = 88
 _ENVIRONMENT = Environment(
@@ -146,7 +146,7 @@ def _render_estimator(case: EstimatorCase, facts: dict) -> str:
     else:
         data_code = real_data_code(data, implementation, task, facts)
         load_kwargs = _present(data, ["source", "dataset", "id", "n_features"])
-        imports = {"sklbench.runners.script_helpers": ["load_data"]}
+        imports = {"sklbench_script_lib.helpers": ["load_data"]}
         template_data = {"load": call("X, y", "load_data", [], load_kwargs)}
         raw = "X"
     for module, names in data_code.imports.items():
@@ -158,7 +158,7 @@ def _render_estimator(case: EstimatorCase, facts: dict) -> str:
         modules.add(config_module)
 
     imports.setdefault(facts["estimator_module"], []).append(estimator)
-    imports.setdefault("sklbench.runners.script_helpers", []).append("Recorder")
+    imports.setdefault("sklbench_script_lib.helpers", []).append("Recorder")
 
     source_config = case.metadata.get("source_config")
     return _ENVIRONMENT.get_template("estimator.py.j2").render(
@@ -192,7 +192,7 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         "sklearn.model_selection": ["GridSearchCV"],
         "sklearn.pipeline": ["Pipeline"],
         facts["estimator_module"]: [estimator],
-        "sklbench.runners.script_helpers": ["Recorder", "capture_cv_task_times", "load_data"],
+        "sklbench_script_lib.helpers": ["Recorder", "capture_cv_task_times", "load_data"],
     }
     modules = {"joblib"}
 
@@ -230,7 +230,7 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         scorer = "r2" if n_classes is None else "roc_auc" if n_classes == 2 else "roc_auc_ovr"
     elif scorer == "silhouette":
         # Not a scorer name of scikit-learn.
-        imports["sklbench.runners.script_helpers"].append("silhouette")
+        imports["sklbench_script_lib.helpers"].append("silhouette")
         scorer = Code("silhouette")
 
     parallel_keywords = {"backend": hptuning.joblib_backend}
