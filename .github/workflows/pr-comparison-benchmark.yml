@@ -145,7 +145,7 @@ jobs:
       - name: Set up pixi
         uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
-          pixi-version: v0.75.0
+          pixi-version: v0.86.0
           # sklearn-pypi (lightweight, always installable, no sklearn-src/
           # path dependency) is used to validate the config below before
           # committing to the much slower sklearn-dev clone+build.

@@ -6,7 +6,7 @@ dashboards.
 
 ## Setup
 
-Install pixi (>= 0.75):
+Install pixi (>= 0.85):
 
 ```bash
 curl -fsSL https://pixi.sh/install.sh | sh
