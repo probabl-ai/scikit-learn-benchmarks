@@ -31,6 +31,10 @@ ENV_SENSITIVE_CONFIGS = {
     Path("configs/hptuning.py"): GENERAL_ENVS,
     Path("configs/hptuning_taskset.py"): GENERAL_ENVS,
     Path("configs/hptuning_strong_scaling.py"): GENERAL_ENVS,
+    # kmeans_array_api.py adds the NumPy CPU baseline next to the CUDA
+    # implementations of sklearn-dev-nvidia, and runs the cuML and
+    # scikit-learn-intelex environments on their own implementations.
+    Path("configs/kmeans_array_api.py"): [*GENERAL_ENVS, "cuml", "sklearn-dev-nvidia"],
 }
 
 
