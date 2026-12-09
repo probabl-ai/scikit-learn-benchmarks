@@ -30,13 +30,13 @@ def public_module(library: str, estimator: str, estimator_class) -> str:
 
 
 def inspect_estimator(library: str, estimator: str, phase_timings: bool = False) -> dict:
-    from ..runners.estimator import loading
+    from . import estimators as loading
 
     wrapped = loading.wrapper_of(library, estimator, phase_timings)
     estimator_class = loading.get_estimator(library, estimator, phase_timings)
     if wrapped is not None:
         wrapper_module = wrapped.rsplit(".", 1)[0]
-        module = f"{loading.__package__}.wrappers.{wrapper_module}"
+        module = f"{loading.WRAPPERS_PACKAGE}.{wrapper_module}"
     else:
         module = public_module(library, estimator, estimator_class)
 
@@ -55,10 +55,10 @@ def inspect_case(request: dict) -> dict:
     )
     data = request["data"]
     if data.get("generation_kwargs") is None:
-        from ..config import Data
-        from ..runners.datasets import dataset_facts
+        from sklbench_script_lib.datasets import dataset_facts
 
-        facts["dataset"] = dataset_facts(Data(**data))
+        fields = {key: data.get(key) for key in ("dataset", "source", "id")}
+        facts["dataset"] = dataset_facts(**fields)
     if data.get("preprocessing_kind") == "linear":
         import sklearn
 

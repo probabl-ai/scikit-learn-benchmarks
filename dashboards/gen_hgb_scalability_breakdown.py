@@ -1,7 +1,7 @@
 """HistGradientBoosting fit-time phase breakdown across thread counts.
 
 Reads the instrumented HGB records produced by `configs/hgb_scalability.py`
-(`sklbench/runners/estimator/wrappers/instrumented_hgb.py` swaps in an HGB
+(`script_lib/sklbench_script_lib/wrappers/instrumented_hgb.py` swaps in an HGB
 subclass that times binning/tree-growing sub-phases). One small-multiple
 stacked bar per workload, x-axis = thread count, segments = phase.
 

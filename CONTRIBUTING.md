@@ -92,10 +92,13 @@ The repository has a few layers:
     - `sklbench/codegen/`: renders a case into the stand-alone script that
       runs it (`python -m sklbench.codegen --config ...` to write the scripts of
       a config).
-    - `sklbench/runners/`: what the generated scripts import; see
-      [sklbench/runners/README.md](sklbench/runners/README.md).
+      See [sklbench/codegen/README.md](sklbench/codegen/README.md).
     - `sklbench/reporting/`: result matching, environment summaries and HTML
       helpers. Apart from the initial result matching, it's fully vibe-coded.
+- `script_lib/`: `sklbench_script_lib`, what the generated scripts import
+  (datasets, result recording, estimator wrappers). A separate package, so
+  that `pip` can install it alone to run a script outside of this repository;
+  see [script_lib/README.md](script_lib/README.md).
 - `results/`: benchmark outputs and environment metadata, tracked with Git
   LFS.
 - `dashboards/index.py`: the only entry point for the full dashboard site. It

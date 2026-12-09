@@ -24,9 +24,9 @@ dataset is declared above the main loop, in a `preprocess` function that only
 holds what the case needs: the train/test split, the encoders and the
 conversion to the library, device, dtype and order of the case. For generated
 data, the conversion is written in the main loop (`sklbench/codegen/data.py`).
-The script imports the rest from `sklbench/runners/script_helpers.py`: loading
+The script imports the rest from `sklbench_script_lib.helpers`: loading
 of real datasets, the description of the data, quality metrics, and the
-`Recorder` that writes the result rows. Parameter adapters (cuML) are imported from `estimator/wrappers/`, and so
+`Recorder` that writes the result rows. Parameter adapters (cuML) are imported from `sklbench_script_lib.wrappers`, and so
 are the wrappers that time the phases of `fit` when the case sets
 `algorithm.phase_timings` (off by default).
 
@@ -57,6 +57,11 @@ repository. Runs of the same script share one file. The "script" link of the
 the script named in the link and gives the commands to run it in the
 environment of the result (the commit to check out and the pixi environment).
 Records from before the scripts were saved have no link.
+
+`sklbench_script_lib` is all a script imports from this repository. It is a
+package of its own ([script_lib/](../../script_lib/README.md)), installed in
+every pixi environment, and with `pip` to run a script in another
+environment.
 
 ## CLI contract
 
