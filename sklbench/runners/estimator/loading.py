@@ -6,7 +6,6 @@ from typing import Any
 
 from sklearn.base import BaseEstimator
 
-from ...config import Implementation
 
 logger = logging.getLogger(__name__)
 
@@ -120,61 +119,37 @@ def get_module_members(
     return classes_map, functions_map
 
 
-TASK_TO_ESTIMATOR_SUFFIXES = {
-    "classification": ["Classifier", "LogisticRegression", "SVC"],
-    "regression": [
-        "Regressor",
-        "LinearRegression",
-        "Ridge",
-        "Lasso",
-        "ElasticNet",
-        "SVR",
-    ],
-    "clustering": ["DBSCAN", "KMeans"],
-    "decomposition": ["PCA"],
-    "manifold": ["TSNE"],
-    "search": ["NearestNeighbors"],
-    "utility": ["BasicStatistics", "Covariance"],
-}
-
-
-def estimator_to_task(estimator_name: str) -> str:
-    """Maps estimator name to machine learning task based on listed estimator postfixes"""
-    for task, postfixes_list in TASK_TO_ESTIMATOR_SUFFIXES.items():
-        if any(estimator_name.endswith(postfix) for postfix in postfixes_list):
-            return task
-    return "unknown"
-
-
-wrapped_estimators = {
-    (
-        "sklearn",
-        "HistGradientBoostingClassifier",
-    ): "instrumented_hgb.HistGradientBoostingClassifier",
-    (
-        "sklearn",
-        "HistGradientBoostingRegressor",
-    ): "instrumented_hgb.HistGradientBoostingRegressor",
-    (
-        "sklearn",
-        "RandomForestClassifier",
-    ): "instrumented_rf.RandomForestClassifier",
-    (
-        "sklearn",
-        "RandomForestRegressor",
-    ): "instrumented_rf.RandomForestRegressor",
-    # Native cuML adapters (sklearn-like ctor kwargs → cuml hyper-params).
+# Always used: they turn scikit-learn-like constructor parameters into the
+# ones of cuML.
+parameter_adapters = {
     ("cuml", "LogisticRegression"): "cuml_estimators.LogisticRegression",
     ("cuml", "Ridge"): "cuml_estimators.Ridge",
     ("cuml", "RandomForestClassifier"): "cuml_estimators.RandomForestClassifier",
     ("cuml", "RandomForestRegressor"): "cuml_estimators.RandomForestRegressor",
     ("cuml", "KMeans"): "cuml_estimators.KMeans",
+}
+# Used when the case sets `algorithm.phase_timings`: they time the phases of `fit`.
+phase_timing_wrappers = {
+    ("sklearn", "HistGradientBoostingClassifier"): "instrumented_hgb.HistGradientBoostingClassifier",
+    ("sklearn", "HistGradientBoostingRegressor"): "instrumented_hgb.HistGradientBoostingRegressor",
+    ("sklearn", "RandomForestClassifier"): "instrumented_rf.RandomForestClassifier",
+    ("sklearn", "RandomForestRegressor"): "instrumented_rf.RandomForestRegressor",
     ("sklearn", "KMeans"): "instrumented_kmeans.KMeans",
 }
 
 
-def _get_wrapped_estimator(library_name: str, estimator_name: str):
-    wrapped_estimator = wrapped_estimators.get((library_name, estimator_name))
+def wrapper_of(library_name: str, estimator_name: str, phase_timings: bool = False) -> str | None:
+    """The wrapper of `wrappers/` a case runs through, None without one."""
+    key = (library_name, estimator_name)
+    if not phase_timings:
+        return parameter_adapters.get(key)
+    if key not in phase_timing_wrappers:
+        raise ValueError(f"No wrapper times the phases of {library_name} {estimator_name}.")
+    return phase_timing_wrappers[key]
+
+
+def _get_wrapped_estimator(library_name: str, estimator_name: str, phase_timings: bool):
+    wrapped_estimator = wrapper_of(library_name, estimator_name, phase_timings)
     if wrapped_estimator is None:
         return None
 
@@ -183,10 +158,10 @@ def _get_wrapped_estimator(library_name: str, estimator_name: str):
     return getattr(module, class_name)
 
 
-def get_estimator(library_name: str, estimator_name: str):
+def get_estimator(library_name: str, estimator_name: str, phase_timings: bool = False):
     # Public classes can be remapped here to wrappers when sklearn API
     # compatibility needs a small adapter.
-    estimator = _get_wrapped_estimator(library_name, estimator_name)
+    estimator = _get_wrapped_estimator(library_name, estimator_name, phase_timings)
     if estimator is not None:
         return estimator
 
@@ -209,27 +184,3 @@ def get_estimator(library_name: str, estimator_name: str):
     if not issubclass(estimator, BaseEstimator):
         logger.info(f"{estimator} estimator is not derived from sklearn's BaseEstimator")
     return estimator
-
-
-def get_context(implementation: Implementation):
-    sklearn_context = implementation.sklearn_context
-    sklearnex_context = implementation.sklearnex_context
-
-    if sklearnex_context is not None:
-        from sklearnex import config_context
-
-        if sklearn_context is not None:
-            logger.info(
-                f"Updating sklearnex context {sklearnex_context} "
-                f"with sklearn context {sklearn_context}"
-            )
-            sklearnex_context.update(sklearn_context)
-        return config_context(**sklearnex_context)
-    elif sklearn_context is not None:
-        from sklearn import config_context
-
-        return config_context(**sklearn_context)
-    else:
-        from contextlib import nullcontext
-
-        return nullcontext()

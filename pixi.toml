@@ -28,6 +28,10 @@ requests = "*"
 py-cpuinfo = "*"
 pydantic = "*"
 pytest = "*"
+jinja2 = "*"
+# Formats the generated benchmark scripts (sklbench/codegen). Pinned: the
+# runs of a script only share its saved file if it is formatted the same way.
+ruff = "==0.17.6"
 
 [pypi-dependencies]
 # `dpctl` is not here: it only ships manylinux x86_64 wheels, so pinning it
@@ -321,9 +325,6 @@ plotly = "*"
 # wrangler@4 (Cloudflare Pages deploys) needs Node >=22, which the
 # self-hosted runners don't all provide.
 nodejs = ">=22"
-
-[feature.reporting.pypi-dependencies]
-Jinja2 = "*"
 
 [environments]
 # Explicit so a bare `pixi run` (no `-e`) still gets conda-forge numpy/scipy/

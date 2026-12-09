@@ -124,6 +124,15 @@ def save_data_to_cache(data: dict, data_cache: str, data_name: str) -> dict[str,
     return categorical_columns
 
 
+def has_data_description(data_cache: str, data_name: str) -> bool:
+    return os.path.isfile(os.path.join(data_cache, f"{data_name}.json"))
+
+
+def is_cached_as_sparse(data_cache: str, data_name: str, component: str) -> bool:
+    # The extension `save_data_to_cache` gives to sparse data.
+    return os.path.isfile(os.path.join(data_cache, f"{data_name}_{component}.csr.npz"))
+
+
 def load_data_description(data_cache: str, data_name: str) -> dict:
     with open(os.path.join(data_cache, f"{data_name}.json"), "r") as desc_file:
         data_desc = json.load(desc_file)
@@ -151,4 +160,7 @@ def load_from_cache_or_compute(
         if categorical_columns:
             data_desc["categorical_columns"] = categorical_columns
         save_data_description(data_desc, data_cache, data_name)
+        # Same containers as on the next loads (the cache turns a 2D array
+        # into a DataFrame): the generated scripts rely on them.
+        data = load_data_from_cache(data_cache, data_name, categorical_columns)
     return data, data_desc

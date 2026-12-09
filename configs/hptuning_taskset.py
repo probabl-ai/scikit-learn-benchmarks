@@ -18,6 +18,8 @@ def generate_cases(strong_scaling: bool = False) -> list[HPTuningCase]:
         cpu_affinity = cpu_affinity_for_physical_cores(case.hptuning.n_jobs, with_siblings=True)
         cases.append(case.model_copy(update={
             "bench": case.bench.model_copy(update={"cpu_affinity": cpu_affinity}),
-            "hptuning": case.hptuning.model_copy(update={"n_jobs": -1}),
+            "hptuning": case.hptuning.model_copy(
+                update={"n_jobs": -1, "n_splits": case.hptuning.n_splits_count}
+            ),
         }))
     return cases

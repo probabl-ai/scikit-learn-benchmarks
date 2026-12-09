@@ -158,9 +158,8 @@ _SECONDS_ATTRIBUTES = [
 def _is_instrumented_hgb(record: BenchmarkRecord) -> bool:
     """Whether `record` is an instrumented-HGB result from `SOURCE_CONFIGS`,
     as opposed to some other config's HGB result that happens to carry phase
-    timings too, since `sklbench.runners.estimator.loading.wrapped_estimators`
-    instruments every HistGradientBoosting* estimator unconditionally
-    regardless of which config ran it."""
+    timings too: every HistGradientBoosting* estimator was instrumented
+    before cases had to ask for it with `algorithm.phase_timings`."""
     if not matches_source_configs(record.case, SOURCE_CONFIGS):
         return False
     estimator = record.case.get("algorithm", {}).get("estimator", "")

@@ -20,8 +20,9 @@ from dashboards import (
     gen_hptuning_taskset,
     gen_models_scalability,
 )
-from sklbench.reporting.envs import read_env, summarize_hardware_env
+from sklbench.reporting.envs import github_raw_url, read_env, summarize_hardware_env
 from sklbench.reporting.html import BASE_TEMPLATE, HARDWARE_TEMPLATE, render_software_tabs
+from sklbench.reporting.scripts import write_script_page
 
 
 ABOUT_HTML = """<section class="panel">
@@ -122,6 +123,7 @@ if __name__ == "__main__":
 
     for _, module, _ in DASHBOARDS:
         module.generate(output_dir)
+    write_script_page(output_dir, github_raw_url("results/scripts"))
 
     links = "".join(
         f'<tr><td><a href="{href}">{label}</a></td>'

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from sklbench.config import BaseCase, EstimatorCase, load_cases_from_script
+from sklbench.config import BaseCase, EstimatorCase, HPTuningCase, load_cases_from_script
 
 
 SKLEARN_ENVS = [
@@ -285,3 +285,57 @@ def test_all_models_cuml_only_matches_sklearn_and_cuml(monkeypatch):
         identities[pixi_env] = {_case_identity(case) for case in cases}
 
     assert identities["sklearn-pypi"] == identities["cuml"]
+
+
+@pytest.mark.parametrize(
+    "section, option",
+    [
+        ("data", {"x_train": {"dtype": "float32"}}),
+        ("data", {"order": "K"}),
+        ("data", {"split_kwargs": {"ignore": True}}),
+        ("implementation", {"data_library": "dpctl"}),
+    ],
+)
+def test_data_options_the_scripts_cannot_render_are_rejected_by_the_config(section, option):
+    case = {
+        "algorithm": {"estimator": "Ridge"},
+        "data": {"dataset": "covtype"},
+        "implementation": {"library": "sklearn"},
+    }
+    EstimatorCase.model_validate(case)
+    case[section] |= option
+    with pytest.raises(ValueError):
+        EstimatorCase.model_validate(case)
+
+
+def test_a_search_on_generated_data_is_rejected_by_the_config():
+    case = {"algorithm": {"estimator": "Ridge"}, "data": {"dataset": "covtype"}}
+    HPTuningCase.model_validate(case)
+    case["data"] = {"source": "make_regression", "generation_kwargs": {"n_samples": 10}}
+    with pytest.raises(ValueError):
+        HPTuningCase.model_validate(case)
+
+
+@pytest.mark.parametrize(
+    "section, option",
+    [
+        ("data", {"order": "F"}),
+        ("data", {"dtype": "float32"}),
+        ("implementation", {"library": "sklearn", "data_library": "torch"}),
+    ],
+)
+def test_a_search_rejects_the_conversion_options_it_would_ignore(section, option):
+    case = {"algorithm": {"estimator": "Ridge"}, "data": {"dataset": "covtype"}}
+    with pytest.raises(ValueError, match="does not convert"):
+        HPTuningCase.model_validate(case | {section: case.get(section, {}) | option})
+
+
+def test_splits_tied_to_n_jobs_need_a_number_of_jobs():
+    case = {"algorithm": {"estimator": "Ridge"}, "data": {"dataset": "covtype"}}
+    tied = HPTuningCase.model_validate(case | {"hptuning": {"n_splits": "n_jobs", "n_jobs": 4}})
+    assert tied.hptuning.n_splits_count == 4
+    assert tied.name() == HPTuningCase.model_validate(
+        case | {"hptuning": {"n_splits": 4, "n_jobs": 4}}
+    ).name()
+    with pytest.raises(ValueError):
+        HPTuningCase.model_validate(case | {"hptuning": {"n_splits": "n_jobs", "n_jobs": -1}})

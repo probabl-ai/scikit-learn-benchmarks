@@ -87,9 +87,12 @@ The repository has a few layers:
   `generate_cases()`. See [configs/README.md](configs/README.md).
 - `sklbench/`: the local benchmark package:
     - `sklbench/config/`: Pydantic case models and the config script loader.
-    - `sklbench/orchestrator/`: captures the environment, launches one runner
+    - `sklbench/orchestrator/`: captures the environment, launches one
       subprocess per case, captures logs and errors, and writes result files.
-    - `sklbench/runners/`: runs a single expanded case; see
+    - `sklbench/codegen/`: renders a case into the stand-alone script that
+      runs it (`python -m sklbench.codegen --config ...` to write the scripts of
+      a config).
+    - `sklbench/runners/`: what the generated scripts import; see
       [sklbench/runners/README.md](sklbench/runners/README.md).
     - `sklbench/reporting/`: result matching, environment summaries and HTML
       helpers. Apart from the initial result matching, it's fully vibe-coded.
@@ -336,6 +339,13 @@ enhancements, new configs, etc.
 
 Once the PR is merged into `main`, the GitHub Pages workflow regenerates and
 deploys the dashboards.
+
+After deleting records, list the saved scripts and environments that no record
+refers to anymore, and delete them with `--delete`:
+
+```bash
+pixi run -e reporting python scripts/prune_results.py
+```
 
 Each dashboard lists where its results come from, in a collapsed section under
 the record count: the CI run, the PR and the commit that added them. Records
