@@ -251,8 +251,12 @@ jobs:
           status=0
           while IFS=$'\t' read -r env config; do
             echo "=== env=$env config=$config ===" | tee -a "$RUNNER_TEMP/bench.log"
-            env_specs=("${env}@${SKLEARN_OWNER}:${SKLEARN_HEAD_REF}")
-            [ "$SKIP_MAIN" = "true" ] || env_specs+=("${env}@${SKLEARN_BASE}")
+            if [[ "$env" == sklearn-dev* ]]; then
+              env_specs=("${env}@${SKLEARN_OWNER}:${SKLEARN_HEAD_REF}")
+              [ "$SKIP_MAIN" = "true" ] || env_specs+=("${env}@${SKLEARN_BASE}")
+            else
+              env_specs=("$env")
+            fi
             if ! ./run.sh "${env_specs[@]}" \
                 --config "$config" --results-dir "$RESULTS_DIR" \
                 2>&1 | tee -a "$RUNNER_TEMP/bench.log"; then

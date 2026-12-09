@@ -143,6 +143,36 @@ def _first_source(results: list[MethodResult], failed: list[BenchmarkRecord]):
     return source.software_hash if source is not None else None
 
 
+def _impl_label(case: dict) -> str:
+    """Short human-readable implementation label for a benchmark case."""
+    impl = case.get("implementation") or {}
+    lib = impl.get("library", "sklearn")
+    data_lib = impl.get("data_library")
+    device = impl.get("device")
+    if lib == "sklearn":
+        if data_lib:
+            return f"{data_lib} {device}" if device else data_lib
+        return "numpy"
+    if device:
+        return f"{lib} {device}"
+    return lib
+
+
+def _is_numpy_cpu_result(result: MethodResult) -> bool:
+    impl = result.case.get("implementation") or {}
+    return (
+        impl.get("library", "sklearn") == "sklearn"
+        and impl.get("data_library") is None
+        and impl.get("device") in (None, "cpu")
+    )
+
+
+def _variant_label(result: MethodResult) -> str:
+    build = software_build_name(result.software_hash)
+    label = _branch_label(build) if _is_sklearn_dev_build(build) else build
+    return f"{label} ({_impl_label(result.case)})"
+
+
 if __name__ == "__main__":
     results = read_all_results()
     failed_records = read_failed_records()
@@ -164,15 +194,16 @@ if __name__ == "__main__":
     failed_by_build = groupby(failed_records, lambda r: software_build_name(r.software_hash))
     all_builds = sorted(set(by_build) | set(failed_by_build))
 
-    non_dev_builds = [b for b in all_builds if not _is_sklearn_dev_build(b)]
-    if non_dev_builds:
-        raise SystemExit(f"Expected only sklearn-dev@... builds in results/, found: {non_dev_builds}.")
+    dev_builds = [b for b in all_builds if _is_sklearn_dev_build(b)]
+    ref_builds = [b for b in all_builds if not _is_sklearn_dev_build(b)]
+    if not dev_builds:
+        raise SystemExit(f"Expected at least one sklearn-dev@... build in results/, found: {all_builds}.")
 
     # A `runs:` directive entry can compare the same sklearn_ref against main
     # under more than one pixi env (see _env_of) - exactly one base + one
     # variant build per env group, matched/labeled independently per group,
     # never across envs.
-    builds_by_env = groupby(all_builds, _env_of)
+    builds_by_env = groupby(dev_builds, _env_of)
     env_groups: list[tuple[str, str, str]] = []  # (env, base_build, variant_build)
     for env, env_builds in sorted(builds_by_env.items()):
         env_base_build = _base_build(env_builds)
@@ -198,36 +229,57 @@ if __name__ == "__main__":
     (base_branch_label,) = base_branch_labels
     (variant_branch_label,) = variant_branch_labels
 
-    multi_env = len(env_groups) > 1
+    multi_env = len(env_groups) > 1 or bool(ref_builds)
 
     matches = []
     unmatched_base_results = []
     unmatched_variant_results = []
     failed_records_for_table: list[tuple[BenchmarkRecord, str]] = []
+    primary_base_results: list[MethodResult] = []
     for env, base_build, variant_build in env_groups:
         base_results = by_build.get(base_build, [])
         variant_results = by_build.get(variant_build, [])
         base_failed = failed_by_build.get(base_build, [])
         variant_failed = failed_by_build.get(variant_build, [])
 
-        matches.extend(find_matches(base_results, variant_results, result_matches))
+        # Prefer NumPy CPU results as the baseline when present, so GPU
+        # implementations (torch/cupy) and reference envs (cuml/intel/pypi)
+        # all compare against the same CPU baseline.
+        cpu_base_results = [r for r in base_results if _is_numpy_cpu_result(r)]
+        effective_base = cpu_base_results or base_results
+        if not primary_base_results:
+            primary_base_results = effective_base
 
-        # A failed record means find_matches never sees a pair for that case -
-        # the side that *did* succeed would otherwise silently vanish from the
-        # table. Look those up by case identity (within this env group only)
-        # so they still show up (with no speedup, since there's no successful
-        # counterpart).
-        base_by_case_key = groupby(base_results, lambda r: _case_key(r.case))
+        matches.extend(find_matches(effective_base, variant_results, result_matches))
+
+        base_by_case_key = groupby(effective_base, lambda r: _case_key(r.case))
         variant_by_case_key = groupby(variant_results, lambda r: _case_key(r.case))
         unmatched_variant_results.extend(
             r for record in base_failed for r in variant_by_case_key.get(_case_key(record.case), [])
+            if _case_key(record.case) not in base_by_case_key
         )
         unmatched_base_results.extend(
             r for record in variant_failed for r in base_by_case_key.get(_case_key(record.case), [])
+            if _case_key(record.case) not in variant_by_case_key
         )
 
-        failed_records_for_table.extend((record, _branch_label(base_build)) for record in base_failed)
-        failed_records_for_table.extend((record, _branch_label(variant_build)) for record in variant_failed)
+        failed_records_for_table.extend(
+            (record, f"{_branch_label(base_build)} ({_impl_label(record.case)})")
+            for record in base_failed
+        )
+        failed_records_for_table.extend(
+            (record, f"{_branch_label(variant_build)} ({_impl_label(record.case)})")
+            for record in variant_failed
+        )
+
+    for ref_build in ref_builds:
+        ref_results = by_build.get(ref_build, [])
+        ref_failed = failed_by_build.get(ref_build, [])
+        matches.extend(find_matches(primary_base_results, ref_results, result_matches))
+        failed_records_for_table.extend(
+            (record, f"{ref_build} ({_impl_label(record.case)})")
+            for record in ref_failed
+        )
 
     matches_by_method = groupby(matches, lambda match: match.matched_result.method)
 
@@ -242,14 +294,14 @@ if __name__ == "__main__":
         "all",
         matches_by_method,
         baseline_label=lambda result: _branch_label(software_build_name(result.software_hash)),
-        variant_label=lambda result: _branch_label(software_build_name(result.software_hash)),
+        variant_label=_variant_label,
         failed_records=failed_records_for_table,
         unmatched_base_results=unmatched_base_results,
         unmatched_candidate_results=unmatched_variant_results,
         collapsible=False,
-        variant_column_title="Branch name",
+        variant_column_title="Variant",
         env_label=lambda result: _env_of(software_build_name(result.software_hash)),
-        default_variant_filter=None if multi_env else _branch_label(env_groups[0][2]),
+        default_variant_filter=None,
         json_url_fn=hosted_viewer_url_fn(JSON_VIEWER_BASE_URL, json_viewer_url, site_base_url),
         profile_url_fn=hosted_viewer_url_fn(
             FLAMEGRAPH_VIEWER_BASE_URL, profile_viewer_url, site_base_url
