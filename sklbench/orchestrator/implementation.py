@@ -370,12 +370,13 @@ def _run_all_cases(
         case_name = bench_case.name(shortened=True)
         system_monitor.set_current_case(index, case_name)
         case_start = time.monotonic()
-        case_start_wall = datetime.now(timezone.utc)
         rows = None
         script_record = None
         try:
             script = render(bench_case, case_facts(bench_case))
             script_record = save_script(scripts_dir, script)
+            # The telemetry of the record starts after the rendering.
+            case_start_wall = datetime.now(timezone.utc)
             normal_run_start = time.monotonic()
             bench_return_code, rows, failed_case = run_runner_from_case(bench_case, script)
             normal_run_duration = time.monotonic() - normal_run_start
