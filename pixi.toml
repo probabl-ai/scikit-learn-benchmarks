@@ -3,9 +3,9 @@ name = "scikit-learn-benchmarks"
 channels = ["conda-forge"]
 requires-pixi = ">=0.85"
 # Merged over pixi's default conda-forge mapping. Patches entries it gets
-# wrong: prefix.dev maps the free-threaded numpy build (used by
+# wrong: prefix.dev maps the free-threaded numpy and scipy builds (used by
 # sklearn-dev-freethreading) to no PyPI package, so pixi would install a
-# second, PyPI numpy over it.
+# second, PyPI copy over them.
 conda-pypi-map = { "conda-forge" = "conda-pypi-map.json" }
 platforms = [
     "linux-64",
@@ -209,14 +209,16 @@ fastparquet = "*"
 platforms = ["linux-64"]
 
 [feature.intel.dependencies]
-scikit-learn = "1.8.*"
+# sklearnex 2026.3.0 fails on LogisticRegression with scikit-learn 1.10
+# (fixed by uxlfoundation/scikit-learn-intelex#3582, not released yet).
+scikit-learn = "1.9.*"
 setuptools = "<82"
 
 [feature.intel.pypi-dependencies]
 array-api-compat = "*"
 dpctl = "*"
 dpnp = "*"
-scikit-learn-intelex-gpu = "*"
+scikit-learn-intelex-gpu = ">=2026.3"
 
 [feature.intel.activation.env]
 SCIPY_ARRAY_API = "1"
