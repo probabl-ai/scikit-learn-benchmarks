@@ -20,6 +20,8 @@ RESULT_FILE_RE = re.compile(r"^(?:.+_)?(\d{8}T\d{6}(?:\d{6})?Z)\.json$")
 # versions, so a driver update alone mints a new hash.
 HARDWARE_HASH_ALIASES = {
     "37bc7b": "3b5e61",  # Intel Core Ultra laptop, Level Zero 1.15 -> 1.17
+    "876fd3": "3b5e61",  # Intel Core Ultra laptop, Level Zero 1.17 -> 1.18
+    "005ed3": "332097",  # Intel Core Ultra desktop, GPUs listed in another order
 }
 METRIC_ABS_TOLERANCE_FLOOR = 0.01
 METRIC_REL_TOLERANCE_FLOOR = 0.01
