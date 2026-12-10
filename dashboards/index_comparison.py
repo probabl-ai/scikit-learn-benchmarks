@@ -272,14 +272,7 @@ if __name__ == "__main__":
             for record in variant_failed
         )
 
-    if not primary_base_results and "sklearn-pypi" in by_build:
-        primary_base_results = by_build["sklearn-pypi"]
-        for _, _, variant_build in env_groups:
-            matches.extend(find_matches(primary_base_results, by_build.get(variant_build, []), result_matches))
-
     for ref_build in ref_builds:
-        if primary_base_results and ref_build == "sklearn-pypi" and primary_base_results is by_build.get("sklearn-pypi"):
-            continue
         ref_results = by_build.get(ref_build, [])
         ref_failed = failed_by_build.get(ref_build, [])
         matches.extend(find_matches(primary_base_results, ref_results, result_matches))

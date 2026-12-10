@@ -13,7 +13,6 @@ from _utils.implementations import implementations_for_pixi_env
 from sklbench.config.utils import (
     filter_cuml_supported_cases_if_needed,
     filter_gpu_cases_if_unavailable,
-    filter_unsupported_cases,
 )
 
 
@@ -32,5 +31,6 @@ def generate_cases() -> list[dict]:
 
     cases = list(filter_gpu_cases_if_unavailable(cases))
     cases = list(filter_cuml_supported_cases_if_needed(cases))
-    cases = list(filter_unsupported_cases(cases))
+    # Not `filter_unsupported_cases`: it drops every KMeans case on an
+    # array API implementation, which is exactly what this branch measures.
     return cases
