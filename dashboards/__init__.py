@@ -16,7 +16,8 @@ HARDWARE_NAMES = {
     "332097": "Intel Core Ultra desktop",
     "534824": "High-end Intel Xeon server",
     "d189c4": "NVIDIA L4 VM",
-    "7c42d6": "64-core AMD EPYC VM",
+    "96b480": "64-core AMD EPYC VM",
+    "224382": "64-core Graviton4 VM",
 }
 
 # So that a machine has the same color on every dashboard.
@@ -27,7 +28,8 @@ HARDWARE_COLORS = {
     "332097": "#8045e5",
     "534824": "#2e9e5b",
     "d189c4": "#d1495b",
-    "7c42d6": "#c2379a",
+    "96b480": "#c2379a",
+    "224382": "#b07d12",
 }
 
 GPU_NAMES = {
@@ -52,7 +54,8 @@ HARDWARE_PLATFORMS = {
     "b281b2": {"osx-arm64"},
     "332097": {"linux-64"},
     "d189c4": {"linux-64", "linux-64-cuda-12-9"},
-    "7c42d6": {"linux-64"},
+    "96b480": {"linux-64"},
+    "224382": {"linux-aarch64"},
 }
 
 # `SOURCE_CONFIGS`/`SOURCE_ENVS` of gen_cross_comparison, which draws on the broad

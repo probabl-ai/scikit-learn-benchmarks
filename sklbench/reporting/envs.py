@@ -586,8 +586,10 @@ HARDWARE_COMMERCIAL_INFO = {
     "Intel(R) Core(TM) Ultra X7 358H": {"price_usd": 1_299, "release_year": 2026},
     # Cloud-only CPU; priced as the rented 8 vCPU + NVIDIA L4 VM it was benchmarked on.
     "AMD EPYC 7R13 Processor": {"price_per_hour_usd": 1, "release_year": 2024},
-    # Priced as the rented 64 vCPU, 256 GB RAM VM it was benchmarked on.
-    "AMD EPYC 9555P 64-Core Processor": {"price_per_hour_usd": 3, "release_year": 2024},
+    # Priced as the rented 64 vCPU, 256 GB RAM VMs they were benchmarked on
+    # (m8a.16xlarge in us-east-1, m8g.16xlarge in eu-west-3).
+    "AMD EPYC 9R45": {"price_per_hour_usd": 4, "release_year": 2024},
+    "Neoverse-V2": {"price_per_hour_usd": 3, "release_year": 2024},
 }
 
 # GPUs that are an integrated tile of a CPU package above rather than a separately
