@@ -71,7 +71,7 @@ pycryptodome = "<4"
 PYTHON_GIL = "0"
 
 [feature.sklearn-pypi.pypi-dependencies]
-scikit-learn = "==1.9.*"
+scikit-learn = "==1.10.*"
 # Vanilla `pip install scikit-learn` also pulls numpy/scipy/pandas as PyPI
 # wheels (bundled OpenBLAS), not conda-forge builds - keep this environment
 # on the same wheels so it reflects what most users actually run. fastparquet/
@@ -100,19 +100,19 @@ h5py = "*"
 matplotlib = "*"
 
 [feature.sklearn-conda.dependencies]
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 
 [feature.sklearn-openblas-pthreads.dependencies]
 libblas = { version = "*", build = "*_openblas" }
 liblapack = { version = "*", build = "*_openblas" }
 libopenblas = { version = "*", build = "*pthreads*" }
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 
 [feature.sklearn-openblas-openmp.dependencies]
 libblas = { version = "*", build = "*_openblas" }
 liblapack = { version = "*", build = "*_openblas" }
 libopenblas = { version = "*", build = "*openmp*" }
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 
 [feature.sklearn-openblas-pthreads-kmp-llvm]
 # The libgomp->libomp compat symlink build below is Linux-only (see the
@@ -136,7 +136,7 @@ platforms = ["linux-64"]
 libblas = { version = "*", build = "*mkl*" }
 liblapack = { version = "*", build = "*mkl*" }
 mkl = "*"
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 
 [feature.sklearn-dev.dependencies]
 cython = "*"
@@ -320,7 +320,7 @@ SCIPY_ARRAY_API = "1"
 PYTORCH_ENABLE_MPS_FALLBACK = "1"
 
 [feature.reporting.dependencies]
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 jupyter = "*"
 matplotlib = "*"
 plotly = "*"
