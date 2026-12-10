@@ -14,7 +14,6 @@ HARDWARE_NAMES = {
     "b281b2": "Apple M4 laptop",
     "be1055": "Low-end Intel laptop",
     "332097": "Intel Core Ultra desktop",
-    "5dcf30": "AMD Workstation",
     "534824": "High-end Intel Xeon server",
     "d189c4": "NVIDIA L4 VM",
     "7c42d6": "64-core AMD EPYC VM",
@@ -26,7 +25,6 @@ HARDWARE_COLORS = {
     "b281b2": "#f7931e",
     "be1055": "#15688c",
     "332097": "#8045e5",
-    "5dcf30": "#b76c13",
     "534824": "#2e9e5b",
     "d189c4": "#d1495b",
     "7c42d6": "#c2379a",
@@ -36,7 +34,6 @@ GPU_NAMES = {
     "3b5e61": "Intel Core Ultra laptop GPU",
     "b281b2": "Apple M4 laptop GPU",
     "332097": "Intel Arc B580",
-    "5dcf30": "NVIDIA RTX 2060",
     "d189c4": "NVIDIA L4 g6.2xlarge",
 }
 
@@ -53,7 +50,6 @@ HARDWARE_PLATFORMS = {
     "534824": {"linux-64"},
     "be1055": {"linux-64"},
     "b281b2": {"osx-arm64"},
-    "5dcf30": {"win-64"},
     "332097": {"linux-64"},
     "d189c4": {"linux-64", "linux-64-cuda-12-9"},
     "7c42d6": {"linux-64"},

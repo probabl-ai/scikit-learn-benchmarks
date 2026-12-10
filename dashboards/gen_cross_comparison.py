@@ -201,8 +201,7 @@ ABOUT_HTML = f"""<section class="panel">
   <details class="about-section">
     <summary>Hardware comparison</summary>
     <p>Compares machines running the same software. Since the software is fixed, a
-    <dfn>speed-up</dfn> comes from the hardware. For many fits at once, see the
-    <a href="hardware_parallel_fits.html">parallelized fits dashboard</a>.</p>
+    <dfn>speed-up</dfn> comes from the hardware.</p>
     {_use_case_button(DEFAULT_SOFTWARE_GROUPS, across_machines=True)}
     <details class="about-section">
       <summary>How to read</summary>

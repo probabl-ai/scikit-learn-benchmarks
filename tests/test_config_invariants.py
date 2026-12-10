@@ -11,7 +11,6 @@ from unittest import mock
 import pytest
 
 from dashboards.gen_cross_comparison import comparison_key
-from dashboards.gen_hardware_parallel_fits import search_match_key
 from sklbench.config import load_cases_from_script
 from sklbench.reporting.matching import _case_without_bench
 from sklbench.reporting.utils import stable_json
@@ -64,7 +63,6 @@ def _identities(cases, key):
     [
         ("configs/all_models.py", comparison_key),
         ("configs/all_models_16gb.py", comparison_key),
-        ("configs/hptuning.py", search_match_key),
     ],
 )
 @pytest.mark.parametrize("pixi_env", ["sklearn-pypi", "intel"])
