@@ -582,7 +582,6 @@ def summarize_software_env(
 HARDWARE_COMMERCIAL_INFO = {
     "Intel(R) Core(TM) i3-7020U CPU @ 2.30GHz": {"price_usd": 281, "release_year": 2018},
     "Intel(R) Xeon(R) 6787P": {"price_usd": 11_648, "release_year": 2025},
-    "Apple M4": {"price_usd": 1_599, "release_year": 2024},
     "Intel(R) Core(TM) Ultra X7 358H": {"price_usd": 1_299, "release_year": 2026},
     # Cloud-only CPU; priced as the rented 8 vCPU + NVIDIA L4 VM it was benchmarked on.
     "AMD EPYC 7R13 Processor": {"price_per_hour_usd": 1, "release_year": 2024},

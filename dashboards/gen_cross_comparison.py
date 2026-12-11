@@ -233,8 +233,6 @@ ABOUT_HTML = f"""<section class="panel">
         <a href="https://github.com/scikit-learn/scikit-learn/issues/34764">scikit-learn#34764</a>
         and the <a href="hgb_scaling.html">HistGradientBoosting
         thread-scalability breakdown</a>.</li>
-        <li>On the <b><dfn>PyPI</dfn></b> build, the Apple M4 CPU is ~1.5x to 2x slower
-        than the Intel Core Ultra laptop.</li>
       </ul>
     </details>
   </details>

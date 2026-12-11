@@ -21,7 +21,7 @@ import pytest
 from dashboards import gen_cross_comparison
 
 
-LAPTOP, XEON, DESKTOP, M4, L4 = "3b5e61", "534824", "332097", "b281b2", "d189c4"
+LAPTOP, XEON, DESKTOP, EPYC, L4 = "3b5e61", "534824", "332097", "96b480", "d189c4"
 LAPTOP_NAME = "Intel Core Ultra laptop"
 XEON_NAME = "High-end Intel Xeon server"
 L4_CPU_NAME = "NVIDIA L4 VM"
@@ -93,7 +93,7 @@ class Results:
         for software_hash, name in ENVS.items():
             env = {"pixi_environment_name": name, "pixi_packages": {"python": {"version": "3.14"}}}
             self._write_env("software", software_hash, env)
-        for hardware_hash in (LAPTOP, XEON, DESKTOP, M4, L4):
+        for hardware_hash in (LAPTOP, XEON, DESKTOP, EPYC, L4):
             self._write_env("hardware", hardware_hash, {"CPU": {"name": "test CPU", "logical_cpus": LOGICAL_CPUS}})
 
     def _write_env(self, kind, env_hash, env):
@@ -622,7 +622,7 @@ def test_columns_stay_on_their_estimator_with_many_columns(results):
     results.add(LAPTOP, SKLEARNEX, fit=[100], **forest)
     results.add(LAPTOP, SKLEARNEX, fit=[100], params=EXACT, **other_forest)
     results.add(LAPTOP, SKLEARNEX, fit=[100], **other_forest)
-    for hardware in (LAPTOP, XEON, DESKTOP, M4, L4):
+    for hardware in (LAPTOP, XEON, DESKTOP, EPYC, L4):
         results.add(hardware, SKLEARN, fit=[25], **forest)
         results.add(hardware, SKLEARN, fit=[10], **other_forest)
 
