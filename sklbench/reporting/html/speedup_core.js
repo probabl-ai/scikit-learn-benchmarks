@@ -355,7 +355,9 @@ window.sklbenchSpeedupCore = function (config) {
       estimator: entry.estimator,
     }));
     const allItems = [...items, ...failedItems];
-    const estimators = unique(allItems.map((item) => item.estimator)).sort();
+    const hgbFirst = (estimator) => (estimator.startsWith("HistGradientBoosting") ? 0 : 1);
+    const estimators = unique(allItems.map((item) => item.estimator))
+      .sort((a, b) => hgbFirst(a) - hgbFirst(b) || compareStrings(a, b));
     const positions = new Map(estimators.map((estimator, index) => [estimator, index]));
     const columns = sortVariants(unique(allItems.map((item) => item.column)));
     const center = (columns.length - 1) / 2;
