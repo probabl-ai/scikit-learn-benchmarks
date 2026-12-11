@@ -242,7 +242,6 @@ def test_all_models_filters_cuml_and_keeps_the_sklearn_suite(monkeypatch):
     monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "sklearn-pypi")
     sklearn_cases = load_cases_from_script("configs/all_models.py")
     sklearn_estimators = {case.algorithm.estimator for case in sklearn_cases}
-    assert "LinearRegression" in sklearn_estimators
     assert "ExtraTreesClassifier" in sklearn_estimators
 
     monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "cuml")

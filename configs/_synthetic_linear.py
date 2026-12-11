@@ -9,7 +9,6 @@ from _utils.numa import auto_numa_cpu_affinity
 
 ALGORITHM_VARIANTS = [
     {"estimator": "Ridge"},
-    {"estimator": "LinearRegression"},
     # TODO: in dashboards: take the best & fastest of the 3 solvers:
     {"estimator": "LogisticRegression", "estimator_params": {"solver": "lbfgs"}},
     {"estimator": "LogisticRegression", "estimator_params": {"solver": "newton-cholesky"}},
@@ -19,7 +18,6 @@ ALGORITHM_VARIANTS = [
 # Per-estimator multiplier applied on top of the base scale in scaled tiers,
 # so each estimator's data size grows at its own rate.
 ALGORITHM_SCALE_FACTORS = {
-    "LinearRegression": 1,
     "LogisticRegression": 2,
     "Ridge": 5,
 }
@@ -53,7 +51,7 @@ def _build_case(
         },
     }
     # order="F" is known to be extremely slow (sometimes timing out) for
-    # sklearnex GPU Ridge/LinearRegression/LogisticRegression - see
+    # sklearnex GPU Ridge/LogisticRegression - see
     # https://github.com/uxlfoundation/scikit-learn-intelex/issues/3235.
     # Already fixed upstream in oneDAL (uxlfoundation/oneDAL#3665, merged
     # 2026-07-10) but not yet in a scikit-learn-intelex release (latest is

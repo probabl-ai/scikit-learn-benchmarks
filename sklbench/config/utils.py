@@ -161,7 +161,7 @@ def filter_gpu_cases_if_unavailable(cases):
 
 
 # Estimators with a native cuML wrapper. Anything else in the all_models
-# matrix (ExtraTrees, LinearRegression, HistGradientBoosting, ...) has no
+# matrix (ExtraTrees, HistGradientBoosting, ...) has no
 # cuML implementation and would fail at estimator construction.
 _CUML_ESTIMATORS = {
     "LogisticRegression",
