@@ -21,7 +21,9 @@ RESULT_FILE_RE = re.compile(r"^(?:.+_)?(\d{8}T\d{6}(?:\d{6})?Z)\.json$")
 HARDWARE_HASH_ALIASES = {
     "37bc7b": "3b5e61",  # Intel Core Ultra laptop, Level Zero 1.15 -> 1.17
     "876fd3": "3b5e61",  # Intel Core Ultra laptop, Level Zero 1.17 -> 1.18
+    "4cfda5": "3b5e61",  # same drivers as 876fd3, GPUs listed in another order
     "005ed3": "332097",  # Intel Core Ultra desktop, GPUs listed in another order
+    "51bec0": "d189c4",  # NVIDIA L4 VM, driver 595.91 -> 595.112
 }
 METRIC_ABS_TOLERANCE_FLOOR = 0.01
 METRIC_REL_TOLERANCE_FLOOR = 0.01
