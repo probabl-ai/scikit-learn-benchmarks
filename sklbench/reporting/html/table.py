@@ -424,6 +424,8 @@ COLUMNS: list[ColumnSpec | ColumnGroupSpec] = [
     ColumnSpec("Variant name", "variant"),
     # Only filled when the caller passes `env_label`.
     ColumnSpec("Env", "env", visibility=ColumnVisibility.IF_VARIES),
+    # Only filled when the caller passes `implementation_label`.
+    ColumnSpec("Implementation", "implementation", visibility=ColumnVisibility.IF_VARIES),
     ColumnSpec(
         "Estimator name", "estimator", _row_estimator, ColumnVisibility.IF_VARIES
     ),
@@ -569,6 +571,7 @@ def _base_row(
         "hardware": None,
         "variant": variant,
         "env": None,
+        "implementation": None,
         "real_dataset": is_real_dataset(inputs),
         "n_samples": n_samples,
         "n_features": n_features,
@@ -768,6 +771,7 @@ def _add_result_method(
     base_result: MethodResult | None = None,
     hardware_label: Callable[[MethodResult], str] | None = None,
     env_label: Callable[[MethodResult | BenchmarkRecord], str] | None = None,
+    implementation_label: Callable[[MethodResult | BenchmarkRecord], str] | None = None,
     is_baseline: bool = False,
     scores_comparable: Callable[[MethodResult, MethodResult], bool] | None = None,
 ):
@@ -779,6 +783,8 @@ def _add_result_method(
         row["hardware"] = hardware_label(result)
     if env_label is not None:
         row["env"] = env_label(result)
+    if implementation_label is not None:
+        row["implementation"] = implementation_label(result)
     if is_baseline:
         row["is_baseline"] = True
     _add_scores(row, result, base_result, scores_comparable)
@@ -937,6 +943,7 @@ def detailed_results_table_html(
     variant_column_title: str = "Variant name",
     hardware_label: Callable[[MethodResult], str] | None = None,
     env_label: Callable[[MethodResult | BenchmarkRecord], str] | None = None,
+    implementation_label: Callable[[MethodResult | BenchmarkRecord], str] | None = None,
     scores_comparable: Callable[[MethodResult, MethodResult], bool] | None = None,
     default_variant_filter: str | None = None,
     hide_empty_columns: bool = False,
@@ -965,6 +972,7 @@ def detailed_results_table_html(
                 profile_url_fn=profile_url_fn,
                 hardware_label=hardware_label,
                 env_label=env_label,
+                implementation_label=implementation_label,
                 is_baseline=True,
             )
             _add_result_method(
@@ -977,6 +985,7 @@ def detailed_results_table_html(
                 profile_url_fn=profile_url_fn,
                 hardware_label=hardware_label,
                 env_label=env_label,
+                implementation_label=implementation_label,
                 scores_comparable=scores_comparable,
             )
 
@@ -986,6 +995,8 @@ def detailed_results_table_html(
         row["row_id"] = key
         if env_label is not None:
             row["env"] = env_label(record)
+        if implementation_label is not None:
+            row["implementation"] = implementation_label(record)
         rows_by_key[key] = row
 
     # Results whose counterpart failed never appear in `matches_by_method`
@@ -1003,6 +1014,7 @@ def detailed_results_table_html(
             profile_url_fn=profile_url_fn,
             hardware_label=hardware_label,
             env_label=env_label,
+            implementation_label=implementation_label,
             is_baseline=True,
         )
 
@@ -1016,6 +1028,7 @@ def detailed_results_table_html(
             profile_url_fn=profile_url_fn,
             hardware_label=hardware_label,
             env_label=env_label,
+            implementation_label=implementation_label,
         )
 
     if not rows_by_key:
