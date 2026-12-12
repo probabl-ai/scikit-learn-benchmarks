@@ -6,7 +6,7 @@ from pathlib import Path
 
 # Single source of truth for hardware-hash -> display name, shared by every
 # dashboard so a rename doesn't have to be repeated file by file. Names give
-# the machine kind plus a recognizable product line (Xeon, Ultra, L4),
+# the machine kind plus a recognizable product line (Xeon, Ultra, M2, L4),
 # not exact model numbers or vendor codenames.
 # Dashboards list machines in this order: laptops, desktops, then servers.
 HARDWARE_NAMES = {
@@ -17,6 +17,7 @@ HARDWARE_NAMES = {
     "d189c4": "NVIDIA L4 VM",
     "96b480": "64-core AMD EPYC VM",
     "224382": "64-core Graviton4 VM",
+    "3dd14d": "Apple M2 laptop",
 }
 
 # So that a machine has the same color on every dashboard.
@@ -28,12 +29,14 @@ HARDWARE_COLORS = {
     "d189c4": "#d1495b",
     "96b480": "#c2379a",
     "224382": "#b07d12",
+    "3dd14d": "#f7931e",
 }
 
 GPU_NAMES = {
     "3b5e61": "Intel Core Ultra laptop GPU",
     "332097": "Intel Arc B580",
     "d189c4": "NVIDIA L4 g6.2xlarge",
+    "3dd14d": "Apple M2 laptop GPU",
 }
 
 # Set of Pixi platforms (as declared by `platforms = [...]` in pixi.toml's
@@ -52,6 +55,7 @@ HARDWARE_PLATFORMS = {
     "d189c4": {"linux-64", "linux-64-cuda-12-9"},
     "96b480": {"linux-64"},
     "224382": {"linux-aarch64"},
+    "3dd14d": {"osx-arm64"},
 }
 
 # `SOURCE_CONFIGS`/`SOURCE_ENVS` of gen_cross_comparison, which draws on the broad
