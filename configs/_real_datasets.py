@@ -29,6 +29,14 @@ case each, run at library-default hyperparameters aside from `n_clusters`
 and a fixed number of iterations (`tol=1e-9`, `max_iter=100`):
 unlike the linear/tree cases above, the interesting axis here is
 n_samples/n_clusters, not per-model hyperparameter tuning.
+
+HDBSCAN runs at its defaults on subsamples: scikit-learn's implementation
+is single-threaded and its fit time grows quadratically with n_samples,
+even on 3 features (1s for 20,000 points, 28s for 100,000, 7min 30s for
+348,000 on a laptop). Most cases use low-dimensional spatial data, what
+density-based clustering is mostly used for. In high dimension its default
+KD-tree is slow (32s for 5,000 x 784 pixels) and most points end up as
+noise, so embeddings only get one small case.
 """
 from typing import Callable, Iterable
 
@@ -83,6 +91,7 @@ DEFAULT_PREPROCESSING_KIND = {
     "HistGradientBoostingClassifier": "hgb",
     "HistGradientBoostingRegressor": "hgb",
     "KMeans": None,
+    "HDBSCAN": None,
 }
 
 # TODO? use Ridge on some clf datasets
@@ -634,6 +643,13 @@ def sift(implem: dict):
         "split_kwargs": {"train_size": 100000, "test_size": 1000},
         "bench": KMEANS_BENCH,
     }
+    if implem["library"] == "sklearn":
+        # HDBSCAN on embeddings: ~8s/fit.
+        yield {
+            "estimator": "HDBSCAN",
+            "estimator_params": {},
+            "split_kwargs": {"train_size": 10000, "test_size": 1000},
+        }
 
 
 @real_case_dataset("nytimes_256", "clustering", "fast")
@@ -691,6 +707,20 @@ def road_network_points(implem: dict):
         "tier": "normal",
         "bench": KMEANS_BENCH,
     }
+    if implem["library"] == "sklearn":
+        # HDBSCAN: ~1s/fit.
+        yield {
+            "estimator": "HDBSCAN",
+            "estimator_params": {},
+            "split_kwargs": {"train_size": 20000, "test_size": 1000},
+        }
+        # HDBSCAN: ~18s/fit.
+        yield {
+            "estimator": "HDBSCAN",
+            "estimator_params": {},
+            "split_kwargs": {"train_size": 80000, "test_size": 1000},
+            "tier": "normal",
+        }
 
 
 def generate_cases(implem: dict | None = None, max_tier: str = "normal") -> list[dict]:

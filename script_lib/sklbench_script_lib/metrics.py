@@ -95,6 +95,16 @@ def get_subset_metrics_of_estimator(
             # Davies-Bouldin needs dense X, too big to build for sparse text data.
             if not sp.issparse(x_compat):
                 metrics["Davies-Bouldin score"] = float(davies_bouldin_score(x_compat, y_pred))
+        elif stage == "training" and hasattr(estimator_instance, "labels_"):
+            # No predict (HDBSCAN): describe the labels of the training set, to
+            # check that two implementations found a similar clustering.
+            labels = convert_to_numpy(estimator_instance.labels_)
+            metrics.update(
+                {
+                    "n_clusters": int(labels.max() + 1),
+                    "noise ratio": float((labels < 0).mean()),
+                }
+            )
     elif task == "manifold":
         if hasattr(estimator_instance, "kl_divergence_") and stage == "training":
             metrics.update(

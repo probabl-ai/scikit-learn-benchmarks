@@ -44,7 +44,12 @@ def inspect_estimator(library: str, estimator: str, phase_timings: bool = False)
         accepts_random_state = "random_state" in inspect.signature(estimator_class).parameters
     except (TypeError, ValueError):
         accepts_random_state = False
-    return {"estimator_module": module, "accepts_random_state": accepts_random_state}
+    return {
+        "estimator_module": module,
+        "accepts_random_state": accepts_random_state,
+        # False for the clusterers that only label their training set (HDBSCAN).
+        "has_predict": hasattr(estimator_class, "predict"),
+    }
 
 
 def inspect_case(request: dict) -> dict:
