@@ -159,7 +159,11 @@ ABOUT_HTML = f"""<section class="panel">
       on libomp too.</li>
     </ul>
     <p><code>sklearn-cf-default</code> installs conda-forge's scikit-learn without pinning
-    either, which gives the same libraries as <code>sklearn-cf-libgomp-openblas</code>.</p>
+    either. On Linux, this gives the same libraries as <code>sklearn-cf-libgomp-openblas</code>.
+    On macOS, conda-forge builds scikit-learn against libomp and its default OpenBLAS runs
+    on OpenMP, so <code>sklearn-cf-default</code> gives the same libraries as
+    <code>sklearn-cf-libomp-openblas-omp</code>, and <code>sklearn-cf-libgomp-openblas</code>
+    is libomp with a pthreads OpenBLAS.</p>
     {_use_case_button(BUILDS_SOFTWARE_GROUPS)}
     <details class="about-section">
       <summary>How to read</summary>
