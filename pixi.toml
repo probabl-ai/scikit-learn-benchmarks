@@ -338,8 +338,8 @@ default = ["py314", "numpy-conda"]
 sklearn-pypi = ["py314", "sklearn-pypi"]
 sklearn-pypi-freethreading = ["py314t", "sklearn-pypi"]
 sklearn-cf-default = ["py314", "sklearn-conda", "numpy-conda"]
-# ^ this environement is the exact same than "sklearn-openblas-libgomp" in practice
-# so we never use it:
+# ^ on Linux, the same libraries as "sklearn-cf-libgomp-openblas". On macOS,
+# the same as "sklearn-cf-libomp-openblas-omp".
 sklearn-cf-libgomp-openblas = ["py314", "sklearn-openblas-pthreads", "numpy-conda"]
 sklearn-cf-libomp-openblas = ["py314", "sklearn-openblas-pthreads", "sklearn-openblas-pthreads-kmp-llvm", "numpy-conda"]
 sklearn-cf-libomp-openblas-omp = ["py314", "sklearn-openblas-openmp", "numpy-conda"]
