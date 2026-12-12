@@ -139,3 +139,14 @@ def test_phase_timing_wrappers_are_opt_in():
     assert timed["estimator_module"].endswith("wrappers.instrumented_hgb")
     with pytest.raises(ValueError):
         inspect_estimator("sklearn", "Ridge", phase_timings=True)
+
+
+def test_an_estimator_without_predict_is_only_timed_on_fit():
+    assert inspect_estimator("sklearn", "Ridge")["has_predict"]
+    assert not inspect_estimator("sklearn", "HDBSCAN")["has_predict"]
+
+    with_predict = render(_case(), FACTS)
+    without_predict = render(_case(), {**FACTS, "has_predict": False})
+    assert "model.predict(" in with_predict and '"predict": predict_time' in with_predict
+    assert "predict_time" not in without_predict and "model.predict(" not in without_predict
+    compile(without_predict, "script.py", "exec")

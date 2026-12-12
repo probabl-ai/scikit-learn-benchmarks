@@ -178,6 +178,7 @@ def _render_estimator(case: EstimatorCase, facts: dict) -> str:
             "data_desc", "recorder.describe_data", [raw, "X_train", "X_test"], data_code.describe_kwargs
         ),
         model=call("model", estimator, [], estimator_params),
+        predict=facts.get("has_predict", True),
         watch_sklearnex_dispatch=implementation.library == "sklearnex",
         task=literal(task),
         seeds=literal({"estimator": estimator_seed, "data": data_seed}),
