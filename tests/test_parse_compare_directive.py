@@ -76,18 +76,32 @@ def test_unknown_runner_is_rejected_with_accepted_values():
         assert runner in message
 
 
-def test_non_source_built_env_is_rejected_with_accepted_values():
+@pytest.mark.parametrize("env", ["sklearn-pypi", "cuml", "intel"])
+def test_reference_env_is_accepted_without_a_ref(env):
+    parsed = parser.parse_fields(
+        _directive(f"aws-nvidia-l4#{env}#configs/kmeans_array_api.py")
+    )
+    assert parsed["runs"] == [
+        {
+            "runner": "aws-nvidia-l4",
+            "env": env,
+            "config": "configs/kmeans_array_api.py",
+        }
+    ]
+
+
+def test_unknown_env_is_rejected_with_accepted_values():
     with pytest.raises(parser.Malformed) as excinfo:
-        parser.parse_fields(_directive("aws-nvidia-l4#sklearn-pypi#configs/all_models.py"))
+        parser.parse_fields(_directive("aws-nvidia-l4#sklearn-cf-mkl#configs/all_models.py"))
 
     message = str(excinfo.value)
-    assert "sklearn-pypi" in message
+    assert "sklearn-cf-mkl" in message
     for env in (
         "sklearn-dev",
-        "sklearn-dev-libomp",
-        "sklearn-dev-mkl",
-        "sklearn-dev-freethreading",
         "sklearn-dev-nvidia",
+        "sklearn-pypi",
+        "cuml",
+        "intel",
     ):
         assert env in message
 

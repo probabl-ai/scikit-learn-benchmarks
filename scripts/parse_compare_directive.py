@@ -89,6 +89,13 @@ VALID_SKLEARN_SRC_ENVS = {
     "sklearn-dev-freethreading",
     "sklearn-dev-nvidia",
 }
+# Non-sklearn-src reference envs that can be benchmarked alongside the PR
+# comparison (run once as-is, without @owner:ref).
+VALID_REFERENCE_ENVS = {
+    "sklearn-pypi",
+    "cuml",
+    "intel",
+}
 # `auto` resolves per machine when a runner token is expanded, through the
 # table below. Same shape as benchmark-run.yml's `[all]` env token, which
 # resolves via `case "$BENCH_RUNNER"` and fails loudly when a machine has no
@@ -99,7 +106,7 @@ AUTO_ENV_BY_RUNNER = {
     "intel-xeon": "sklearn-dev",
     "aws-nvidia-l4": "sklearn-dev-nvidia",
 }
-VALID_ENV_TOKENS = {*VALID_SKLEARN_SRC_ENVS, AUTO_ENV_TOKEN}
+VALID_ENV_TOKENS = {*VALID_SKLEARN_SRC_ENVS, *VALID_REFERENCE_ENVS, AUTO_ENV_TOKEN}
 DEFAULT_ENV_TOKEN = AUTO_ENV_TOKEN
 REQUIRED_KEYS = {"sklearn_ref", "runs"}
 KNOWN_KEYS = REQUIRED_KEYS | {"sklearn_base_ref"}
