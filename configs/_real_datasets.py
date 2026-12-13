@@ -36,7 +36,8 @@ even on 3 features (1s for 20,000 points, 28s for 100,000, 7min 30s for
 348,000 on a laptop). Most cases use low-dimensional spatial data, what
 density-based clustering is mostly used for. In high dimension its default
 KD-tree is slow (32s for 5,000 x 784 pixels) and most points end up as
-noise, so embeddings only get one small case.
+noise, so embeddings only get one small case. `susy` adds a tabular case
+with 18 features.
 """
 from typing import Callable, Iterable
 
@@ -74,6 +75,9 @@ _KMEANS_PARAMS = {
     "init": "k-means++",
     "n_init": 1,
 }
+
+# sklearnex has no HDBSCAN (2026.3).
+HDBSCAN_LIBRARIES = ("sklearn", "cuml")
 
 # Forests run with n_jobs=-1, as most users would: one thread per logical CPU.
 N_THREADS = cpu_count()
@@ -617,6 +621,18 @@ def susy_regression(implem: dict):
     }
 
 
+@real_case_dataset("susy", "clustering", "normal")
+def susy_clustering(implem: dict):
+    # Same already standardized features, without the target. HDBSCAN on 18
+    # features, between the spatial and the embedding cases below: ~9s/fit.
+    if implem["library"] in HDBSCAN_LIBRARIES:
+        yield {
+            "estimator": "HDBSCAN",
+            "estimator_params": {},
+            "split_kwargs": {"train_size": 40000, "test_size": 1000},
+        }
+
+
 @real_case_dataset("sift", "clustering", "normal")
 def sift(implem: dict):
     # ANN-benchmarks vertical: SIFT image descriptors, 128-dim, Euclidean
@@ -643,7 +659,7 @@ def sift(implem: dict):
         "split_kwargs": {"train_size": 100000, "test_size": 1000},
         "bench": KMEANS_BENCH,
     }
-    if implem["library"] == "sklearn":
+    if implem["library"] in HDBSCAN_LIBRARIES:
         # HDBSCAN on embeddings: ~8s/fit.
         yield {
             "estimator": "HDBSCAN",
@@ -707,7 +723,7 @@ def road_network_points(implem: dict):
         "tier": "normal",
         "bench": KMEANS_BENCH,
     }
-    if implem["library"] == "sklearn":
+    if implem["library"] in HDBSCAN_LIBRARIES:
         # HDBSCAN: ~1s/fit.
         yield {
             "estimator": "HDBSCAN",
