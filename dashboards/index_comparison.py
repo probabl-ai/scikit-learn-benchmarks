@@ -104,9 +104,23 @@ def _env_of(build_name: str) -> str:
 
 
 def _case_key(case: dict) -> str:
-    """Case identity ignoring implementation/max_bins - shared by a base
-    result and the candidate(s) it would be compared against."""
-    return stable_json(without_keys(case, excluded_names={"implementation", "max_bins"}))
+    """Case identity ignoring max_bins - shared by a base result and the
+    candidate(s) it would be compared against. The implementation is kept:
+    an env can run the same case on several of them (e.g. torch and cupy
+    in sklearn-dev-nvidia), and each is compared to its own baseline."""
+    return stable_json(without_keys(case, excluded_names={"max_bins"}))
+
+
+def _match_key(result: MethodResult) -> str:
+    return stable_json([result.minimal_match_key, result.case.get("implementation")])
+
+
+def _comparison_key(result: MethodResult | BenchmarkRecord) -> str:
+    return _case_key(result.case)
+
+
+def _implementation_label(result: MethodResult | BenchmarkRecord) -> str:
+    return result.implementation.short_name
 
 
 def result_matches(
@@ -210,7 +224,9 @@ if __name__ == "__main__":
         base_failed = failed_by_build.get(base_build, [])
         variant_failed = failed_by_build.get(variant_build, [])
 
-        matches.extend(find_matches(base_results, variant_results, result_matches))
+        matches.extend(
+            find_matches(base_results, variant_results, result_matches, match_key=_match_key)
+        )
 
         # A failed record means find_matches never sees a pair for that case -
         # the side that *did* succeed would otherwise silently vanish from the
@@ -243,12 +259,14 @@ if __name__ == "__main__":
         matches_by_method,
         baseline_label=lambda result: _branch_label(software_build_name(result.software_hash)),
         variant_label=lambda result: _branch_label(software_build_name(result.software_hash)),
+        comparison_key=_comparison_key,
         failed_records=failed_records_for_table,
         unmatched_base_results=unmatched_base_results,
         unmatched_candidate_results=unmatched_variant_results,
         collapsible=False,
         variant_column_title="Branch name",
         env_label=lambda result: _env_of(software_build_name(result.software_hash)),
+        implementation_label=_implementation_label,
         default_variant_filter=None if multi_env else _branch_label(env_groups[0][2]),
         json_url_fn=hosted_viewer_url_fn(JSON_VIEWER_BASE_URL, json_viewer_url, site_base_url),
         profile_url_fn=hosted_viewer_url_fn(

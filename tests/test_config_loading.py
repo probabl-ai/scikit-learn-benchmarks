@@ -31,6 +31,11 @@ ENV_SENSITIVE_CONFIGS = {
     Path("configs/hptuning.py"): GENERAL_ENVS,
     Path("configs/hptuning_taskset.py"): GENERAL_ENVS,
     Path("configs/hptuning_strong_scaling.py"): GENERAL_ENVS,
+    Path("configs/logreg_newton_cholesky_array_api.py"): [
+        "sklearn-pypi",
+        "sklearn-dev-nvidia",
+        "skl-intel",
+    ],
 }
 
 
