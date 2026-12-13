@@ -6,9 +6,11 @@ import json
 from pathlib import Path
 import statistics
 import subprocess as sp
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from sklbench.codegen import script_hash
 from sklbench.config import EstimatorCase
 from sklbench.orchestrator import implementation
 from sklbench.reporting.matching import read_all_results, read_failed_records
@@ -72,8 +74,8 @@ def test_real_runs_reach_the_dashboards_with_their_own_times(results_dir, monkey
     assert _orchestrate(monkeypatch, [_case()], "pypi00") == 0
     assert _orchestrate(monkeypatch, [_case()], "mkl000") == 0
 
+    # No preprocessing step: the generated data is used as is.
     assert {(result.method, len(result.times)) for result in read_all_results()} == {
-        ("preprocessing", 3),
         ("fit", 3),
         ("predict", 3),
     }
@@ -87,6 +89,8 @@ def test_real_runs_reach_the_dashboards_with_their_own_times(results_dir, monkey
     candidate = rows["sklearn-cf-mkl"]
     assert candidate["n_samples"] > 0 and candidate["n_features"] == 5
     assert candidate["status"] == "ok"
+    sha256 = parse_qs(urlsplit(candidate["script_url"]).fragment)["sha"][0]
+    assert (results_dir / "scripts" / f"{sha256}.py").is_file()
     assert 0 <= candidate["r2"] <= 1
 
 
@@ -96,6 +100,16 @@ def test_each_repeat_of_a_real_run_records_its_seeds(results_dir, monkeypatch):
     (path,) = (results_dir / "records").glob("*.json")
     runs = json.loads(path.read_text())["results"]
     assert [run["random_state"]["data"] for run in runs] == [0, 1, 2]
+
+
+def test_a_record_names_the_saved_script_that_ran(results_dir, monkeypatch):
+    assert _orchestrate(monkeypatch, [_case(alpha=2.0)], "pypi00") == 0
+
+    (path,) = (results_dir / "records").glob("*.json")
+    sha256 = json.loads(path.read_text())["script"]["sha256"]
+    script = (results_dir / "scripts" / f"{sha256}.py").read_text()
+    assert script_hash(script) == sha256
+    assert "from sklearn.linear_model import Ridge" in script
 
 
 def test_a_failing_run_is_recorded_and_doesnt_stop_the_next_ones(results_dir, monkeypatch):
@@ -109,7 +123,7 @@ def test_a_failing_run_is_recorded_and_doesnt_stop_the_next_ones(results_dir, mo
 
 
 def test_a_runner_that_cant_start_is_recorded_as_failed(results_dir, monkeypatch):
-    def cant_start(bench_case):
+    def cant_start(bench_case, script):
         raise sp.SubprocessError("unable to start runner")
 
     monkeypatch.setattr(implementation, "run_runner_from_case", cant_start)

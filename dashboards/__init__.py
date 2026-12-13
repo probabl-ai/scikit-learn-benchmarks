@@ -6,38 +6,37 @@ from pathlib import Path
 
 # Single source of truth for hardware-hash -> display name, shared by every
 # dashboard so a rename doesn't have to be repeated file by file. Names give
-# the machine kind plus a recognizable product line (Xeon, Ultra, M4, L4),
+# the machine kind plus a recognizable product line (Xeon, Ultra, M2, L4),
 # not exact model numbers or vendor codenames.
 # Dashboards list machines in this order: laptops, desktops, then servers.
 HARDWARE_NAMES = {
     "3b5e61": "Intel Core Ultra laptop",
-    "b281b2": "Apple M4 laptop",
     "be1055": "Low-end Intel laptop",
     "332097": "Intel Core Ultra desktop",
-    "5dcf30": "AMD Workstation",
     "534824": "High-end Intel Xeon server",
     "d189c4": "NVIDIA L4 VM",
-    "7c42d6": "64-core AMD EPYC VM",
+    "96b480": "64-core AMD EPYC VM",
+    "224382": "64-core Graviton4 VM",
+    "3dd14d": "Apple M2 laptop",
 }
 
 # So that a machine has the same color on every dashboard.
 HARDWARE_COLORS = {
     "3b5e61": "#2294c4",
-    "b281b2": "#f7931e",
     "be1055": "#15688c",
     "332097": "#8045e5",
-    "5dcf30": "#b76c13",
     "534824": "#2e9e5b",
     "d189c4": "#d1495b",
-    "7c42d6": "#c2379a",
+    "96b480": "#c2379a",
+    "224382": "#b07d12",
+    "3dd14d": "#f7931e",
 }
 
 GPU_NAMES = {
     "3b5e61": "Intel Core Ultra laptop GPU",
-    "b281b2": "Apple M4 laptop GPU",
     "332097": "Intel Arc B580",
-    "5dcf30": "NVIDIA RTX 2060",
     "d189c4": "NVIDIA L4 g6.2xlarge",
+    "3dd14d": "Apple M2 laptop GPU",
 }
 
 # Set of Pixi platforms (as declared by `platforms = [...]` in pixi.toml's
@@ -52,11 +51,11 @@ HARDWARE_PLATFORMS = {
     "3b5e61": {"linux-64"},
     "534824": {"linux-64"},
     "be1055": {"linux-64"},
-    "b281b2": {"osx-arm64"},
-    "5dcf30": {"win-64"},
     "332097": {"linux-64"},
     "d189c4": {"linux-64", "linux-64-cuda-12-9"},
-    "7c42d6": {"linux-64"},
+    "96b480": {"linux-64"},
+    "224382": {"linux-aarch64"},
+    "3dd14d": {"osx-arm64"},
 }
 
 # `SOURCE_CONFIGS`/`SOURCE_ENVS` of gen_cross_comparison, which draws on the broad

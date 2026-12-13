@@ -20,6 +20,10 @@ RESULT_FILE_RE = re.compile(r"^(?:.+_)?(\d{8}T\d{6}(?:\d{6})?Z)\.json$")
 # versions, so a driver update alone mints a new hash.
 HARDWARE_HASH_ALIASES = {
     "37bc7b": "3b5e61",  # Intel Core Ultra laptop, Level Zero 1.15 -> 1.17
+    "876fd3": "3b5e61",  # Intel Core Ultra laptop, Level Zero 1.17 -> 1.18
+    "4cfda5": "3b5e61",  # same drivers as 876fd3, GPUs listed in another order
+    "005ed3": "332097",  # Intel Core Ultra desktop, GPUs listed in another order
+    "51bec0": "d189c4",  # NVIDIA L4 VM, driver 595.91 -> 595.112
 }
 METRIC_ABS_TOLERANCE_FLOOR = 0.01
 METRIC_REL_TOLERANCE_FLOOR = 0.01
@@ -127,6 +131,11 @@ class BenchmarkRecord:
     profile_path: Path | None = None
     failed_case: dict | None = None
     ci_run_url: str | None = None
+    # Hash of the script that ran, see `sklbench.reporting.scripts`.
+    script: dict | None = None
+    # Commit of this repository that ran the case.
+    repository: dict | None = None
+    cpu_affinity: list[int] | None = None
 
     @property
     def implementation(self) -> Implementation:
@@ -183,7 +192,7 @@ class MethodResult:
     def is_sklearnex_fallback(self) -> bool:
         """Whether sklearnex silently fell back to stock scikit-learn for this
         result (no oneDAL acceleration), per `has_onedal_estimator` recorded in
-        `sklbench/runners/estimator/__main__.py`."""
+        `script_lib/sklbench_script_lib/helpers.py`."""
         if self.implementation.library != "sklearnex":
             return False
         values = self.attributes.get("has_onedal_estimator")
@@ -376,6 +385,9 @@ def read_benchmark_records(path=None) -> list[BenchmarkRecord]:
                 profile_path=profile_path,
                 failed_case=result_file.get("failed_case"),
                 ci_run_url=result_file.get("ci_run_url"),
+                script=result_file.get("script"),
+                repository=result_file.get("repository"),
+                cpu_affinity=(result_file["case"].get("bench") or {}).get("cpu_affinity"),
             )
         )
 

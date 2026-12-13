@@ -11,10 +11,6 @@ import psutil
 from ..config import Case, EstimatorCase, HPTuningCase
 
 
-RUNNER_MODULES = {
-    "estimator": "sklbench.runners.estimator",
-    "hptuning": "sklbench.runners.hptuning",
-}
 PY_SPY_NO_CHILD_PROCESS_ERROR = "Error: No child process (os error 10)"
 
 
@@ -123,18 +119,20 @@ def pin_process_affinity(pid: int, cores: list[int]) -> None:
 
 def generate_runner_command(
     bench_case: Case,
-    case_file: Path,
+    script: str,
+    run_dir: Path,
     n_runs: int,
     output_jsonl: Path,
     py_spy_output: Path | None = None,
     cprofile_output: Path | None = None,
 ) -> list[str]:
+    """Writes `script`, the generated script of the case, to `run_dir`, which
+    the command runs."""
+    script_file = run_dir / "script.py"
+    script_file.write_text(script, encoding="utf-8")
     runner_command = [
         sys.executable,
-        "-m",
-        bench_case.runner_module,
-        "--case-file",
-        str(case_file),
+        str(script_file),
         "--n-runs",
         str(n_runs),
         "--output-jsonl",
@@ -176,6 +174,7 @@ def parse_runner_jsonl(output_jsonl: Path) -> list[dict]:
 
 def run_runner_from_case(
     bench_case: Case,
+    script: str,
     py_spy_output: Path | None = None,
     cprofile_output: Path | None = None,
     n_runs_override: int | None = None,
@@ -193,14 +192,15 @@ def run_runner_from_case(
         and py_spy_output is None
         and cprofile_output is None
     ):
-        return _run_isolated_repeats(bench_case, n_runs, bench_time_limit)
+        return _run_isolated_repeats(bench_case, script, n_runs, bench_time_limit)
     return _run_runner_once(
-        bench_case, n_runs, bench_time_limit, py_spy_output, cprofile_output
+        bench_case, script, n_runs, bench_time_limit, py_spy_output, cprofile_output
     )
 
 
 def _run_isolated_repeats(
     bench_case: Case,
+    script: str,
     n_runs: int,
     bench_time_limit: float,
 ) -> tuple[int, list[dict], dict | None]:
@@ -222,7 +222,7 @@ def _run_isolated_repeats(
         if remaining <= 0:
             break
         return_code, repeat_rows, failed_case = _run_runner_once(
-            bench_case, 1, remaining, py_spy_output=None, cprofile_output=None
+            bench_case, script, 1, remaining, py_spy_output=None, cprofile_output=None
         )
         rows.extend(repeat_rows)
         if return_code != 0:
@@ -232,6 +232,7 @@ def _run_isolated_repeats(
 
 def _run_runner_once(
     bench_case: Case,
+    script: str,
     n_runs: int,
     bench_time_limit: float,
     py_spy_output: Path | None,
@@ -240,14 +241,11 @@ def _run_runner_once(
     bench_case_dict = bench_case.json_dict()
     with tempfile.TemporaryDirectory(prefix="sklbench-run-") as tmp_dir:
         tmp_path = Path(tmp_dir)
-        case_file = tmp_path / "case.json"
         output_jsonl = tmp_path / "result.jsonl"
-        with case_file.open("w", encoding="utf-8") as fp:
-            json.dump(bench_case_dict, fp)
-
         command = generate_runner_command(
             bench_case,
-            case_file,
+            script,
+            tmp_path,
             n_runs,
             output_jsonl,
             py_spy_output,

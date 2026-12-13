@@ -26,14 +26,16 @@ from sklbench.reporting.html import (
     BASE_TEMPLATE,
     DATE_RANGE_TEMPLATE,
     SOFTWARE_TEMPLATE,
+    detailed_results_table_html,
     format_duration_ms,
     render_hardware_tabs,
     render_software_tabs,
     scaling_line_plot_html,
     variant_color_map,
 )
+from sklbench.reporting.utils import without_keys
 from sklbench.reporting.matching import (
-    BenchmarkRecord, Implementation, date_range, matches_source_configs,
+    BenchmarkRecord, Implementation, MethodResult, date_range, matches_source_configs,
     read_benchmark_records,
 )
 
@@ -112,6 +114,9 @@ ABOUT_HTML = """<section class="panel">
       <li>rising: oversubscription, or bad interactions between joblib and
       the inner threading layer (they don't coordinate).</li>
     </ul>
+    <p>Under the plots, "Detailed results" has one row per search, with links to
+    its record and to the script that ran it. Its "fit time" is the same time per
+    <code>.fit()</code> call as in the plots.</p>
   </details>
 </section>"""
 
@@ -129,7 +134,7 @@ def _data_desc_raw(run: dict) -> dict:
     """`data_desc`'s pre-preprocessing shape - subsampled (per
     `hptuning.max_samples`) but not yet through whatever `preprocessing_kind`
     transform the pipeline applies. Older records (from before the runner
-    split `data_desc` into `raw`/`fit` - see `sklbench/runners/hptuning.py`)
+    split `data_desc` into `raw`/`fit` - see `Recorder.write_search`)
     stored this same shape flat instead of nested under `"raw"`."""
     desc = run.get("data_desc") or {}
     return desc.get("raw", desc)
@@ -182,7 +187,8 @@ def _n_candidates(record: BenchmarkRecord) -> int:
 
 def _n_splits(record: BenchmarkRecord) -> int:
     # Serialized without the key when it equals the model default.
-    return record.case["hptuning"].get("n_splits", 3)
+    n_splits = record.case["hptuning"].get("n_splits", 3)
+    return _n_jobs(record) if n_splits == "n_jobs" else n_splits
 
 
 def _n_fits(record: BenchmarkRecord) -> int:
@@ -425,6 +431,51 @@ def _failed_cases_html(hw_records: list[BenchmarkRecord]) -> str:
     return f'<section class="panel"><h3>Failed cases</h3><ul class="compact">{items}</ul></section>'
 
 
+def search_result(record: BenchmarkRecord) -> MethodResult | None:
+    """A search as a "fit" result whose times are the mean time per `.fit()` call
+    (see `_seconds_per_fit`), which divides out the
+    machine-dependent `n_splits`."""
+    n_fits = _n_fits(record)
+    times = [run["duration_s"] * 1000 / n_fits for run in record.runs if "duration_s" in run]
+    if not times:
+        return None
+    n_samples, n_features = _fit_shape([record])
+    if n_samples is None:
+        n_samples, n_features = _dataset_shape(record)
+    case = without_keys(record.case, excluded_names={"bench"})
+    case["implementation"] = record.case.get("implementation") or {"library": "sklearn"}
+    return MethodResult(
+        hardware_hash=record.hardware_hash,
+        software=software_build_name(record.software_hash),
+        software_hash=record.software_hash,
+        method="fit",
+        timestamp_recorded=record.timestamp_recorded,
+        case=case,
+        times=times,
+        data_desc={"samples": n_samples, "features": n_features},
+        metrics={},
+        record=record,
+    )
+
+
+def _detailed_results_html(hw_records: list[BenchmarkRecord]) -> str:
+    """One row per search, with the links to its record and to its script."""
+    results = [result for record in hw_records if (result := search_result(record))]
+    return detailed_results_table_html(
+        "hptuning",
+        {},
+        baseline_label="",
+        variant_label=lambda result: _env(result.record),
+        # Environments side by side for each search, by increasing `n_jobs`.
+        comparison_key=lambda result: (
+            f"{_row_key(result.record)} {_n_jobs(result.record):06d}"
+        ),
+        unmatched_candidate_results=results,
+        variant_column_title="Environment",
+        hide_empty_columns=True,
+    )
+
+
 def _row_sort_key(row_key: tuple) -> tuple:
     estimator, dataset, n_samples, n_features = row_key
     order = ESTIMATOR_ORDER.index(estimator) if estimator in ESTIMATOR_ORDER else len(ESTIMATOR_ORDER)
@@ -432,7 +483,10 @@ def _row_sort_key(row_key: tuple) -> tuple:
 
 
 def render_hardware_page(
-    records: list[BenchmarkRecord], hardware_hash: str, row_cell_html=_row_cell_html
+    records: list[BenchmarkRecord],
+    hardware_hash: str,
+    row_cell_html=_row_cell_html,
+    detailed_results: bool = False,
 ) -> str | None:
     hw_records = [record for record in records if record.hardware_hash == hardware_hash]
     if not hw_records:
@@ -464,6 +518,8 @@ def render_hardware_page(
             + "</section>"
         )
         sections.append(f'<div class="page-row">{grid}</div>')
+    if detailed_results:
+        sections.append(f'<div class="page-row">{_detailed_results_html(hw_records)}</div>')
 
     return "".join(sections)
 
@@ -480,7 +536,11 @@ def read_records() -> list[BenchmarkRecord]:
 
 
 def render_dashboard(
-    title: str, about_html: str, records: list[BenchmarkRecord], row_cell_html=_row_cell_html
+    title: str,
+    about_html: str,
+    records: list[BenchmarkRecord],
+    row_cell_html=_row_cell_html,
+    detailed_results: bool = False,
 ) -> str:
     hardware_hashes = sorted(
         {record.hardware_hash for record in records},
@@ -494,7 +554,7 @@ def render_dashboard(
     hardware_pages = [
         (
             HARDWARE_NAMES.get(hardware_hash, hardware_hash),
-            render_hardware_page(records, hardware_hash, row_cell_html),
+            render_hardware_page(records, hardware_hash, row_cell_html, detailed_results),
         )
         for hardware_hash in hardware_hashes
     ]
@@ -505,7 +565,7 @@ def render_dashboard(
 
 
 def generate(output_dir: Path) -> None:
-    html = render_dashboard(TITLE, ABOUT_HTML, read_records())
+    html = render_dashboard(TITLE, ABOUT_HTML, read_records(), detailed_results=True)
     output = output_dir / "hptuning_scalability.html"
     output.write_text(html)
     print(f"Dashboard written to {output}")

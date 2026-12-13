@@ -10,9 +10,8 @@ makes copies:
 
 - Synthetic linear: drop cases whose dense float64 X is over
   `MAX_ARRAY_BYTES` (e.g. Ridge 20M x 20 peaked at 21GB, LogisticRegression
-  8M x 20 at 9GB). For Ridge/LinearRegression, also drop cases whose
-  (n_features, n_features) Gram matrix is over that limit (LinearRegression
-  2200 x 17900 peaked at 10GB and failed; Ridge 5000 x 40000 peaked at 12GB).
+  8M x 20 at 9GB). For Ridge, also drop cases whose (n_features, n_features)
+  Gram matrix is over that limit (5000 x 40000 peaked at 12GB).
 - Real datasets: drop Ridge on `year_prediction_msd`. Its spline expansion
   peaked at 7-15GB depending on the implementation.
 
@@ -26,7 +25,7 @@ from sklbench.config import EstimatorCase
 
 MAX_ARRAY_BYTES = 2**30
 
-GRAM_ESTIMATORS = {"Ridge", "LinearRegression"}
+GRAM_ESTIMATORS = {"Ridge"}
 
 EXCLUDED_REAL_CASES = {("year_prediction_msd", "Ridge")}
 

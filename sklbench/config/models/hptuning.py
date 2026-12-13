@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from .base import BaseCase, JsonDict, Section
 from .estimator import Algorithm, Data, Implementation
@@ -16,13 +16,15 @@ class HPTuning(Section):
     # "kfold": `n_splits` shuffled folds (stratified for classification),
     # `test_size` is unused.
     cv: Literal["shuffle_split", "kfold"] = "shuffle_split"
-    n_splits: int = 3
+    # "n_jobs" ties the number of splits to the number of workers, so each
+    # worker has as many fits to do at every point of an `n_jobs` sweep.
+    n_splits: int | Literal["n_jobs"] = 3
     test_size: float = 0.2
     random_state: int = 42
-    # None picks "roc_auc" for classification datasets (data.name()'s
-    # n_classes is set) and "r2" otherwise - see `_default_scoring` in the
-    # runner.
+    # None picks "r2" for a dataset without classes, "roc_auc" for two
+    # classes and "roc_auc_ovr" for more. "silhouette" is for clustering.
     scoring: str | None = None
+    # Must be smaller than the dataset: the script subsamples without checking.
     max_samples: int | None = None
     joblib_backend: str = "loky"
     # Outer: parallel candidate fits (separate workers, via
@@ -32,6 +34,16 @@ class HPTuning(Section):
     n_jobs: int = 1
     inner_max_num_threads: int | None = None
 
+    @model_validator(mode="after")
+    def _check_n_splits(self) -> "HPTuning":
+        if self.n_splits == "n_jobs" and self.n_jobs < 1:
+            raise ValueError('n_splits="n_jobs" needs a positive n_jobs.')
+        return self
+
+    @property
+    def n_splits_count(self) -> int:
+        return self.n_jobs if self.n_splits == "n_jobs" else self.n_splits
+
 
 class HPTuningCase(BaseCase):
     algorithm: Algorithm
@@ -40,7 +52,21 @@ class HPTuningCase(BaseCase):
         default_factory=lambda: Implementation(library="sklearn")
     )
     hptuning: HPTuning = Field(default_factory=HPTuning)
-    runner_module: str = "sklbench.runners.hptuning"
+
+    @model_validator(mode="after")
+    def _check_data(self) -> "HPTuningCase":
+        if self.data.generation_kwargs is not None:
+            raise ValueError("A search needs a real dataset: generation_kwargs is not supported.")
+        # The search gets the data as loaded: its script has no conversion.
+        ignored = {
+            "data.order": self.data.order,
+            "data.dtype": self.data.dtype,
+            "implementation.data_library": self.implementation.data_library,
+        }
+        ignored = [name for name, value in ignored.items() if value is not None]
+        if ignored:
+            raise ValueError(f"A search does not convert its data: {', '.join(ignored)} not supported.")
+        return self
 
     def name(self, shortened: bool = False, separator: str = " ") -> str:
         return separator.join(
@@ -48,7 +74,7 @@ class HPTuningCase(BaseCase):
                 "hptuning",
                 self.algorithm.estimator,
                 self.data.name(shortened=shortened),
-                f"k{len(self.hptuning.candidates)}_splits{self.hptuning.n_splits}",
+                f"k{len(self.hptuning.candidates)}_splits{self.hptuning.n_splits_count}",
                 f"n_jobs{(self.hptuning.n_jobs)}",
             ]
         )

@@ -582,14 +582,14 @@ def summarize_software_env(
 HARDWARE_COMMERCIAL_INFO = {
     "Intel(R) Core(TM) i3-7020U CPU @ 2.30GHz": {"price_usd": 281, "release_year": 2018},
     "Intel(R) Xeon(R) 6787P": {"price_usd": 11_648, "release_year": 2025},
-    "Apple M4": {"price_usd": 1_599, "release_year": 2024},
     "Intel(R) Core(TM) Ultra X7 358H": {"price_usd": 1_299, "release_year": 2026},
-    # Self-built desktop, estimated from 2019 part prices (CPU $329, GPU $349).
-    "AMD Ryzen 7 3700X 8-Core Processor": {"price_usd": 1_100, "release_year": 2019},
+    "Apple M2": {"price_usd": 1_299, "release_year": 2022},
     # Cloud-only CPU; priced as the rented 8 vCPU + NVIDIA L4 VM it was benchmarked on.
     "AMD EPYC 7R13 Processor": {"price_per_hour_usd": 1, "release_year": 2024},
-    # Priced as the rented 64 vCPU, 256 GB RAM VM it was benchmarked on.
-    "AMD EPYC 9555P 64-Core Processor": {"price_per_hour_usd": 3, "release_year": 2024},
+    # Priced as the rented 64 vCPU, 256 GB RAM VMs they were benchmarked on
+    # (m8a.16xlarge in us-east-1, m8g.16xlarge in eu-west-3).
+    "AMD EPYC 9R45": {"price_per_hour_usd": 4, "release_year": 2024},
+    "Neoverse-V2": {"price_per_hour_usd": 3, "release_year": 2024},
 }
 
 # GPUs that are an integrated tile of a CPU package above rather than a separately
@@ -600,7 +600,7 @@ INTEGRATED_GPUS = {"Intel(R) Arc(TM) B390 GPU"}
 
 # Discrete GPUs whose price is already included in the machine price of the CPU
 # entry above.
-GPUS_PRICED_WITH_CPU = INTEGRATED_GPUS | {"NVIDIA GeForce RTX 2060", "NVIDIA L4"}
+GPUS_PRICED_WITH_CPU = INTEGRATED_GPUS | {"NVIDIA L4"}
 
 
 def _commercial_info(name: str) -> dict:

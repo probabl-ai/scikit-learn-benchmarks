@@ -6,7 +6,7 @@ dashboards.
 
 ## Setup
 
-Install pixi (>= 0.75):
+Install pixi (>= 0.85):
 
 ```bash
 curl -fsSL https://pixi.sh/install.sh | sh
@@ -78,7 +78,7 @@ except the MKL, Intel, CUDA and MPS ones.
 
 All environments use Python 3.14. The free-threaded ones
 (`sklearn-pypi-freethreading` and `sklearn-dev-freethreading`) set
-`PYTHON_GIL=0`, because otherwise importing pandas<3 turns the GIL back on.
+`PYTHON_GIL=0`, because otherwise importing fastparquet turns the GIL back on.
 
 The repository has a few layers:
 
@@ -87,19 +87,25 @@ The repository has a few layers:
   `generate_cases()`. See [configs/README.md](configs/README.md).
 - `sklbench/`: the local benchmark package:
     - `sklbench/config/`: Pydantic case models and the config script loader.
-    - `sklbench/orchestrator/`: captures the environment, launches one runner
+    - `sklbench/orchestrator/`: captures the environment, launches one
       subprocess per case, captures logs and errors, and writes result files.
-    - `sklbench/runners/`: runs a single expanded case; see
-      [sklbench/runners/README.md](sklbench/runners/README.md).
+    - `sklbench/codegen/`: renders a case into the stand-alone script that
+      runs it (`python -m sklbench.codegen --config ...` to write the scripts of
+      a config).
+      See [sklbench/codegen/README.md](sklbench/codegen/README.md).
     - `sklbench/reporting/`: result matching, environment summaries and HTML
       helpers. Apart from the initial result matching, it's fully vibe-coded.
+- `script_lib/`: `sklbench_script_lib`, what the generated scripts import
+  (datasets, result recording, estimator wrappers). A separate package, so
+  that `pip` can install it alone to run a script outside of this repository;
+  see [script_lib/README.md](script_lib/README.md).
 - `results/`: benchmark outputs and environment metadata, tracked with Git
   LFS.
 - `dashboards/index.py`: the only entry point for the full dashboard site. It
   generates the index page and calls `generate()` in each
   `dashboards/gen_*.py` module. Those modules read `results/` and write one
-  HTML page each, and are not run directly. The cross comparison and parallelized fits
-  pages also write one data file per variant, and pair results in the
+  HTML page each, and are not run directly. The cross comparison
+  page also writes one data file per variant, and pairs results in the
   browser (`sklbench/reporting/html/speedup_core.js`, tested in
   `tests/test_speedup_comparison.py`).
   `dashboards/index_comparison.py`
@@ -252,7 +258,7 @@ thread count need to set `MKL_NUM_THREADS` too.
 
 `sklearn-dev-freethreading` works the same way, for comparing the regular
 and free-threaded Python 3.14 builds on the same commit. It sets
-`PYTHON_GIL=0`, because otherwise importing pandas<3 turns the GIL back on.
+`PYTHON_GIL=0`, because otherwise importing fastparquet turns the GIL back on.
 
 ## PR Comparison Benchmarks
 
@@ -336,6 +342,13 @@ enhancements, new configs, etc.
 
 Once the PR is merged into `main`, the GitHub Pages workflow regenerates and
 deploys the dashboards.
+
+After deleting records, list the saved scripts and environments that no record
+refers to anymore, and delete them with `--delete`:
+
+```bash
+pixi run -e reporting python scripts/prune_results.py
+```
 
 Each dashboard lists where its results come from, in a collapsed section under
 the record count: the CI run, the PR and the commit that added them. Records

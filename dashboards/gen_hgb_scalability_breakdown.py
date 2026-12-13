@@ -1,7 +1,7 @@
 """HistGradientBoosting fit-time phase breakdown across thread counts.
 
 Reads the instrumented HGB records produced by `configs/hgb_scalability.py`
-(`sklbench/runners/estimator/wrappers/instrumented_hgb.py` swaps in an HGB
+(`script_lib/sklbench_script_lib/wrappers/instrumented_hgb.py` swaps in an HGB
 subclass that times binning/tree-growing sub-phases). One small-multiple
 stacked bar per workload, x-axis = thread count, segments = phase.
 
@@ -158,9 +158,8 @@ _SECONDS_ATTRIBUTES = [
 def _is_instrumented_hgb(record: BenchmarkRecord) -> bool:
     """Whether `record` is an instrumented-HGB result from `SOURCE_CONFIGS`,
     as opposed to some other config's HGB result that happens to carry phase
-    timings too, since `sklbench.runners.estimator.loading.wrapped_estimators`
-    instruments every HistGradientBoosting* estimator unconditionally
-    regardless of which config ran it."""
+    timings too: every HistGradientBoosting* estimator was instrumented
+    before cases had to ask for it with `algorithm.phase_timings`."""
     if not matches_source_configs(record.case, SOURCE_CONFIGS):
         return False
     estimator = record.case.get("algorithm", {}).get("estimator", "")

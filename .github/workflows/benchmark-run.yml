@@ -187,7 +187,7 @@ jobs:
       - name: Set up pixi
         uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
-          pixi-version: v0.75.0
+          pixi-version: v0.86.0
           environments: ${{ steps.resolve.outputs.setup_pixi_envs }}
           # `locked` (`pixi install --locked`) makes pixi verify the whole
           # workspace lock is fresh, which canonicalizes every environment's

@@ -22,8 +22,10 @@ def supported_logistic_regression_solvers(implem: Implementation | dict):
             # normal sklearn
             return {"lbfgs", "liblinear", "newton-cg", "newton-cholesky", "sag", "saga"}
         solvers = {"lbfgs"}
-        if _sklearn_version() >= (1, 10):
-            # newton-cholesky gained array API support in 1.10.
+        if _sklearn_version() >= (1, 11):
+            # newton-cholesky gained array API support in 1.10, but in 1.10.0
+            # it fails on torch and dpnp arrays (np.finfo on a torch dtype,
+            # np.empty_like on a dpnp array).
             solvers.add("newton-cholesky")
         return solvers
     elif implem.library == "cuml":
@@ -159,7 +161,7 @@ def filter_gpu_cases_if_unavailable(cases):
 
 
 # Estimators with a native cuML wrapper. Anything else in the all_models
-# matrix (ExtraTrees, LinearRegression, HistGradientBoosting, ...) has no
+# matrix (ExtraTrees, HistGradientBoosting, ...) has no
 # cuML implementation and would fail at estimator construction.
 _CUML_ESTIMATORS = {
     "LogisticRegression",

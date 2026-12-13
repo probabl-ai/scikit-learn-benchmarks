@@ -1,18 +1,18 @@
 [workspace]
 name = "scikit-learn-benchmarks"
 channels = ["conda-forge"]
-requires-pixi = ">=0.75"
+requires-pixi = ">=0.85"
 # Merged over pixi's default conda-forge mapping. Patches entries it gets
-# wrong: prefix.dev maps the free-threaded numpy build (used by
+# wrong: prefix.dev maps the free-threaded numpy and scipy builds (used by
 # sklearn-dev-freethreading) to no PyPI package, so pixi would install a
-# second, PyPI numpy over it.
+# second, PyPI copy over them.
 conda-pypi-map = { "conda-forge" = "conda-pypi-map.json" }
 platforms = [
     "linux-64",
     "linux-aarch64",
     "osx-arm64",
     "win-64",
-    { name = "linux-64-cuda-12-9", platform = "linux-64", cuda = "12.9" },
+    { name = "linux-64-cuda-12-9", subdir = "linux-64", cuda = "12.9" },
 ]
 
 [dependencies]
@@ -28,6 +28,10 @@ requests = "*"
 py-cpuinfo = "*"
 pydantic = "*"
 pytest = "*"
+jinja2 = "*"
+# Formats the generated benchmark scripts (sklbench/codegen). Pinned: the
+# runs of a script only share its saved file if it is formatted the same way.
+ruff = "==0.17.6"
 
 [pypi-dependencies]
 # `dpctl` is not here: it only ships manylinux x86_64 wheels, so pinning it
@@ -37,6 +41,8 @@ pytest = "*"
 # declared directly in the `intel`/`skl-intel` features instead, the only
 # ones where it's needed (it's also a transitive `dpnp` dependency there).
 scikit-learn-benchmarks = { path = ".", editable = true }
+# What the generated scripts import (see script_lib/README.md).
+sklbench-script-lib = { path = "script_lib", editable = true }
 openml = ">=0.15.1"
 nvidia-ml-py = "*"
 py-spy = "*"
@@ -59,13 +65,13 @@ python = { version = "3.14.*", build = "*_cp314t" }
 pycryptodome = "<4"
 
 [feature.py314t.activation.env]
-# pandas<3's `pandas._libs.pandas_parser` doesn't declare free-threading
-# support, so importing pandas silently re-enables the GIL for the whole
-# process. Benchmarks only call pandas from the main thread.
+# `fastparquet.cencoding` doesn't declare free-threading support, so importing
+# fastparquet silently re-enables the GIL for the whole process. Benchmarks
+# only read parquet files from the main thread.
 PYTHON_GIL = "0"
 
 [feature.sklearn-pypi.pypi-dependencies]
-scikit-learn = "==1.9.*"
+scikit-learn = "==1.10.*"
 # Vanilla `pip install scikit-learn` also pulls numpy/scipy/pandas as PyPI
 # wheels (bundled OpenBLAS), not conda-forge builds - keep this environment
 # on the same wheels so it reflects what most users actually run. fastparquet/
@@ -74,7 +80,7 @@ scikit-learn = "==1.9.*"
 # transitive conda dependency and defeat the point.
 numpy = "*"
 scipy = "*"
-pandas = "<3"
+pandas = ">=3"
 fastparquet = "*"
 h5py = "*"
 matplotlib = "*"
@@ -88,25 +94,25 @@ matplotlib = "*"
 # feature.sklearn-pypi.pypi-dependencies above.
 numpy = "*"
 scipy = "*"
-pandas = "<3"
+pandas = ">=3"
 fastparquet = "*"
 h5py = "*"
 matplotlib = "*"
 
 [feature.sklearn-conda.dependencies]
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 
 [feature.sklearn-openblas-pthreads.dependencies]
 libblas = { version = "*", build = "*_openblas" }
 liblapack = { version = "*", build = "*_openblas" }
 libopenblas = { version = "*", build = "*pthreads*" }
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 
 [feature.sklearn-openblas-openmp.dependencies]
 libblas = { version = "*", build = "*_openblas" }
 liblapack = { version = "*", build = "*_openblas" }
 libopenblas = { version = "*", build = "*openmp*" }
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 
 [feature.sklearn-openblas-pthreads-kmp-llvm]
 # The libgomp->libomp compat symlink build below is Linux-only (see the
@@ -130,7 +136,7 @@ platforms = ["linux-64"]
 libblas = { version = "*", build = "*mkl*" }
 liblapack = { version = "*", build = "*mkl*" }
 mkl = "*"
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 
 [feature.sklearn-dev.dependencies]
 cython = "*"
@@ -190,7 +196,7 @@ mkl = "*"
 # numpy-conda at all.
 numpy = "*"
 scipy = "*"
-pandas = "<3"
+pandas = ">=3"
 h5py = "*"
 matplotlib = "*"
 
@@ -203,14 +209,16 @@ fastparquet = "*"
 platforms = ["linux-64"]
 
 [feature.intel.dependencies]
-scikit-learn = "1.8.*"
+# sklearnex 2026.3.0 fails on LogisticRegression with scikit-learn 1.10
+# (fixed by uxlfoundation/scikit-learn-intelex#3582, not released yet).
+scikit-learn = "1.9.*"
 setuptools = "<82"
 
 [feature.intel.pypi-dependencies]
 array-api-compat = "*"
 dpctl = "*"
 dpnp = "*"
-scikit-learn-intelex-gpu = "*"
+scikit-learn-intelex-gpu = ">=2026.3"
 
 [feature.intel.activation.env]
 SCIPY_ARRAY_API = "1"
@@ -314,16 +322,13 @@ SCIPY_ARRAY_API = "1"
 PYTORCH_ENABLE_MPS_FALLBACK = "1"
 
 [feature.reporting.dependencies]
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 jupyter = "*"
 matplotlib = "*"
 plotly = "*"
 # wrangler@4 (Cloudflare Pages deploys) needs Node >=22, which the
 # self-hosted runners don't all provide.
 nodejs = ">=22"
-
-[feature.reporting.pypi-dependencies]
-Jinja2 = "*"
 
 [environments]
 # Explicit so a bare `pixi run` (no `-e`) still gets conda-forge numpy/scipy/
@@ -333,8 +338,8 @@ default = ["py314", "numpy-conda"]
 sklearn-pypi = ["py314", "sklearn-pypi"]
 sklearn-pypi-freethreading = ["py314t", "sklearn-pypi"]
 sklearn-cf-default = ["py314", "sklearn-conda", "numpy-conda"]
-# ^ this environement is the exact same than "sklearn-openblas-libgomp" in practice
-# so we never use it:
+# ^ on Linux, the same libraries as "sklearn-cf-libgomp-openblas". On macOS,
+# the same as "sklearn-cf-libomp-openblas-omp".
 sklearn-cf-libgomp-openblas = ["py314", "sklearn-openblas-pthreads", "numpy-conda"]
 sklearn-cf-libomp-openblas = ["py314", "sklearn-openblas-pthreads", "sklearn-openblas-pthreads-kmp-llvm", "numpy-conda"]
 sklearn-cf-libomp-openblas-omp = ["py314", "sklearn-openblas-openmp", "numpy-conda"]

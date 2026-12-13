@@ -17,7 +17,7 @@ its thread-scaling sweep, where a variable iteration count per thread count
 would confound the scaling measurement.
 
 Linear cases don't request Nystroem kernel approximation (the default of
-`linear_preprocessor` in `sklbench/runners/datasets/preprocessing.py`): it
+`linear` preprocessing, see `sklbench/codegen/data.py`): it
 was measured to hurt held-out performance on every dataset below (e.g. ROC
 AUC -0.02 to -0.06), unless the case is specifically exercising the Nystroem
 path (`kick`'s second LogisticRegression case below), which opts in via

@@ -1,6 +1,8 @@
 """Properties the benchmark configs must keep, whatever cases they define."""
 
+import ast
 from contextlib import contextmanager
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -8,17 +10,20 @@ import sys
 from types import SimpleNamespace
 from unittest import mock
 
+import pandas as pd
 import pytest
 
 from dashboards.gen_cross_comparison import comparison_key
-from dashboards.gen_hardware_parallel_fits import search_match_key
+from sklbench.codegen import render_unformatted
+from sklbench.codegen.facts import inspect_estimator
 from sklbench.config import load_cases_from_script
 from sklbench.reporting.matching import _case_without_bench
 from sklbench.reporting.utils import stable_json
-from sklbench.runners.hptuning import _build_pipeline
 
 
 CONFIGS_DIR = Path("configs").resolve()
+# As `dataset_facts` reads them from a data cache.
+DATASET_FACTS = json.loads((Path(__file__).parent / "dataset_facts.json").read_text())
 
 
 @pytest.fixture(autouse=True)
@@ -65,8 +70,6 @@ def _identities(cases, key):
     [
         ("configs/all_models.py", comparison_key),
         ("configs/all_models_16gb.py", comparison_key),
-        ("configs/hptuning.py", search_match_key),
-        ("configs/hptuning_all_models.py", search_match_key),
     ],
 )
 @pytest.mark.parametrize("pixi_env", ["sklearn-pypi", "intel"])
@@ -118,6 +121,23 @@ def test_cases_dont_depend_on_hash_randomization():
         for seed in ("1", "2")
     }
     assert len(outputs) == 1
+
+
+def _build_pipeline(case):
+    """The pipeline of the script of a search, without running the search."""
+    facts = inspect_estimator("sklearn", case.algorithm.estimator) | {
+        "dataset": DATASET_FACTS[case.data.dataset],
+        "sklearn_version": [1, 9],
+    }
+    script = ast.parse(render_unformatted(case, facts))
+    declarations = (ast.Import, ast.ImportFrom, ast.FunctionDef)
+    script.body = [node for node in script.body if isinstance(node, declarations)]
+    namespace = {}
+    exec(compile(script, "script.py", "exec"), namespace)
+    build_pipeline = namespace["build_pipeline"]
+    if build_pipeline.__code__.co_argcount:
+        return build_pipeline(pd.DataFrame({"category": pd.Categorical(["a", "b"])}))
+    return build_pipeline()
 
 
 @pytest.mark.parametrize("config", ["configs/hptuning.py", "configs/hptuning_all_models.py"])

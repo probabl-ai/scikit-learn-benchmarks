@@ -40,6 +40,9 @@ ONE_HOT = "preprocessor__categorical__onehot__"
 # step of the preprocessor.
 NYSTROEM_SPLINES = "preprocessor__columntransformer__numeric__"
 
+# The encoder that groups the rare categories of HistGradientBoosting.
+HGB_CATEGORIES = "preprocessor__columntransformer__categorical__"
+
 # The linear preprocessing appends the target encoding of the categorical
 # columns to their one-hot encoding.
 WITH_OR_WITHOUT_TARGET_ENCODING = [{}, {"preprocessor__categorical__target": "drop"}]
@@ -157,6 +160,7 @@ SEARCHES = [
         estimator="RandomForestClassifier",
         dataset="kddcup09_churn",
         preprocessing_kind="trees",
+        preprocessing_kwargs={"tunable_encoding": True},
         n_candidates=128,
         n_splits=5,  # ~2.3 h
         estimator_params={"n_estimators": 100, "n_jobs": -1},
@@ -172,6 +176,7 @@ SEARCHES = [
         estimator="RandomForestRegressor",
         dataset="diamonds",
         preprocessing_kind="trees",
+        preprocessing_kwargs={"tunable_encoding": True},
         n_candidates=128,
         n_splits=5,  # ~1.3 h
         estimator_params={"n_estimators": 100, "n_jobs": -1},
@@ -188,6 +193,7 @@ SEARCHES = [
         estimator="RandomForestClassifier",
         dataset="amazon_employee_access",
         preprocessing_kind="trees",
+        preprocessing_kwargs={"tunable_encoding": True},
         n_candidates=128,
         n_splits=5,  # ~20 min
         estimator_params={"n_estimators": 100, "n_jobs": -1},
@@ -219,6 +225,7 @@ SEARCHES = [
         estimator="ExtraTreesRegressor",
         dataset="ames_housing",
         preprocessing_kind="trees",
+        preprocessing_kwargs={"tunable_encoding": True},
         n_candidates=512,
         n_splits=5,  # ~2 h
         estimator_params={"n_estimators": 500, "n_jobs": -1},
@@ -241,8 +248,8 @@ SEARCHES = [
         n_splits=5,  # ~40 min
         estimator_params={"early_stopping": False},
         space={
-            "preprocessor__max_categories": [16, 64, 252],
-            "preprocessor__min_frequency": [5, 20],
+            f"{HGB_CATEGORIES}max_categories": [16, 64, 252],
+            f"{HGB_CATEGORIES}min_frequency": [5, 20],
             "estimator__learning_rate": [0.03, 0.05, 0.1, 0.2],
             "estimator__max_iter": [100, 200, 400],
             "estimator__max_leaf_nodes": [7, 15, 31, 63],
@@ -259,8 +266,8 @@ SEARCHES = [
         n_splits=5,  # ~30 min
         estimator_params={"early_stopping": False},
         space={
-            "preprocessor__max_categories": [16, 64, 252],
-            "preprocessor__min_frequency": [5, 20],
+            f"{HGB_CATEGORIES}max_categories": [16, 64, 252],
+            f"{HGB_CATEGORIES}min_frequency": [5, 20],
             "estimator__learning_rate": [0.03, 0.05, 0.1, 0.2],
             "estimator__max_iter": [100, 200, 400],
             "estimator__max_leaf_nodes": [15, 31, 63, 127],

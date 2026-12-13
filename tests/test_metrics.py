@@ -4,7 +4,7 @@ two implementations are flagged as not equivalent on the dashboards."""
 import numpy as np
 import pytest
 
-from sklbench.runners.estimator.metrics import get_subset_metrics_of_estimator
+from sklbench_script_lib.metrics import get_subset_metrics_of_estimator
 
 
 class Classifier:
