@@ -110,6 +110,13 @@
    }
   }
  },
+ "gist": {
+  "default_split": {
+   "train_size": 1000000,
+   "test_size": 1000,
+   "shuffle": false
+  }
+ },
  "higgs": {
   "default_split": {
    "train_size": 10000000,

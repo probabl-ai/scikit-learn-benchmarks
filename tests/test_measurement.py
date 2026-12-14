@@ -325,16 +325,17 @@ def test_a_search_fits_each_candidate_on_each_split(monkeypatch, tmp_path, mixed
     assert row["scoring"] == "r2"
 
 
+@pytest.mark.parametrize("threads_per_fit, n_jobs", [(3, 2), (16, 1)])
 def test_a_search_with_threads_per_fit_shares_the_cpus_between_its_fits(
-    monkeypatch, tmp_path, mixed_dataset
+    monkeypatch, tmp_path, mixed_dataset, threads_per_fit, n_jobs
 ):
-    case = _search_case("trees", {"remove_nans": True}, threads_per_fit=3)
+    case = _search_case("trees", {"remove_nans": True}, threads_per_fit=threads_per_fit)
     monkeypatch.setattr("joblib.cpu_count", lambda only_physical_cores=False: 6)
 
     # A class that the workers can import.
     (row,) = _run_script(monkeypatch, tmp_path, case, Ridge, **_dataset_facts(case.data))
 
-    assert row["n_jobs"] == 2
+    assert row["n_jobs"] == n_jobs
     assert len(row["cv_task_times"]) == 6
 
 

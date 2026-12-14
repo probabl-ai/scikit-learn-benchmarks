@@ -6,7 +6,8 @@ Each search fits `n_candidates` seeded random points of its `space` on
 `n_splits` shuffled folds. It runs `cpu_count() // threads_per_fit` fits at a
 time, each with `threads_per_fit` threads: OpenMP and BLAS through joblib, and
 `n_jobs` for the forests (joblib 1.6.0 doesn't limit this nested call, its next
-release does, joblib/joblib#1825).
+release does, joblib/joblib#1825). A machine with fewer logical CPUs than
+`threads_per_fit` runs one fit at a time, on all of them.
 
 `threads_per_fit` is the smallest power of two that leaves at most 1 GiB to
 each thread, given `fit_memory_gib`, the peak memory of a fit of the search.
@@ -22,10 +23,10 @@ number of folds or a dataset changes.
 
 7 searches fit under 1 GiB (1 thread per fit). They have 640 to 2,560 fits,
 enough to feed every logical CPU of a large server, and take ~6.5 CPU-hours
-in total. The 8 others, on datasets of 0.5M to 11M rows, need 1.3 to 6.8 GiB
-(2, 4 or 8 threads per fit). They have 3 folds and fewer candidates, at least
-one fit per worker of a server with 344 logical CPUs, and take ~18 CPU-hours
-in total.
+in total. The 9 others, on datasets of 0.5M to 11M rows, need 1.3 to 9.8 GiB
+(2, 4, 8 or 16 threads per fit). They have 3 folds and fewer candidates, at
+least one fit per worker of a server with 344 logical CPUs, and take ~21
+CPU-hours in total.
 
 The estimate next to each `n_splits` is the CPU time of the search (time x
 threads of its fits). For the searches under 1 GiB it is extrapolated from the
@@ -35,6 +36,7 @@ fold of every candidate on the Xeon, with all its cores busy.
 Linear models mostly tune the preprocessing, which changes the shape of the
 problem given to the solver (left at its default). Tree models mostly tune
 their own hyper-parameters, plus the encoding of the categorical columns.
+KMeans tunes its number of clusters, with two seeds each.
 
 A `space` maps a pipeline parameter to its list of values. An entry whose
 values are dicts sets several parameters at once (for example an encoding and
@@ -333,6 +335,22 @@ SEARCHES = [
             "estimator__l2_regularization": [0.0, 1.0],
         },
     ),
+    # KMeans, scored on the silhouette. `tol` and `max_iter` fix the number of
+    # iterations (100), as in `all_models.py`.
+    dict(
+        # 1M image descriptors with 960 dimensions, in float32.
+        estimator="KMeans",
+        dataset="gist",
+        fit_memory_gib=9.83,
+        scoring="silhouette",
+        n_candidates=16,
+        n_splits=3,  # ~3 h
+        estimator_params={"tol": 1e-9, "max_iter": 100, "init": "k-means++", "n_init": 1},
+        space={
+            "estimator__n_clusters": [10, 11, 12, 13, 14, 16, 18, 20],
+            "estimator__random_state": [42, 1789],
+        },
+    ),
 ]
 
 
@@ -396,6 +414,7 @@ def generate_cases() -> list[HPTuningCase]:
                     cv="kfold",
                     n_splits=search["n_splits"],
                     threads_per_fit=threads_per_fit,
+                    scoring=search.get("scoring"),
                     random_state=3198,
                 ),
             ))
