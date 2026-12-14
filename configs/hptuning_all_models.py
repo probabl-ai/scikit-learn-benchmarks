@@ -355,27 +355,6 @@ SEARCHES = [
 ]
 
 
-def _candidates(space: dict, n_candidates: int, seed: int = 0) -> list[dict]:
-    """`n_candidates` distinct points of `space`, the same on every machine
-    (legacy `RandomState` streams don't change across numpy versions)."""
-    names = sorted(space)
-    shape = [len(space[name]) for name in names]
-    n_points = int(np.prod(shape))
-    if n_points < n_candidates:
-        raise ValueError(f"The space has {n_points} points, fewer than {n_candidates}")
-    indices = np.random.RandomState(seed).choice(n_points, size=n_candidates, replace=False)
-    candidates = []
-    # Kept in drawing order: sorted, the fits running at the same time would
-    # share most of their parameters.
-    for point in zip(*np.unravel_index(indices, shape)):
-        candidate = {}
-        for name, index in zip(names, point):
-            value = space[name][index]
-            candidate.update(value if isinstance(value, dict) else {name: value})
-        candidates.append(candidate)
-    return candidates
-
-
 def _threads_per_fit(fit_memory_gib: float) -> int:
     """The smallest power of two that leaves at most 1 GiB to each thread."""
     return 2 ** max(0, math.ceil(math.log2(fit_memory_gib)))
@@ -411,7 +390,8 @@ def generate_cases() -> list[HPTuningCase]:
                 ),
                 implementation=implem,
                 hptuning=HPTuning(
-                    candidates=_candidates(search["space"], search["n_candidates"]),
+                    space=search["space"],
+                    n_candidates=search["n_candidates"],
                     cv="kfold",
                     n_splits=search["n_splits"],
                     threads_per_fit=threads_per_fit,

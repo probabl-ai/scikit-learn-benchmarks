@@ -147,5 +147,5 @@ def test_search_candidates_are_parameters_of_the_pipeline(monkeypatch, config):
     """A mistyped parameter path would only fail once the benchmark runs."""
     for case in _cases(monkeypatch, config, "sklearn-pypi"):
         pipeline = _build_pipeline(case)
-        for candidate in case.hptuning.candidates:
+        for candidate in case.hptuning.all_candidates():
             pipeline.set_params(**candidate)

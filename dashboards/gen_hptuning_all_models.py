@@ -158,8 +158,10 @@ class Search:
     @property
     def subtitle(self) -> str:
         hptuning = self.record.case["hptuning"]
+        # Records from before the scripts drew their candidates list them.
+        n_candidates = hptuning.get("n_candidates") or len(hptuning["candidates"])
         return (
-            f"{len(hptuning['candidates'])} candidates x {hptuning.get('n_splits', 3)} splits, "
+            f"{n_candidates} candidates x {hptuning.get('n_splits', 3)} splits, "
             f"{hptuning['threads_per_fit']} thread(s) per fit"
         )
 

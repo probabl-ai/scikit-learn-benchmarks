@@ -21,8 +21,15 @@ from time import perf_counter
 {{ build_pipeline }}
 
 
+{% if space %}
+# The search fits {{ n_candidates }} random points of this space, each on every split. A
+# dict sets the parameters it names: its key in the space is only a label.
+space = {{ space }}
+{{ draw }}
+{% else %}
 # Each candidate is fitted on every split.
 candidates = {{ candidates }}
+{% endif %}
 # One single-valued grid per candidate: the search fits the candidates and
 # nothing else, all the splits of one before the next.
 param_grid = [{name: [value] for name, value in candidate.items()} for candidate in candidates]

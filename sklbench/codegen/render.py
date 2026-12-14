@@ -251,6 +251,13 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
     if config_module is not None:
         modules.add(config_module)
 
+    drawn = hptuning.space is not None
+    draw = None
+    if drawn:
+        imports["sklbench_script_lib.helpers"].append("draw_candidates")
+        keywords = {"n_candidates": hptuning.n_candidates, "seed": hptuning.candidates_seed}
+        draw = call("candidates", "draw_candidates", ["space"], keywords)
+
     return _ENVIRONMENT.get_template("hptuning.py.j2").render(
         title=case.name(),
         source_config=case.metadata.get("source_config"),
@@ -260,13 +267,15 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         set_config=set_config,
         build_pipeline=function("build_pipeline", "X" if encoder.uses_x else "", lines, pipeline),
         pipeline="build_pipeline(X)" if encoder.uses_x else "build_pipeline()",
-        candidates=literal(hptuning.candidates),
+        candidates=None if drawn else literal(hptuning.candidates),
+        space=literal(hptuning.space) if drawn else None,
+        draw=draw,
         load=call("X, y", "load_data", [], _present(data, ["source", "dataset", "id", "n_features"])),
         subsample=subsample,
         cv=call("cv", splitter, [], split_keywords),
         parallel_config=parallel_config,
         n_jobs=n_jobs,
-        n_candidates=len(hptuning.candidates),
+        n_candidates=hptuning.candidate_count,
         n_jobs_value=hptuning.n_jobs,
         threads_per_fit=hptuning.threads_per_fit,
         scorer=literal(scorer),

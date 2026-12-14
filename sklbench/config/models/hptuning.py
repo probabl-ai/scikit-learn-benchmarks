@@ -12,6 +12,12 @@ class HPTuning(Section):
     # Each candidate maps pipeline param paths (e.g. "estimator__C") to one
     # value. Every candidate is fit on the `n_splits` splits of `cv`.
     candidates: list[JsonDict] = Field(default_factory=lambda: [{}])
+    # Instead of `candidates`: the script draws `n_candidates` points of
+    # `space` with `sklbench_script_lib.helpers.draw_candidates`, and shows
+    # the space rather than hundreds of candidates.
+    space: dict[str, list] | None = None
+    n_candidates: int | None = Field(default=None, ge=1)
+    candidates_seed: int = 0
     # "shuffle_split": `n_splits` random train/test splits of `test_size`.
     # "kfold": `n_splits` shuffled folds (stratified for classification),
     # `test_size` is unused.
@@ -57,6 +63,26 @@ class HPTuning(Section):
             )
         return self
 
+    @model_validator(mode="after")
+    def _check_space(self) -> "HPTuning":
+        if (self.space is None) != (self.n_candidates is None):
+            raise ValueError("space and n_candidates go together.")
+        if self.space is not None and "candidates" in self.model_fields_set:
+            raise ValueError("Set either candidates or space, not both.")
+        return self
+
+    @property
+    def candidate_count(self) -> int:
+        return len(self.candidates) if self.space is None else self.n_candidates
+
+    def all_candidates(self) -> list[JsonDict]:
+        """The candidates the script fits, drawn from `space` if it is set."""
+        if self.space is None:
+            return self.candidates
+        from sklbench_script_lib.helpers import draw_candidates
+
+        return draw_candidates(self.space, self.n_candidates, self.candidates_seed)
+
     @property
     def n_splits_count(self) -> int:
         return self.n_jobs if self.n_splits == "n_jobs" else self.n_splits
@@ -91,7 +117,7 @@ class HPTuningCase(BaseCase):
                 "hptuning",
                 self.algorithm.estimator,
                 self.data.name(shortened=shortened),
-                f"k{len(self.hptuning.candidates)}_splits{self.hptuning.n_splits_count}",
+                f"k{self.hptuning.candidate_count}_splits{self.hptuning.n_splits_count}",
                 (
                     f"n_jobs{self.hptuning.n_jobs}"
                     if self.hptuning.threads_per_fit is None

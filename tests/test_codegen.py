@@ -95,6 +95,27 @@ def test_every_search_case_gets_a_script_with_its_own_candidates(monkeypatch, pi
         assert keywords == case.algorithm.estimator_params, case.name()
 
 
+def test_a_search_over_a_space_draws_its_candidates_in_the_script(monkeypatch):
+    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "sklearn-pypi")
+    cases = load_cases_from_script("configs/hptuning_all_models.py")
+    assert cases and all(case.hptuning.space is not None for case in cases)
+
+    scripts = format_scripts([render_unformatted(case, _facts(case)) for case in cases])
+    for case, script in zip(cases, scripts):
+        compile(script, "script.py", "exec")
+        assignments = {
+            node.targets[0].id: node.value
+            for node in ast.parse(script).body
+            if isinstance(node, ast.Assign)
+        }
+        assert ast.literal_eval(assignments["space"]) == case.hptuning.space, case.name()
+        draw = assignments["candidates"]
+        keywords = {keyword.arg: ast.literal_eval(keyword.value) for keyword in draw.keywords}
+        assert keywords == {"n_candidates": case.hptuning.n_candidates, "seed": 0}, case.name()
+        # The point of the space: a script someone can read.
+        assert len(script.splitlines()) < 200, case.name()
+
+
 def test_a_script_only_depends_on_the_case_and_its_facts():
     script = render(_case(alpha=2.0), FACTS)
 

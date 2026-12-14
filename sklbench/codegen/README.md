@@ -45,6 +45,10 @@ candidates, the splits and the timed `GridSearchCV` fit. It imports
 search needs a real dataset, and gets it as loaded: the config rejects
 `data.order`, `data.dtype` and `implementation.data_library`.
 
+A search with `hptuning.space` shows the space in its script and draws its
+`n_candidates` candidates there with `draw_candidates`, instead of listing
+hundreds of them.
+
 A search with `hptuning.threads_per_fit` works out its `n_jobs` on the machine
 that runs the script (the logical CPUs divided by the threads of a fit), so
 the same script uses every CPU of any machine. With fewer logical CPUs than
