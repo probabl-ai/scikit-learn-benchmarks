@@ -14,6 +14,7 @@ from dashboards import (
     dashboard_output_dir,
     gen_cross_comparison,
     gen_hgb_scalability_breakdown,
+    gen_hptuning_all_models,
     gen_hptuning_scalability,
     gen_models_scalability,
 )
@@ -78,6 +79,7 @@ DASHBOARDS = [
         (gen_cross_comparison, gen_cross_comparison.ENTRY_PAGE),
         (gen_models_scalability, "models_scalability.html"),
         (gen_hptuning_scalability, "hptuning_scalability.html"),
+        (gen_hptuning_all_models, "hptuning_all_models.html"),
         (gen_hgb_scalability_breakdown, "hgb_scaling.html"),
     ]
 ]
@@ -86,6 +88,7 @@ DASHBOARD_DESCRIPTIONS = {
     gen_cross_comparison.ENTRY_PAGE: "Comparison of fit times across any software variant and any machine: cuML, scikit-learn-intelex, <dfn>Array API</dfn> backends, <dfn>BLAS/OpenMP builds</dfn>, on the same machine or another one.",
     "models_scalability.html": "How a single fit scales with more CPU cores.",
     "hptuning_scalability.html": "<dfn>Speed-up</dfn> from evaluating search <dfn>candidates</dfn> in parallel.",
+    "hptuning_all_models.html": "Realistic hyper-parameter searches on all the <dfn>CPU cores</dfn> of each machine: how they speed up on bigger machines, and with the conda-forge <dfn>build</dfn>.",
     "hgb_scaling.html": "Fit time per phase as the thread count grows. This is mostly an investigation for scikit-learn developers.",
 }
 

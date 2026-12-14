@@ -1,0 +1,529 @@
+"""Realistic hyper-parameter searches of `configs/hptuning_all_models.py`,
+compared across machines and across scikit-learn builds.
+
+A "machine" here is a (hardware, logical CPUs used) pair: a run bound to one
+socket of a server has the hardware hash of the whole server, and only the
+thread count of its software environment tells it apart.
+
+Every point is the mean of the runs of a search, with a bar from the fastest
+run to the slowest one.
+"""
+from collections import defaultdict
+from dataclasses import dataclass
+from html import escape
+import math
+from pathlib import Path
+from statistics import mean
+
+from plotly import graph_objects as go
+
+from dashboards import HARDWARE_COLORS, HARDWARE_NAMES
+from dashboards.gen_hptuning_scalability import search_result
+from sklbench.reporting.envs import read_env, software_build_name
+from sklbench.reporting.html import (
+    BASE_TEMPLATE,
+    DATE_RANGE_TEMPLATE,
+    PLOT_TEMPLATE,
+    detailed_results_table_html,
+    format_duration_ms,
+    render_software_tabs,
+)
+from sklbench.reporting.html.plot import REFERENCE_LINE_COLOR
+from sklbench.reporting.matching import (
+    BenchmarkRecord, date_range, matches_source_configs, read_benchmark_records,
+)
+
+
+TITLE = "Realistic hyper-parameter searches across machines and builds"
+SOURCE_CONFIGS = ["configs/hptuning_all_models.py"]
+SOURCE_ENVS = ["sklearn-pypi", "sklearn-cf-mkl", "sklearn-cf-default"]
+
+BASELINE_ENV = "sklearn-pypi"
+ENV_SYMBOLS = {"sklearn-pypi": "circle", "sklearn-cf-mkl": "diamond", "sklearn-cf-default": "square"}
+ENV_LEGEND_GLYPHS = {"circle": "●", "diamond": "◆", "square": "■"}
+
+ESTIMATOR_ORDER = [
+    "LogisticRegression",
+    "Ridge",
+    "RandomForestClassifier",
+    "RandomForestRegressor",
+    "ExtraTreesRegressor",
+    "HistGradientBoostingClassifier",
+    "HistGradientBoostingRegressor",
+    "KMeans",
+]
+
+ABOUT_HTML = """<section class="panel">
+  <p>This dashboard times 16 realistic <dfn>hyperparameters</dfn> searches, one
+  per (model, dataset) pair, each on all the <dfn>logical CPUs</dfn> of the machine.
+  It answers two questions: how much faster a search gets on a bigger machine,
+  and whether the <dfn>conda-forge</dfn> <dfn>build</dfn> of scikit-learn
+  changes anything compared to the <dfn>PyPI</dfn> one.</p>
+  <p>A search fits the same <dfn>candidates</dfn> on the same <dfn>CV splits</dfn>
+  on every machine. It runs several fits at a time, each with 1 to 16
+  <dfn>threads</dfn>: enough for a fit to have at most 1 GiB of memory per thread.
+  So a search keeps every logical CPU busy, and needs about 1 GiB for each.</p>
+  <details class="about-section">
+    <summary>How to read</summary>
+    <p>Each search ran twice. A point or a bar is the mean of the two runs, and
+    the thin line goes from the fastest run to the slowest one.</p>
+    <ul>
+      <li>"All the searches" is the time to run the 16 searches one after the
+      other with the PyPI build.</li>
+      <li>"Each search" has one plot per search, with one point per machine and
+      build. The x-axis is the number of logical CPUs of the machine, and both
+      axes are in log scale. The dashed line is the <dfn>perfect-scaling line</dfn>
+      from the smallest machine: points above it got less out of their CPUs.</li>
+      <li>Its "CPU time" tab sums the time of the fits and of their scoring,
+      times their number of threads. It is the same work on every machine: when
+      it is higher, the CPUs are slower while they are all busy (<dfn>SMT</dfn>,
+      memory bandwidth, lower frequency). When the <dfn>wall-clock time</dfn> is
+      high but the CPU time isn't, CPUs sat idle during the search.</li>
+      <li>"conda-forge vs PyPI" gives the <dfn>speed-up</dfn> of the conda-forge
+      build over the PyPI one on the same machine. Above 1x (green), conda-forge
+      is faster. The conda-forge build uses <dfn>MKL</dfn> on x86 machines and
+      <dfn>OpenBLAS</dfn> on the ARM one.</li>
+    </ul>
+    <p>A machine named with "N of M logical CPUs" ran the searches on a part of
+    its CPUs only (one socket of the two).</p>
+  </details>
+  <p>On the benchmarked cases:</p>
+  <ul>
+    <li>Bigger machines finish the searches faster, but far from proportionally
+    to their number of CPUs. One socket of the <b>Xeon</b> server (86 cores) is
+    no faster than the 64-core VMs, and its second socket brings well under 2x:
+    the same fits cost 2 to 3 times more CPU time there.</li>
+    <li>The build doesn't matter for <b>random forests</b>, <b>extra-trees</b>
+    and <b>HistGradientBoosting</b>.</li>
+    <li>For the <b>linear models</b> and <b>KMeans</b>, <b>MKL</b> can help or
+    hurt depending on the machine: it speeds up some searches on the Xeon
+    server and slows the same ones down on the AMD EPYC VM.</li>
+  </ul>
+</section>"""
+
+
+@dataclass(frozen=True)
+class Machine:
+    hardware_hash: str
+    n_cpus: int
+    # Logical CPUs of the largest run on this hardware.
+    n_cpus_total: int
+
+    @property
+    def partial(self) -> bool:
+        return self.n_cpus < self.n_cpus_total
+
+    @property
+    def label(self) -> str:
+        name = HARDWARE_NAMES.get(self.hardware_hash, self.hardware_hash)
+        if self.partial:
+            name += f" ({self.n_cpus} of {self.n_cpus_total} logical CPUs)"
+        return name
+
+    @property
+    def color(self) -> str:
+        return HARDWARE_COLORS.get(self.hardware_hash, "#666666")
+
+
+@dataclass
+class Search:
+    record: BenchmarkRecord
+    machine: Machine
+    env: str
+    key: tuple[str, str]
+
+    @property
+    def wall_s(self) -> list[float]:
+        return [run["duration_s"] for run in self.record.runs if "duration_s" in run]
+
+    @property
+    def cpu_s(self) -> list[float]:
+        threads = self.record.case["hptuning"]["threads_per_fit"]
+        return [
+            threads * sum(task["fit_time_s"] + task["score_time_s"] for task in run["cv_task_times"])
+            for run in self.record.runs
+            if "cv_task_times" in run
+        ]
+
+    @property
+    def title(self) -> str:
+        return " / ".join(self.key)
+
+    @property
+    def subtitle(self) -> str:
+        hptuning = self.record.case["hptuning"]
+        return (
+            f"{len(hptuning['candidates'])} candidates x {hptuning.get('n_splits', 3)} splits, "
+            f"{hptuning['threads_per_fit']} thread(s) per fit"
+        )
+
+
+def _n_cpus(software_hash: str) -> int:
+    return max(info["num_threads"] for info in read_env("software", software_hash)["threadpool_info"])
+
+
+def _key_order(key: tuple[str, str]) -> tuple:
+    estimator, dataset = key
+    order = ESTIMATOR_ORDER.index(estimator) if estimator in ESTIMATOR_ORDER else len(ESTIMATOR_ORDER)
+    return (order, dataset)
+
+
+def read_searches() -> list[Search]:
+    """The latest record of each (machine, build, search) that has timings."""
+    records = [
+        record
+        for record in read_benchmark_records()
+        if matches_source_configs(record.case, SOURCE_CONFIGS) and record.runs
+    ]
+    n_cpus_total: dict[str, int] = defaultdict(int)
+    for record in records:
+        n_cpus_total[record.hardware_hash] = max(
+            n_cpus_total[record.hardware_hash], _n_cpus(record.software_hash)
+        )
+    latest: dict[tuple, Search] = {}
+    for record in records:
+        search = Search(
+            record=record,
+            machine=Machine(
+                record.hardware_hash,
+                _n_cpus(record.software_hash),
+                n_cpus_total[record.hardware_hash],
+            ),
+            env=software_build_name(record.software_hash),
+            key=(record.case["algorithm"]["estimator"], record.case["data"]["dataset"]),
+        )
+        if not search.wall_s:
+            continue
+        slot = (search.machine, search.env, search.key)
+        current = latest.get(slot)
+        if current is None or record.timestamp_recorded > current.record.timestamp_recorded:
+            latest[slot] = search
+    return list(latest.values())
+
+
+def _machines(searches: list[Search]) -> list[Machine]:
+    return sorted({search.machine for search in searches}, key=lambda m: (m.n_cpus, m.label))
+
+
+def _duration(seconds: float) -> str:
+    return format_duration_ms(seconds * 1000)
+
+
+def _spread(values: list[float]) -> str:
+    if len(values) < 2:
+        return "1 run"
+    return f"{len(values)} runs: {_duration(min(values))} to {_duration(max(values))}"
+
+
+def _figure_html(fig: go.Figure, height: int) -> str:
+    fig.update_layout(template=PLOT_TEMPLATE)
+    return fig.to_html(
+        full_html=False,
+        include_plotlyjs=False,
+        config={"responsive": True},
+        default_width="100%",
+        default_height=f"{height}px",
+    )
+
+
+def _totals_html(searches: list[Search]) -> str:
+    """Time of all the searches with the baseline build, for the machines that
+    have them all."""
+    keys = {search.key for search in searches}
+    rows, incomplete = [], []
+    for machine in _machines(searches):
+        runs = [s for s in searches if s.machine == machine and s.env == BASELINE_ENV]
+        if not runs:
+            continue
+        if len(runs) < len(keys):
+            incomplete.append(f"{machine.label} ({len(runs)} of {len(keys)} searches)")
+            continue
+        rows.append((
+            machine,
+            sum(mean(s.wall_s) for s in runs),
+            sum(min(s.wall_s) for s in runs),
+            sum(max(s.wall_s) for s in runs),
+        ))
+    if not rows:
+        return ""
+    slowest = max(total for _, total, _, _ in rows)
+    fig = go.Figure(go.Bar(
+        y=[machine.label for machine, *_ in rows],
+        x=[total / 60 for _, total, _, _ in rows],
+        orientation="h",
+        marker={
+            "color": [machine.color for machine, *_ in rows],
+            "opacity": [0.55 if machine.partial else 1 for machine, *_ in rows],
+        },
+        error_x={
+            "type": "data",
+            "symmetric": False,
+            "array": [(high - total) / 60 for _, total, _, high in rows],
+            "arrayminus": [(total - low) / 60 for _, total, low, _ in rows],
+            "color": "#222832",
+            "thickness": 1.2,
+            "width": 4,
+        },
+        text=[
+            f"  {total / 60:.0f} min, {slowest / total:.1f}x, {machine.n_cpus} CPUs"
+            for machine, total, _, _ in rows
+        ],
+        textposition="outside",
+        cliponaxis=False,
+        hovertemplate="%{y}<br>%{x:.1f} min<extra></extra>",
+    ))
+    fig.update_layout(
+        xaxis={"title": f"minutes for the {len(keys)} searches ({BASELINE_ENV})", "rangemode": "tozero"},
+        yaxis={"autorange": "reversed"},
+        margin={"l": 340, "r": 190, "t": 10, "b": 44},
+        bargap=0.3,
+    )
+    note = ""
+    if incomplete:
+        note = (
+            '<p class="plot-subtitle">Not shown, still incomplete: '
+            f"{escape(', '.join(incomplete))}.</p>"
+        )
+    return (
+        '<section class="panel"><h2>All the searches</h2>'
+        f"{_figure_html(fig, 70 + 44 * len(rows))}{note}</section>"
+    )
+
+
+def _log_ticks(low: float, high: float) -> list[float]:
+    """1, 2 and 5 times the powers of ten around [low, high]."""
+    ticks = [
+        factor * 10**exponent
+        for exponent in range(math.floor(math.log10(low)) - 1, math.ceil(math.log10(high)) + 1)
+        for factor in (1, 2, 5)
+    ]
+    below = max((tick for tick in ticks if tick <= low), default=low)
+    above = min((tick for tick in ticks if tick >= high), default=high)
+    return [tick for tick in ticks if below <= tick <= above]
+
+
+def _legend_html(searches: list[Search]) -> str:
+    """One legend for the grid: every plot has the same machines and builds."""
+    items = []
+    for machine in _machines(searches):
+        fill = "transparent" if machine.partial else machine.color
+        items.append(
+            f'<span style="white-space: nowrap"><span style="display: inline-block; width: 10px; '
+            f"height: 10px; border-radius: 50%; border: 2px solid {machine.color}; "
+            f'background: {fill}; margin-right: 5px"></span>{escape(machine.label)}</span>'
+        )
+    for env in sorted({search.env for search in searches}):
+        glyph = ENV_LEGEND_GLYPHS.get(ENV_SYMBOLS.get(env), "✕")
+        items.append(f'<span style="white-space: nowrap">{glyph} {escape(env)}</span>')
+    items.append('<span style="white-space: nowrap">- - perfect scaling</span>')
+    return (
+        '<div class="plot-subtitle" style="display: flex; flex-wrap: wrap; gap: 4px 18px; '
+        f'margin: 8px 0 12px">{"".join(items)}</div>'
+    )
+
+
+def _search_plot_html(runs: list[Search], metric: str) -> str:
+    values = {id(s): getattr(s, metric) for s in runs}
+    runs = [s for s in runs if values[id(s)]]
+    fig = go.Figure()
+    for search in sorted(runs, key=lambda s: (s.machine.n_cpus, s.machine.label, s.env)):
+        ys = values[id(search)]
+        center = mean(ys)
+        fig.add_trace(go.Scatter(
+            name=f"{search.machine.label}, {search.env}",
+            x=[search.machine.n_cpus],
+            y=[center],
+            mode="markers",
+            marker={
+                "color": search.machine.color,
+                "symbol": ENV_SYMBOLS.get(search.env, "x") + ("-open" if search.machine.partial else ""),
+                "size": 10,
+                "line": {"width": 1.5, "color": search.machine.color},
+            },
+            error_y={
+                "type": "data",
+                "symmetric": False,
+                "array": [max(ys) - center],
+                "arrayminus": [center - min(ys)],
+                "thickness": 1.2,
+                "width": 3,
+            },
+            hovertemplate=(
+                f"{search.machine.label}<br>{search.env}, {search.machine.n_cpus} logical CPUs<br>"
+                f"{_duration(center)} ({_spread(ys)})<extra></extra>"
+            ),
+            showlegend=False,
+        ))
+    baseline = [s for s in runs if s.env == BASELINE_ENV] or runs
+    if baseline and metric == "wall_s":
+        smallest = min(baseline, key=lambda s: s.machine.n_cpus)
+        x0, y0 = smallest.machine.n_cpus, mean(values[id(smallest)])
+        x1 = max(s.machine.n_cpus for s in runs)
+        fig.add_trace(go.Scatter(
+            name="perfect scaling",
+            x=[x0, x1],
+            y=[y0, y0 * x0 / x1],
+            mode="lines",
+            line={"color": REFERENCE_LINE_COLOR, "dash": "dash", "width": 1},
+            hoverinfo="skip",
+            showlegend=False,
+        ))
+    ticks = sorted({s.machine.n_cpus for s in runs})
+    all_values = [value for s in runs for value in values[id(s)]]
+    y_ticks = _log_ticks(min(all_values), max(all_values))
+    fig.update_layout(
+        xaxis={
+            "title": "logical CPUs",
+            "type": "log",
+            "tickmode": "array",
+            "tickvals": ticks,
+            "ticktext": [str(tick) for tick in ticks],
+        },
+        yaxis={
+            "title": "search time (s)" if metric == "wall_s" else "CPU time (s)",
+            "type": "log",
+            "tickmode": "array",
+            "tickvals": y_ticks,
+            "ticktext": [f"{tick:,.0f}" for tick in y_ticks],
+            "range": [math.log10(y_ticks[0]) - 0.03, math.log10(y_ticks[-1]) + 0.03],
+        },
+        margin={"l": 60, "r": 15, "t": 10, "b": 44},
+    )
+    return _figure_html(fig, 300)
+
+
+def _grid_html(searches: list[Search], metric: str) -> str:
+    by_key: dict[tuple, list[Search]] = defaultdict(list)
+    for search in searches:
+        by_key[search.key].append(search)
+    cells = []
+    for key in sorted(by_key, key=_key_order):
+        runs = by_key[key]
+        plot = _search_plot_html(runs, metric)
+        cells.append(
+            f'<section class="plot-cell"><h3>{escape(runs[0].title)}</h3>'
+            f'<div class="plot-subtitle">{escape(runs[0].subtitle)}</div>{plot}</section>'
+        )
+    return (
+        _legend_html(searches)
+        + '<section class="plot-grid" '
+        'style="grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));">'
+        + "".join(cells)
+        + "</section>"
+        # A plot is drawn when its cell is parsed, before the next cells
+        # narrow the row.
+        + '<script>window.addEventListener("load", () => window.dispatchEvent(new Event("resize")));'
+        "</script>"
+    )
+
+
+def _builds_html(searches: list[Search]) -> str:
+    """Speed-up of the conda-forge build over the PyPI one, per search and machine."""
+    by_slot = {(s.machine, s.key): {} for s in searches}
+    for search in searches:
+        by_slot[(search.machine, search.key)][search.env] = search
+    machines = [
+        machine
+        for machine in _machines(searches)
+        if any(machine == m and len(envs) > 1 and BASELINE_ENV in envs for (m, _), envs in by_slot.items())
+    ]
+    if not machines:
+        return ""
+    keys = sorted({search.key for search in searches}, key=_key_order)
+    columns, z, text, hover = [], [], [], []
+    for machine in machines:
+        other_envs = {
+            env for (m, _), envs in by_slot.items() if m == machine for env in envs if env != BASELINE_ENV
+        }
+        for env in sorted(other_envs):
+            columns.append(f"{machine.label}<br>{env}".replace(" (", "<br>("))
+    for key in keys:
+        z_row, text_row, hover_row = [], [], []
+        for machine in machines:
+            envs = by_slot.get((machine, key), {})
+            other_envs = sorted({
+                env for (m, _), es in by_slot.items() if m == machine for env in es if env != BASELINE_ENV
+            })
+            for env in other_envs:
+                base, other = envs.get(BASELINE_ENV), envs.get(env)
+                if base is None or other is None:
+                    z_row.append(None)
+                    text_row.append("")
+                    hover_row.append("no result yet")
+                    continue
+                speedup = mean(base.wall_s) / mean(other.wall_s)
+                z_row.append(math.log2(speedup))
+                text_row.append(f"{speedup:.2f}x")
+                hover_row.append(
+                    f"{BASELINE_ENV}: {_duration(mean(base.wall_s))} ({_spread(base.wall_s)})<br>"
+                    f"{env}: {_duration(mean(other.wall_s))} ({_spread(other.wall_s)})"
+                )
+        z.append(z_row)
+        text.append(text_row)
+        hover.append(hover_row)
+    fig = go.Figure(go.Heatmap(
+        z=z,
+        x=columns,
+        y=[" / ".join(key) for key in keys],
+        text=text,
+        texttemplate="%{text}",
+        customdata=hover,
+        hovertemplate="%{y}<br>%{customdata}<extra></extra>",
+        colorscale=[[0, "#c2410c"], [0.5, "#f3f4f6"], [1, "#15803d"]],
+        zmin=-1,
+        zmax=1,
+        xgap=3,
+        ygap=3,
+        showscale=False,
+    ))
+    fig.update_layout(
+        xaxis={"side": "top", "tickangle": 0},
+        yaxis={"autorange": "reversed"},
+        margin={"l": 340, "r": 10, "t": 80, "b": 10},
+    )
+    return (
+        '<section class="panel"><h2>conda-forge vs PyPI</h2>'
+        '<p class="plot-subtitle">Speed-up of the conda-forge build over the PyPI one on the same '
+        "machine (search time). Above 1x, conda-forge is faster.</p>"
+        f"{_figure_html(fig, 110 + 30 * len(keys))}</section>"
+    )
+
+
+def _detailed_results_html(searches: list[Search]) -> str:
+    labels = {id(s.record): f"{s.machine.label}, {s.env}" for s in searches}
+    order = {id(s.record): (_key_order(s.key), s.machine.n_cpus) for s in searches}
+    results = [result for s in searches if (result := search_result(s.record))]
+    return detailed_results_table_html(
+        "hptuning_all_models",
+        {},
+        baseline_label="",
+        variant_label=lambda result: labels[id(result.record)],
+        comparison_key=lambda result: (
+            f"{order[id(result.record)][0]} {order[id(result.record)][1]:06d}"
+        ),
+        unmatched_candidate_results=results,
+        variant_column_title="Machine and build",
+        hide_empty_columns=True,
+    )
+
+
+def generate(output_dir: Path) -> None:
+    searches = read_searches()
+    rows = [ABOUT_HTML]
+    if searches:
+        rows += [
+            DATE_RANGE_TEMPLATE.render(**date_range([s.record for s in searches])),
+            _totals_html(searches),
+            '<section class="panel"><h2>Each search</h2>'
+            + render_software_tabs(
+                [_grid_html(searches, "wall_s"), _grid_html(searches, "cpu_s")],
+                labels=["Search time", "CPU time"],
+            )
+            + "</section>",
+            _builds_html(searches),
+            _detailed_results_html(searches),
+        ]
+    html = BASE_TEMPLATE.render(title=TITLE, rows=[row for row in rows if row])
+    output = output_dir / "hptuning_all_models.html"
+    output.write_text(html)
+    print(f"Dashboard written to {output}")
