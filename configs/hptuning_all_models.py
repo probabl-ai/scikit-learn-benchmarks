@@ -20,8 +20,8 @@ workers. Measured with scikit-learn 1.10 on a 2-socket Xeon (172 cores), with
 the fits of the search running side by side. Measure it again when a space, a
 number of folds or a dataset changes.
 
-14 searches fit under 1 GiB (1 thread per fit). They have 640 to 2,560 fits,
-enough to feed every logical CPU of a large server, and take ~11.5 CPU-hours
+7 searches fit under 1 GiB (1 thread per fit). They have 640 to 2,560 fits,
+enough to feed every logical CPU of a large server, and take ~6.5 CPU-hours
 in total. The 8 others, on datasets of 0.5M to 11M rows, need 1.3 to 6.8 GiB
 (2, 4 or 8 threads per fit). They have 3 folds and fewer candidates, at least
 one fit per worker of a server with 344 logical CPUs, and take ~18 CPU-hours
@@ -118,21 +118,6 @@ SEARCHES = [
         },
     ),
     dict(
-        # 26 classes, numeric features only.
-        estimator="LogisticRegression",
-        dataset="letters",
-        fit_memory_gib=0.3,
-        preprocessing_kind="linear",
-        n_candidates=128,
-        n_splits=5,  # ~45 min
-        estimator_params={"max_iter": 1000},
-        space={
-            f"{SPLINES}n_knots": [3, 5, 8, 12, 20],
-            f"{SPLINES}degree": [1, 2, 3],
-            "estimator__C": _logspace(-2, 4, 13),
-        },
-    ),
-    dict(
         # 581k rows, 7 classes, 64 to 208 features after the preprocessing.
         estimator="LogisticRegression",
         dataset="covtype",
@@ -182,20 +167,6 @@ SEARCHES = [
         },
     ),
     dict(
-        # 81 numeric features: 243 to 2,106 after the splines.
-        estimator="Ridge",
-        dataset="superconduct",
-        fit_memory_gib=0.89,
-        preprocessing_kind="linear",
-        n_candidates=256,
-        n_splits=5,  # ~10 min
-        space={
-            f"{SPLINES}n_knots": [3, 4, 6, 8, 12, 16, 24],
-            f"{SPLINES}degree": [1, 2, 3],
-            "estimator__alpha": _logspace(-3, 3, 13),
-        },
-    ),
-    dict(
         # 515k rows, 90 numeric features: 360 to 1,080 after the splines.
         estimator="Ridge",
         dataset="year_prediction_msd",
@@ -224,41 +195,6 @@ SEARCHES = [
             "estimator__max_features": ["sqrt", 0.1, 0.3],
             "estimator__min_samples_leaf": [1, 5, 20, 50],
             "estimator__max_depth": [8, 16, None],
-            "estimator__max_samples": [0.5, None],
-        },
-    ),
-    dict(
-        estimator="RandomForestRegressor",
-        dataset="diamonds",
-        fit_memory_gib=0.75,
-        preprocessing_kind="trees",
-        preprocessing_kwargs={"tunable_encoding": True},
-        n_candidates=128,
-        n_splits=5,  # ~1.3 h
-        estimator_params={"n_estimators": 100, "n_jobs": -1},
-        space={
-            "encoding": _tree_encodings(one_hot_max_categories=[4, 8]),
-            "estimator__max_features": [1.0, 0.5, 0.3],
-            "estimator__min_samples_leaf": [1, 5, 20],
-            "estimator__max_depth": [8, 16, None],
-            "estimator__max_samples": [0.5, None],
-        },
-    ),
-    dict(
-        # Categorical columns only.
-        estimator="RandomForestClassifier",
-        dataset="amazon_employee_access",
-        fit_memory_gib=0.35,
-        preprocessing_kind="trees",
-        preprocessing_kwargs={"tunable_encoding": True},
-        n_candidates=128,
-        n_splits=5,  # ~20 min
-        estimator_params={"n_estimators": 100, "n_jobs": -1},
-        space={
-            "encoding": _tree_encodings(one_hot_max_categories=[8, 32]),
-            "estimator__max_features": ["sqrt", 0.5, 1.0],
-            "estimator__min_samples_leaf": [1, 2, 5, 20],
-            "estimator__max_depth": [10, 20, None],
             "estimator__max_samples": [0.5, None],
         },
     ),
@@ -292,21 +228,6 @@ SEARCHES = [
         },
     ),
     # Extra-trees
-    dict(
-        estimator="ExtraTreesRegressor",
-        dataset="california_housing",
-        fit_memory_gib=0.85,
-        n_candidates=512,
-        n_splits=5,  # ~50 min
-        estimator_params={"n_estimators": 200, "n_jobs": -1},
-        space={
-            "estimator__max_features": [1.0, 0.75, 0.5, 0.25],
-            "estimator__min_samples_leaf": [1, 2, 5, 10, 20],
-            "estimator__min_samples_split": [2, 10, 30],
-            "estimator__max_depth": [8, 12, 16, 24, None],
-            "estimator__bootstrap": [False, True],
-        },
-    ),
     dict(
         # Small data (1,460 rows), 43 categorical columns.
         estimator="ExtraTreesRegressor",
@@ -359,44 +280,6 @@ SEARCHES = [
             "estimator__max_leaf_nodes": [7, 15, 31, 63],
             "estimator__min_samples_leaf": [5, 20, 50],
             "estimator__l2_regularization": [0.0, 0.1, 1.0],
-        },
-    ),
-    dict(
-        # Native categorical splits, on columns with up to 3,300 categories.
-        estimator="HistGradientBoostingRegressor",
-        dataset="medical_charges_nominal",
-        fit_memory_gib=0.34,
-        preprocessing_kind="hgb",
-        n_candidates=128,
-        n_splits=5,  # ~30 min
-        estimator_params={"early_stopping": False},
-        space={
-            f"{HGB_CATEGORIES}max_categories": [16, 64, 252],
-            f"{HGB_CATEGORIES}min_frequency": [5, 20],
-            "estimator__learning_rate": [0.03, 0.05, 0.1, 0.2],
-            "estimator__max_iter": [100, 200, 400],
-            "estimator__max_leaf_nodes": [15, 31, 63, 127],
-            "estimator__min_samples_leaf": [5, 20, 50, 200],
-            "estimator__l2_regularization": [0.0, 0.1, 1.0],
-            "estimator__max_features": [0.5, 1.0],
-        },
-    ),
-    dict(
-        # 26 classes: 26 trees per iteration.
-        estimator="HistGradientBoostingClassifier",
-        dataset="letters",
-        fit_memory_gib=0.25,
-        preprocessing_kind="hgb",
-        n_candidates=128,
-        n_splits=5,  # ~1.2 h
-        estimator_params={"early_stopping": False},
-        space={
-            "estimator__learning_rate": [0.03, 0.05, 0.1, 0.2],
-            "estimator__max_iter": [50, 100, 200],
-            "estimator__max_leaf_nodes": [7, 15, 31],
-            "estimator__min_samples_leaf": [5, 20, 50],
-            "estimator__l2_regularization": [0.0, 0.1, 1.0],
-            "estimator__max_features": [0.5, 1.0],
         },
     ),
     dict(
