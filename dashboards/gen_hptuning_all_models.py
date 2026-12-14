@@ -3,7 +3,8 @@ compared across machines and across scikit-learn builds.
 
 A "machine" here is a (hardware, logical CPUs used) pair: a run bound to one
 socket of a server has the hardware hash of the whole server, and only the
-thread count of its software environment tells it apart.
+thread count of its software environment tells it apart. Machines are placed
+by their physical cores: two SMT siblings are far from two cores.
 
 Every point is the mean of the runs of a search, with a bar from the fastest
 run to the slowest one.
@@ -71,13 +72,14 @@ ABOUT_HTML = """<section class="panel">
       <li>"All the searches" is the time to run the 16 searches one after the
       other with the PyPI build.</li>
       <li>"Each search" has one plot per search, with one point per machine and
-      build. The x-axis is the number of logical CPUs of the machine, and both
-      axes are in log scale. The dashed line is the <dfn>perfect-scaling line</dfn>
-      from the smallest machine: points above it got less out of their CPUs.</li>
+      build. The x-axis is the number of <dfn>physical cores</dfn> of the machine
+      (the searches use all their logical CPUs, two per core with <dfn>SMT</dfn>),
+      and both axes are in log scale. The dashed line is the <dfn>perfect-scaling line</dfn>
+      from the smallest machine: points above it got less out of their cores.</li>
       <li>Its "CPU time" tab sums the time of the fits and of their scoring,
       times their number of threads. It is the same work on every machine: when
-      it is higher, the CPUs are slower while they are all busy (<dfn>SMT</dfn>,
-      memory bandwidth, lower frequency). When the <dfn>wall-clock time</dfn> is
+      it is higher, the logical CPUs are slower while they are all busy (two
+      SMT threads share one core, memory bandwidth, lower frequency). When the <dfn>wall-clock time</dfn> is
       high but the CPU time isn't, CPUs sat idle during the search.</li>
       <li>"conda-forge vs PyPI" gives the <dfn>speed-up</dfn> of the conda-forge
       build over the PyPI one on the same machine. Above 1x (green), conda-forge
@@ -89,10 +91,10 @@ ABOUT_HTML = """<section class="panel">
   </details>
   <p>On the benchmarked cases:</p>
   <ul>
-    <li>Bigger machines finish the searches faster, but far from proportionally
-    to their number of CPUs. One socket of the <b>Xeon</b> server (86 cores) is
-    no faster than the 64-core VMs, and its second socket brings well under 2x:
-    the same fits cost 2 to 3 times more CPU time there.</li>
+    <li>Bigger machines finish the searches faster, but less than
+    proportionally to their number of cores. One socket of the <b>Xeon</b>
+    server (86 cores) is no faster than the 64-core VMs, and its second socket
+    brings well under 2x.</li>
     <li>The build doesn't matter for <b>random forests</b>, <b>extra-trees</b>
     and <b>HistGradientBoosting</b>.</li>
     <li>For the <b>linear models</b> and <b>KMeans</b>, <b>MKL</b> can help or
@@ -106,12 +108,16 @@ ABOUT_HTML = """<section class="panel">
 class Machine:
     hardware_hash: str
     n_cpus: int
-    # Logical CPUs of the largest run on this hardware.
     n_cpus_total: int
+    n_cores_total: int
 
     @property
     def partial(self) -> bool:
         return self.n_cpus < self.n_cpus_total
+
+    @property
+    def n_cores(self) -> int:
+        return round(self.n_cores_total * self.n_cpus / self.n_cpus_total)
 
     @property
     def label(self) -> str:
@@ -162,6 +168,16 @@ def _n_cpus(software_hash: str) -> int:
     return max(info["num_threads"] for info in read_env("software", software_hash)["threadpool_info"])
 
 
+def _machine(record: BenchmarkRecord) -> Machine:
+    cpu = read_env("hardware", record.hardware_hash)["CPU"]
+    return Machine(
+        record.hardware_hash,
+        _n_cpus(record.software_hash),
+        cpu["logical_cpus"],
+        cpu["physical_cores"],
+    )
+
+
 def _key_order(key: tuple[str, str]) -> tuple:
     estimator, dataset = key
     order = ESTIMATOR_ORDER.index(estimator) if estimator in ESTIMATOR_ORDER else len(ESTIMATOR_ORDER)
@@ -175,20 +191,11 @@ def read_searches() -> list[Search]:
         for record in read_benchmark_records()
         if matches_source_configs(record.case, SOURCE_CONFIGS) and record.runs
     ]
-    n_cpus_total: dict[str, int] = defaultdict(int)
-    for record in records:
-        n_cpus_total[record.hardware_hash] = max(
-            n_cpus_total[record.hardware_hash], _n_cpus(record.software_hash)
-        )
     latest: dict[tuple, Search] = {}
     for record in records:
         search = Search(
             record=record,
-            machine=Machine(
-                record.hardware_hash,
-                _n_cpus(record.software_hash),
-                n_cpus_total[record.hardware_hash],
-            ),
+            machine=_machine(record),
             env=software_build_name(record.software_hash),
             key=(record.case["algorithm"]["estimator"], record.case["data"]["dataset"]),
         )
@@ -202,7 +209,7 @@ def read_searches() -> list[Search]:
 
 
 def _machines(searches: list[Search]) -> list[Machine]:
-    return sorted({search.machine for search in searches}, key=lambda m: (m.n_cpus, m.label))
+    return sorted({search.machine for search in searches}, key=lambda m: (m.n_cores, m.label))
 
 
 def _duration(seconds: float) -> str:
@@ -265,7 +272,7 @@ def _totals_html(searches: list[Search]) -> str:
             "width": 4,
         },
         text=[
-            f"  {total / 60:.0f} min, {slowest / total:.1f}x, {machine.n_cpus} CPUs"
+            f"  {total / 60:.0f} min, {slowest / total:.1f}x, {machine.n_cores} cores"
             for machine, total, _, _ in rows
         ],
         textposition="outside",
@@ -326,12 +333,12 @@ def _search_plot_html(runs: list[Search], metric: str) -> str:
     values = {id(s): getattr(s, metric) for s in runs}
     runs = [s for s in runs if values[id(s)]]
     fig = go.Figure()
-    for search in sorted(runs, key=lambda s: (s.machine.n_cpus, s.machine.label, s.env)):
+    for search in sorted(runs, key=lambda s: (s.machine.n_cores, s.machine.label, s.env)):
         ys = values[id(search)]
         center = mean(ys)
         fig.add_trace(go.Scatter(
             name=f"{search.machine.label}, {search.env}",
-            x=[search.machine.n_cpus],
+            x=[search.machine.n_cores],
             y=[center],
             mode="markers",
             marker={
@@ -349,16 +356,17 @@ def _search_plot_html(runs: list[Search], metric: str) -> str:
                 "width": 3,
             },
             hovertemplate=(
-                f"{search.machine.label}<br>{search.env}, {search.machine.n_cpus} logical CPUs<br>"
+                f"{search.machine.label}<br>{search.env}, {search.machine.n_cores} cores, "
+                f"{search.machine.n_cpus} logical CPUs<br>"
                 f"{_duration(center)} ({_spread(ys)})<extra></extra>"
             ),
             showlegend=False,
         ))
     baseline = [s for s in runs if s.env == BASELINE_ENV] or runs
     if baseline and metric == "wall_s":
-        smallest = min(baseline, key=lambda s: s.machine.n_cpus)
-        x0, y0 = smallest.machine.n_cpus, mean(values[id(smallest)])
-        x1 = max(s.machine.n_cpus for s in runs)
+        smallest = min(baseline, key=lambda s: s.machine.n_cores)
+        x0, y0 = smallest.machine.n_cores, mean(values[id(smallest)])
+        x1 = max(s.machine.n_cores for s in runs)
         fig.add_trace(go.Scatter(
             name="perfect scaling",
             x=[x0, x1],
@@ -368,12 +376,12 @@ def _search_plot_html(runs: list[Search], metric: str) -> str:
             hoverinfo="skip",
             showlegend=False,
         ))
-    ticks = sorted({s.machine.n_cpus for s in runs})
+    ticks = sorted({s.machine.n_cores for s in runs})
     all_values = [value for s in runs for value in values[id(s)]]
     y_ticks = _log_ticks(min(all_values), max(all_values))
     fig.update_layout(
         xaxis={
-            "title": "logical CPUs",
+            "title": "physical cores",
             "type": "log",
             "tickmode": "array",
             "tickvals": ticks,
@@ -491,7 +499,7 @@ def _builds_html(searches: list[Search]) -> str:
 
 def _detailed_results_html(searches: list[Search]) -> str:
     labels = {id(s.record): f"{s.machine.label}, {s.env}" for s in searches}
-    order = {id(s.record): (_key_order(s.key), s.machine.n_cpus) for s in searches}
+    order = {id(s.record): (_key_order(s.key), s.machine.n_cores) for s in searches}
     results = [result for s in searches if (result := search_result(s.record))]
     return detailed_results_table_html(
         "hptuning_all_models",
