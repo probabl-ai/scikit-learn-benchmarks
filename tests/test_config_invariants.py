@@ -70,6 +70,8 @@ def _identities(cases, key):
     [
         ("configs/all_models.py", comparison_key),
         ("configs/all_models_16gb.py", comparison_key),
+        # Each machine works out how many fits it runs at a time.
+        ("configs/hptuning_all_models.py", lambda record: stable_json(record.case)),
     ],
 )
 @pytest.mark.parametrize("pixi_env", ["sklearn-pypi", "intel"])

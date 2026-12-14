@@ -110,6 +110,14 @@
    }
   }
  },
+ "higgs": {
+  "default_split": {
+   "train_size": 10000000,
+   "test_size": 1000000,
+   "shuffle": false
+  },
+  "n_classes": 2
+ },
  "kddcup09_churn": {
   "default_split": {
    "test_size": 0.2,
