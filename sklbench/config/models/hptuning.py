@@ -10,8 +10,12 @@ from .estimator import Algorithm, Data, Implementation
 
 class HPTuning(Section):
     # Each candidate maps pipeline param paths (e.g. "estimator__C") to one
-    # value. Every candidate is fit on `n_splits` random train/test splits.
+    # value. Every candidate is fit on the `n_splits` splits of `cv`.
     candidates: list[JsonDict] = Field(default_factory=lambda: [{}])
+    # "shuffle_split": `n_splits` random train/test splits of `test_size`.
+    # "kfold": `n_splits` shuffled folds (stratified for classification),
+    # `test_size` is unused.
+    cv: Literal["shuffle_split", "kfold"] = "shuffle_split"
     # "n_jobs" ties the number of splits to the number of workers, so each
     # worker has as many fits to do at every point of an `n_jobs` sweep.
     n_splits: int | Literal["n_jobs"] = 3
@@ -29,11 +33,28 @@ class HPTuning(Section):
     # keeps joblib's default (cpu_count() // n_jobs).
     n_jobs: int = 1
     inner_max_num_threads: int | None = None
+    # For a search that uses every logical CPU of the machine it runs on:
+    # each fit gets `threads_per_fit` threads, and the script runs as many
+    # fits at a time as it takes to give one thread to each logical CPU
+    # (`cpu_count() // threads_per_fit`). Replaces `n_jobs` and
+    # `inner_max_num_threads`.
+    threads_per_fit: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def _check_n_splits(self) -> "HPTuning":
         if self.n_splits == "n_jobs" and self.n_jobs < 1:
             raise ValueError('n_splits="n_jobs" needs a positive n_jobs.')
+        return self
+
+    @model_validator(mode="after")
+    def _check_threads_per_fit(self) -> "HPTuning":
+        if self.threads_per_fit is None:
+            return self
+        if self.n_jobs != 1 or self.inner_max_num_threads is not None or self.n_splits == "n_jobs":
+            raise ValueError(
+                "threads_per_fit sets the workers and their threads: n_jobs, "
+                'inner_max_num_threads and n_splits="n_jobs" are not supported with it.'
+            )
         return self
 
     @property
@@ -71,6 +92,10 @@ class HPTuningCase(BaseCase):
                 self.algorithm.estimator,
                 self.data.name(shortened=shortened),
                 f"k{len(self.hptuning.candidates)}_splits{self.hptuning.n_splits_count}",
-                f"n_jobs{(self.hptuning.n_jobs)}",
+                (
+                    f"n_jobs{self.hptuning.n_jobs}"
+                    if self.hptuning.threads_per_fit is None
+                    else f"threads{self.hptuning.threads_per_fit}"
+                ),
             ]
         )

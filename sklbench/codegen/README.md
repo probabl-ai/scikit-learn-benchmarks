@@ -45,6 +45,11 @@ candidates, the splits and the timed `GridSearchCV` fit. It imports
 search needs a real dataset, and gets it as loaded: the config rejects
 `data.order`, `data.dtype` and `implementation.data_library`.
 
+A search with `hptuning.threads_per_fit` works out its `n_jobs` on the machine
+that runs the script (the logical CPUs divided by the threads of a fit), so
+the same script uses every CPU of any machine. With fewer logical CPUs than
+`threads_per_fit`, it runs one fit at a time on all of them.
+
 The templates (`sklbench/codegen/templates/`) write each statement on one
 line, and `ruff format` wraps them. ruff is pinned in `pixi.toml` so that a
 script is formatted the same way in every environment.

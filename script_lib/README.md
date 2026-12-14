@@ -32,6 +32,8 @@ checkout of the repository and its pixi environments (see
   phases of `fit` (they rely on private scikit-learn code, so they may not
   work with another scikit-learn version than the one of the result).
 - `metrics.py`: the quality metrics of each kind of estimator.
+- `encoders.py`: an encoder of categorical columns whose kind of encoding is a
+  parameter, for the searches that tune it.
 
 Real datasets are downloaded once to the directory named by
 `SKLBENCH_DATA_CACHE` (`data_cache` in the current directory by default).

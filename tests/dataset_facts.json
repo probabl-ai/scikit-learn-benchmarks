@@ -52,6 +52,13 @@
   "n_classes": 7,
   "categorical": true
  },
+ "diamonds": {
+  "default_split": {
+   "test_size": 0.2,
+   "random_state": 42
+  },
+  "categorical": true
+ },
  "fashion_mnist_784": {
   "default_split": {
    "train_size": 60000,
@@ -102,6 +109,21 @@
     }
    }
   }
+ },
+ "gist": {
+  "default_split": {
+   "train_size": 1000000,
+   "test_size": 1000,
+   "shuffle": false
+  }
+ },
+ "higgs": {
+  "default_split": {
+   "train_size": 10000000,
+   "test_size": 1000000,
+   "shuffle": false
+  },
+  "n_classes": 2
  },
  "kddcup09_churn": {
   "default_split": {
@@ -159,6 +181,12 @@
    "train_size": 1000000,
    "test_size": 10000,
    "shuffle": false
+  }
+ },
+ "superconduct": {
+  "default_split": {
+   "test_size": 0.2,
+   "random_state": 42
   }
  },
  "susy": {

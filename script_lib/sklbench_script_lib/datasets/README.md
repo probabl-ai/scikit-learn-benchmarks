@@ -51,6 +51,8 @@ encoding.
 | `szilard_10m` | 10,100,000 | 9 | Classification | Numerical, categorical |
 | `abalone` | 4,177 | 8 | Regression | Numerical, encoded categorical |
 | `california_housing` | 20,640 | 8 | Regression | Numerical |
+| `superconduct` | 21,263 | 81 | Regression | Numerical |
+| `diamonds` | 53,940 | 9 | Regression | Numerical, categorical |
 | `fried` | 40,768 | 10 | Regression | Numerical |
 | `medical_charges_nominal` | 163,065 | 11 | Regression | Numerical, categorical |
 | `twodplanes` | 177,147 | 10 | Regression | Numerical |

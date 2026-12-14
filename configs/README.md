@@ -55,6 +55,10 @@ A few configs inspect the machine to size or filter their matrix:
   machine. `hptuning_taskset.py` turns that sweep into a CPU affinity sweep,
   with `n_jobs=-1`. `hptuning_strong_scaling.py` does the same with a fixed
   number of fits.
+- `hptuning_all_models.py` doesn't probe the machine: its searches are the
+  same everywhere. Each one has a number of threads per fit, set so that a fit
+  needs at most 1 GiB per thread, and its script runs
+  `cpu_count() // threads_per_fit` fits at a time.
 - `_real_datasets.py` caps KMeans' `OMP_NUM_THREADS`/`OPENBLAS_NUM_THREADS` on
   machines with very many cores, in the scikit-learn environments on OpenBLAS
   only (to avoid an OpenBLAS crash),

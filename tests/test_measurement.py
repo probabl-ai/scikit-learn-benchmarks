@@ -14,6 +14,7 @@ import sklearn.datasets
 
 from sklbench.codegen import render
 from sklearn.base import BaseEstimator
+from sklearn.linear_model import Ridge
 
 from sklbench.config import EstimatorCase, HPTuningCase
 from sklbench.config.models.estimator import Data
@@ -272,6 +273,18 @@ def test_trees_and_linear_encoders_give_numbers(monkeypatch, tmp_path, mixed_dat
     assert linear.shape[1] > 3 and not np.isnan(linear).any()
 
 
+def test_a_search_can_tune_the_encoding_of_the_trees(monkeypatch, tmp_path, mixed_dataset):
+    encodings = ["ordinal", "one-hot", "target"]
+    case = _search_case("trees", {"tunable_encoding": True})
+    case.hptuning.candidates = [{"preprocessor__encoder__encoding": name} for name in encodings]
+
+    _, fits = _run_search(monkeypatch, tmp_path, case)
+
+    n_features = {encoding: x.shape[1] for (_, x), encoding in zip(fits[::3], encodings)}
+    # One column per category with one-hot, one per feature otherwise.
+    assert n_features["ordinal"] == n_features["target"] == 3 < n_features["one-hot"]
+
+
 @pytest.mark.parametrize("search", [False, True])
 def test_the_hgb_encoder_keeps_categories(monkeypatch, tmp_path, mixed_dataset, search):
     features = _encoded_features(monkeypatch, tmp_path, "hgb", None, search)
@@ -310,6 +323,30 @@ def test_a_search_fits_each_candidate_on_each_split(monkeypatch, tmp_path, mixed
     assert tasks == [(candidate, split) for candidate in range(2) for split in range(3)]
     assert row["data_desc"]["raw"] == {"n_samples": 200, "n_features": 3}
     assert row["scoring"] == "r2"
+
+
+@pytest.mark.parametrize("threads_per_fit, n_jobs", [(3, 2), (16, 1)])
+def test_a_search_with_threads_per_fit_shares_the_cpus_between_its_fits(
+    monkeypatch, tmp_path, mixed_dataset, threads_per_fit, n_jobs
+):
+    case = _search_case("trees", {"remove_nans": True}, threads_per_fit=threads_per_fit)
+    monkeypatch.setattr("joblib.cpu_count", lambda only_physical_cores=False: 6)
+
+    # A class that the workers can import.
+    (row,) = _run_script(monkeypatch, tmp_path, case, Ridge, **_dataset_facts(case.data))
+
+    assert row["n_jobs"] == n_jobs
+    assert len(row["cv_task_times"]) == 6
+
+
+def test_the_folds_of_a_search_leave_each_row_out_once(monkeypatch, tmp_path, mixed_dataset):
+    case = _search_case(cv="kfold", n_splits=4, max_samples=200)
+
+    _, fits = _run_search(monkeypatch, tmp_path, case)
+
+    train_sets = [x.index for _, x in fits[:4]]
+    assert {len(rows) for rows in train_sets} == {150}
+    assert set(np.concatenate(train_sets).tolist().count(row) for row in train_sets[0]) == {3}
 
 
 @pytest.mark.parametrize("split_kwargs", [{}, {"test_size": 0.3}])

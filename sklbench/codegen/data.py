@@ -238,14 +238,29 @@ def _options(kind: str, given: dict, defaults: dict) -> dict:
     return defaults | given
 
 
-def _trees_encoder(options: dict, imports: dict, modules: set) -> tuple[list[str], str]:
+def _trees_encoder(options: dict, task: str, imports: dict, modules: set) -> tuple[list[str], str]:
     options = _options(
         "trees",
         options,
-        {"encoding": "ordinal", "remove_nans": False, "numeric_impute_strategy": "mean"},
+        {
+            "encoding": "ordinal",
+            "remove_nans": False,
+            "numeric_impute_strategy": "mean",
+            # For a search that tunes the encoding.
+            "tunable_encoding": False,
+        },
     )
     remove_nans = options["remove_nans"]
-    if options["encoding"] == "ordinal":
+    if options["tunable_encoding"]:
+        imports.setdefault("sklbench_script_lib.encoders", []).append("CategoricalEncoder")
+        keywords = {"encoding": options["encoding"]}
+        if remove_nans:
+            keywords["unknown_value"] = -2
+        if task == "regression":
+            # "auto" would take an integer regression target (a price, a year) for classes.
+            keywords["target_type"] = "continuous"
+        lines = [call("categories_encoder", "CategoricalEncoder", [], keywords)]
+    elif options["encoding"] == "ordinal":
         imports.setdefault("sklearn.preprocessing", []).extend(["OrdinalEncoder"])
         if not remove_nans:
             modules.add("numpy as np")
@@ -272,7 +287,9 @@ def _trees_encoder(options: dict, imports: dict, modules: set) -> tuple[list[str
         ("numeric", numeric, _NOT_CATEGORICAL),
     ]
     lines.append(call("encoder", "ColumnTransformer", [literal(transformers)], {}))
-    return lines, options["encoding"]
+    # Only the ordinal encoder always gives a dense array.
+    is_dense = options["tunable_encoding"] or options["encoding"] == "ordinal"
+    return lines, is_dense
 
 
 def _linear_encoder(options: dict, task: str, facts: dict, imports: dict):
@@ -386,8 +403,8 @@ def encoder_code(data, task: str, facts: dict, imports: dict, modules: set) -> E
     if kind in ("trees", "linear"):
         imports.setdefault("sklearn.compose", []).extend(["ColumnTransformer", "make_column_selector"])
     if kind == "trees":
-        lines, encoding = _trees_encoder(options, imports, modules)
-        return Encoder(lines, x_kind="ndarray" if encoding == "ordinal" else "unknown")
+        lines, is_dense = _trees_encoder(options, task, imports, modules)
+        return Encoder(lines, x_kind="ndarray" if is_dense else "unknown")
     if kind == "linear":
         lines, nystroem = _linear_encoder(options, task, facts, imports)
         return Encoder(lines, nystroem, uses_y=True, x_kind="ndarray", x_dtype="float64")

@@ -230,12 +230,16 @@ def capture_cv_task_times(search):
 def silhouette(pipeline, X, y=None) -> float:
     """Scorer of a clustering pipeline, in the space its last step clusters
     in. A candidate that finds a single cluster gets the worst score: the
-    silhouette is not defined for it."""
+    silhouette is not defined for it.
+
+    The silhouette takes a time quadratic in the number of rows: it is
+    computed on 10,000 of them when there are more."""
     X_transformed = pipeline[:-1].transform(X)
     labels = pipeline[-1].predict(X_transformed)
     if len(set(labels)) < 2:
         return -1.0
-    return silhouette_score(X_transformed, labels)
+    sample_size = min(10_000, len(labels))
+    return silhouette_score(X_transformed, labels, sample_size=sample_size, random_state=0)
 
 
 class Recorder:
@@ -394,6 +398,8 @@ class Recorder:
                 "fit": {"n_samples": len(X), "n_features": fit_n_features},
             },
             "duration_s": duration,
+            # Fits running at a time: a script may work it out from the machine.
+            "n_jobs": joblib.effective_n_jobs(search.n_jobs),
             "scoring": scoring,
             "best_score": float(search.best_score_),
             "cv_task_times": task_times,
