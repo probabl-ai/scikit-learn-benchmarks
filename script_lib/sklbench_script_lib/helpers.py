@@ -394,6 +394,8 @@ class Recorder:
                 "fit": {"n_samples": len(X), "n_features": fit_n_features},
             },
             "duration_s": duration,
+            # Fits running at a time: a script may work it out from the machine.
+            "n_jobs": joblib.effective_n_jobs(search.n_jobs),
             "scoring": scoring,
             "best_score": float(search.best_score_),
             "cv_task_times": task_times,

@@ -14,6 +14,7 @@ import sklearn.datasets
 
 from sklbench.codegen import render
 from sklearn.base import BaseEstimator
+from sklearn.linear_model import Ridge
 
 from sklbench.config import EstimatorCase, HPTuningCase
 from sklbench.config.models.estimator import Data
@@ -322,6 +323,19 @@ def test_a_search_fits_each_candidate_on_each_split(monkeypatch, tmp_path, mixed
     assert tasks == [(candidate, split) for candidate in range(2) for split in range(3)]
     assert row["data_desc"]["raw"] == {"n_samples": 200, "n_features": 3}
     assert row["scoring"] == "r2"
+
+
+def test_a_search_with_threads_per_fit_shares_the_cpus_between_its_fits(
+    monkeypatch, tmp_path, mixed_dataset
+):
+    case = _search_case("trees", {"remove_nans": True}, threads_per_fit=3)
+    monkeypatch.setattr("joblib.cpu_count", lambda only_physical_cores=False: 6)
+
+    # A class that the workers can import.
+    (row,) = _run_script(monkeypatch, tmp_path, case, Ridge, **_dataset_facts(case.data))
+
+    assert row["n_jobs"] == 2
+    assert len(row["cv_task_times"]) == 6
 
 
 def test_the_folds_of_a_search_leave_each_row_out_once(monkeypatch, tmp_path, mixed_dataset):

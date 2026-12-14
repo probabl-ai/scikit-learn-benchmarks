@@ -26,7 +26,12 @@ candidates = {{ candidates }}
 # One single-valued grid per candidate: the search fits the candidates and
 # nothing else, all the splits of one before the next.
 param_grid = [{name: [value] for name, value in candidate.items()} for candidate in candidates]
-{% if n_jobs == "n_jobs" %}
+{% if threads_per_fit %}
+# {{ threads_per_fit }} thread{{ "s" if threads_per_fit > 1 else "" }} per fit, and as many fits at a time as it takes to use every
+# logical CPU.
+threads_per_fit = {{ threads_per_fit }}
+n_jobs = max(1, joblib.cpu_count() // threads_per_fit)
+{% elif n_jobs == "n_jobs" %}
 # As many splits as workers: each worker has {{ n_candidates }} fits to do.
 n_jobs = {{ n_jobs_value }}
 {% endif %}

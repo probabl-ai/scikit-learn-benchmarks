@@ -215,8 +215,10 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
             keywords["stratify"] = Code("y")
         subsample = call("X, _, y, _", "train_test_split", ["X", "y"], keywords)
 
-    # A script whose number of splits follows `n_jobs` names it.
-    n_jobs = Code("n_jobs") if hptuning.n_splits == "n_jobs" else hptuning.n_jobs
+    # A script names `n_jobs` when its number of splits follows it, or when
+    # it works it out from the machine.
+    named_n_jobs = hptuning.n_splits == "n_jobs" or hptuning.threads_per_fit is not None
+    n_jobs = Code("n_jobs") if named_n_jobs else hptuning.n_jobs
     split_keywords = {"n_splits": n_jobs if hptuning.n_splits == "n_jobs" else hptuning.n_splits}
     if hptuning.cv == "kfold":
         splitter = "KFold" if n_classes is None else "StratifiedKFold"
@@ -235,9 +237,12 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         scorer = Code("silhouette")
 
     parallel_keywords = {"backend": hptuning.joblib_backend}
-    if hptuning.inner_max_num_threads is not None:
+    if hptuning.threads_per_fit is not None:
+        parallel_keywords["inner_max_num_threads"] = Code("threads_per_fit")
+    elif hptuning.inner_max_num_threads is not None:
         parallel_keywords["inner_max_num_threads"] = hptuning.inner_max_num_threads
-    if hptuning.n_jobs != 1:
+    warm_up = hptuning.n_jobs != 1 or hptuning.threads_per_fit is not None
+    if warm_up:
         imports["sklearn.utils.parallel"] = ["Parallel", "delayed"]
 
     config_module, set_config = _config_call(case.implementation)
@@ -261,7 +266,8 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         n_jobs=n_jobs,
         n_candidates=len(hptuning.candidates),
         n_jobs_value=hptuning.n_jobs,
-        warm_up=hptuning.n_jobs != 1,
+        threads_per_fit=hptuning.threads_per_fit,
+        warm_up=warm_up,
         scorer=literal(scorer),
     )
 

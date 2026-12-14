@@ -340,3 +340,11 @@ def test_splits_tied_to_n_jobs_need_a_number_of_jobs():
     ).name()
     with pytest.raises(ValueError):
         HPTuningCase.model_validate(case | {"hptuning": {"n_splits": "n_jobs", "n_jobs": -1}})
+
+
+def test_threads_per_fit_replaces_the_number_of_jobs():
+    case = {"algorithm": {"estimator": "Ridge"}, "data": {"dataset": "covtype"}}
+    assert HPTuningCase.model_validate(case | {"hptuning": {"threads_per_fit": 4}}).name().endswith("threads4")
+    for other in ({"n_jobs": 2}, {"inner_max_num_threads": 4}):
+        with pytest.raises(ValueError, match="threads_per_fit"):
+            HPTuningCase.model_validate(case | {"hptuning": {"threads_per_fit": 4} | other})
