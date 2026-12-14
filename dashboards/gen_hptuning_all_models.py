@@ -35,7 +35,7 @@ from sklbench.reporting.matching import (
 )
 
 
-TITLE = "Realistic hyper-parameter searches across machines and builds"
+TITLE = "Realistic hyper-parameter searches"
 SOURCE_CONFIGS = ["configs/hptuning_all_models.py"]
 SOURCE_ENVS = ["sklearn-pypi", "sklearn-cf-mkl", "sklearn-cf-default"]
 
