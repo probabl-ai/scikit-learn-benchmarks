@@ -34,10 +34,10 @@ class HPTuning(Section):
     n_jobs: int = 1
     inner_max_num_threads: int | None = None
     # For a search that uses every logical CPU of the machine it runs on:
-    # each fit gets `threads_per_fit` threads, and the script runs as many
-    # fits at a time as it takes to give one thread to each logical CPU
-    # (`cpu_count() // threads_per_fit`). Replaces `n_jobs` and
-    # `inner_max_num_threads`.
+    # the script runs as many fits of `threads_per_fit` threads at a time as
+    # the machine has room for (`cpu_count() // threads_per_fit`), and
+    # leaves the threads of each worker to joblib's default. Replaces
+    # `n_jobs` and `inner_max_num_threads`.
     threads_per_fit: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")

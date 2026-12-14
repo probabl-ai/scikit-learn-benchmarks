@@ -4,10 +4,11 @@ on every logical CPU of the machine.
 
 Each search fits `n_candidates` seeded random points of its `space` on
 `n_splits` shuffled folds. It runs `cpu_count() // threads_per_fit` fits at a
-time, each with `threads_per_fit` threads: OpenMP and BLAS through joblib, and
-`n_jobs` for the forests (joblib 1.6.0 doesn't limit this nested call, its next
-release does, joblib/joblib#1825). A machine with fewer logical CPUs than
-`threads_per_fit` runs one fit at a time, on all of them.
+time, each with `threads_per_fit` threads: `n_jobs` for the forests, and for
+OpenMP and BLAS the default of joblib, which shares the logical CPUs between
+its workers (so a few more threads when `threads_per_fit` doesn't divide
+their number). A machine with fewer logical CPUs than `threads_per_fit` runs
+one fit at a time, on all of them.
 
 `threads_per_fit` is the smallest power of two that leaves at most 1 GiB to
 each thread, given `fit_memory_gib`, the peak memory of a fit of the search.

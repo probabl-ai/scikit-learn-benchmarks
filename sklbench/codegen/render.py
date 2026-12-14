@@ -194,7 +194,7 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         facts["estimator_module"]: [estimator],
         "sklbench_script_lib.helpers": ["Recorder", "capture_cv_task_times", "load_data"],
     }
-    modules = {"joblib"}
+    modules = set()
 
     encoder = encoder_code(data, estimator_to_task(estimator), facts, imports, modules)
     lines = list(encoder.lines)
@@ -236,14 +236,16 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         imports["sklbench_script_lib.helpers"].append("silhouette")
         scorer = Code("silhouette")
 
-    parallel_keywords = {"backend": hptuning.joblib_backend}
-    if hptuning.threads_per_fit is not None:
-        parallel_keywords["inner_max_num_threads"] = Code("threads_per_fit")
-    elif hptuning.inner_max_num_threads is not None:
+    # The search runs on loky by default, with cpu_count() // n_jobs threads
+    # per worker: the script only says what differs.
+    parallel_keywords = {}
+    if hptuning.joblib_backend != "loky":
+        parallel_keywords["backend"] = hptuning.joblib_backend
+    if hptuning.inner_max_num_threads is not None:
         parallel_keywords["inner_max_num_threads"] = hptuning.inner_max_num_threads
-    warm_up = hptuning.n_jobs != 1 or hptuning.threads_per_fit is not None
-    if warm_up:
-        imports["sklearn.utils.parallel"] = ["Parallel", "delayed"]
+    parallel_config = expr("joblib.parallel_config", keywords=parallel_keywords) if parallel_keywords else None
+    if parallel_config is not None or hptuning.threads_per_fit is not None:
+        modules.add("joblib")
 
     config_module, set_config = _config_call(case.implementation)
     if config_module is not None:
@@ -262,12 +264,11 @@ def _render_search(case: HPTuningCase, facts: dict) -> str:
         load=call("X, y", "load_data", [], _present(data, ["source", "dataset", "id", "n_features"])),
         subsample=subsample,
         cv=call("cv", splitter, [], split_keywords),
-        parallel_config=expr("joblib.parallel_config", keywords=parallel_keywords),
+        parallel_config=parallel_config,
         n_jobs=n_jobs,
         n_candidates=len(hptuning.candidates),
         n_jobs_value=hptuning.n_jobs,
         threads_per_fit=hptuning.threads_per_fit,
-        warm_up=warm_up,
         scorer=literal(scorer),
     )
 
