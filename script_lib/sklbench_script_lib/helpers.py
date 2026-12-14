@@ -8,6 +8,7 @@ import json
 import logging
 import math
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 import joblib
@@ -225,6 +226,20 @@ def capture_cv_task_times(search):
         yield task_times
     finally:
         search._format_results = original_format_results
+
+
+def busy_wait(seconds: float) -> None:
+    """Keeps the calling thread busy for `seconds`, before a timed call.
+
+    With a pthreads OpenBLAS, the BLAS threads of the untimed steps (data
+    generation, metrics of the previous repeat) keep spinning after the call
+    returns, for up to ~280 ms (measured on an Apple M2), and compete with
+    the threads of the timed calls. A `sleep` would also wait for them, but
+    the calls that follow a sleep are slower.
+    """
+    end = monotonic() + seconds
+    while monotonic() < end:
+        pass
 
 
 def silhouette(pipeline, X, y=None) -> float:

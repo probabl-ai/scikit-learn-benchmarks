@@ -158,7 +158,7 @@ def _render_estimator(case: EstimatorCase, facts: dict) -> str:
         modules.add(config_module)
 
     imports.setdefault(facts["estimator_module"], []).append(estimator)
-    imports.setdefault("sklbench_script_lib.helpers", []).append("Recorder")
+    imports.setdefault("sklbench_script_lib.helpers", []).extend(["Recorder", "busy_wait"])
 
     source_config = case.metadata.get("source_config")
     return _ENVIRONMENT.get_template("estimator.py.j2").render(
