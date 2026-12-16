@@ -1,0 +1,2030 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Models core-count scalability</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%0A%20%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%2315688c%22%20stroke-opacity%3D%220.25%22/%3E%0A%20%20%3Cg%20transform%3D%22translate%285%205%29%20scale%280.6875%29%22%3E%0A%20%20%20%20%3Crect%20x%3D%221.5%22%20y%3D%222%22%20width%3D%226.5%22%20height%3D%2229%22%20rx%3D%221%22%20fill%3D%22%2329abe2%22/%3E%0A%20%20%20%20%3Crect%20x%3D%228%22%20y%3D%2216%22%20width%3D%226.5%22%20height%3D%2215%22%20rx%3D%221%22%20fill%3D%22%23f7931e%22/%3E%0A%20%20%20%20%3Crect%20x%3D%2217.5%22%20y%3D%228%22%20width%3D%226.5%22%20height%3D%2223%22%20rx%3D%221%22%20fill%3D%22%2329abe2%22/%3E%0A%20%20%20%20%3Crect%20x%3D%2224%22%20y%3D%2221%22%20width%3D%226.5%22%20height%3D%2210%22%20rx%3D%221%22%20fill%3D%22%23f7931e%22/%3E%0A%20%20%3C/g%3E%0A%3C/svg%3E%0A">
+  <link href="https://unpkg.com/tabulator-tables@6.5.0/dist/css/tabulator.min.css" rel="stylesheet">
+  <script src="https://cdn.plot.ly/plotly-4.1.1.min.js"></script>
+  <script src="https://unpkg.com/tabulator-tables@6.5.0/dist/js/tabulator.min.js"></script>
+  <style>
+:root {
+  color-scheme: light;
+  /* scikit-learn documentation palette: pydata-sphinx-theme neutrals plus
+     the sklearn cyan/orange brand colors (doc/scss/colors.scss). */
+  --text: #222832;
+  --muted: #48566b;
+  --line: #d1d5da;
+  --line-soft: #e5e7ea;
+  --surface: #f3f4f5;
+  --accent: #0a7d91;
+  --accent-hover: #8045e5;
+  --sk-cyan: #29abe2;
+  --sk-cyan-shades-2: #1c7ea8;
+  --sk-cyan-shades-3: #15688c;
+  --sk-orange: #f7931e;
+  --sk-orange-tint-3: #fcb575;
+  --sk-orange-tint-8: #ffead9;
+  --sk-orange-tint-9: #fff5ec;
+  --warn: #8a1f11;
+  --font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  background: white;
+}
+main {
+  margin: 0 auto;
+  padding: 24px;
+}
+.site-header {
+  padding: 28px 24px;
+  background: linear-gradient(
+    120deg,
+    var(--sk-cyan-shades-3) 0%,
+    var(--sk-cyan) 17%,
+    var(--sk-orange-tint-8) 59%,
+    var(--sk-orange-tint-3) 100%
+  );
+}
+.site-header h1 {
+  margin: 0;
+  color: white;
+  text-shadow: 0 0 8px var(--sk-cyan-shades-3);
+}
+.site-header a {
+  color: inherit;
+  text-decoration: none;
+}
+.site-nav {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.site-header .site-home {
+  color: white;
+  text-shadow: 0 0 6px var(--sk-cyan-shades-3);
+}
+/* Dark on the light orange end of the header gradient. */
+.site-header .site-repo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--sk-cyan-shades-3);
+  font-weight: 500;
+}
+.site-header .site-home:hover,
+.site-header .site-repo:hover {
+  text-decoration: underline;
+}
+h1, h2, h3 { font-weight: 500; line-height: 1.25; }
+h1 { margin: 0 0 20px; font-size: 30px; }
+h2 { margin: 0 0 12px; font-size: 20px; }
+h3 { margin: 0 0 8px; font-size: 16px; }
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+a:hover {
+  color: var(--accent-hover);
+  text-decoration-thickness: 2px;
+}
+code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  color: #912583;
+  background: var(--surface);
+}
+.page-row {
+  margin-bottom: 24px;
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 14px 16px;
+  background: white;
+}
+.panel p {
+  margin: 5px 0;
+}
+.about-section {
+  margin-top: 8px;
+}
+.about-section summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+.about-section .about-section {
+  margin-left: 16px;
+}
+.muted {
+  color: var(--muted);
+}
+.tabs {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: white;
+}
+.tab-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.tab-button:hover {
+  color: var(--text);
+}
+.tab-button {
+  border: 0;
+  border-right: 1px solid var(--line);
+  padding: 10px 14px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.tab-button.active {
+  color: var(--text);
+  background: white;
+  box-shadow: inset 0 -3px 0 var(--sk-orange);
+}
+.tab-panel {
+  display: none;
+  padding: 16px;
+}
+.tab-panel.active {
+  display: block;
+}
+.software-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, max-content));
+  gap: 12px 28px;
+  align-items: start;
+}
+.package-list {
+  columns: 2;
+  column-gap: 40px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 5px 0;
+  padding-left: 18px;
+}
+@media (max-width: 900px) {
+  .software-details {
+    grid-template-columns: 1fr;
+  }
+  .package-list {
+    width: auto;
+  }
+}
+.plot-grid {
+  display: grid;
+  gap: 18px;
+}
+.plot-cell {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px;
+  background: white;
+}
+.plot-cell h3 {
+  color: var(--muted);
+  font-weight: 600;
+}
+.plot-cell-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.plot-cell-title {
+  margin: 0;
+}
+.preprocessing-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.baseline-pick,
+.use-case-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 5px 12px;
+  border: 1.5px solid var(--variant-color, var(--accent));
+  border-radius: 999px;
+  background: white;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.baseline-pick::before,
+.use-case-pick::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--variant-color, var(--accent));
+}
+.baseline-pick:hover:not(:disabled),
+.use-case-pick:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--variant-color, var(--accent)) 12%, white);
+}
+.baseline-pick:disabled,
+.use-case-pick:disabled {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--variant-color, var(--accent)) 16%, white);
+  cursor: default;
+}
+.baseline-pick:disabled::before,
+.use-case-pick:disabled::before {
+  display: none;
+}
+.tab-button.is-baseline::after {
+  content: "baseline";
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.cross-heading {
+  margin: 0 0 8px;
+}
+.cross-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.cross-picker select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--text);
+  min-width: 220px;
+}
+.cross-env {
+  display: grid;
+  gap: 12px;
+}
+#cross-baseline-env {
+  margin-top: 14px;
+}
+.cross-compared-to {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.cross-compared-to .cross-heading {
+  margin: 0;
+}
+.cross-advanced {
+  width: 100%;
+}
+.cross-advanced > summary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+  list-style: none;
+}
+.cross-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.cross-advanced > summary::after {
+  content: "+";
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  line-height: 1;
+}
+.cross-advanced[open] > summary::after {
+  content: "\2212";
+}
+.cross-targets {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cross-how-to {
+  justify-self: stretch;
+  margin: 0 0 6px;
+}
+.cross-variants {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+.cross-variants legend {
+  margin: 0 auto 6px;
+  padding: 0;
+  color: var(--muted);
+}
+.cross-variants-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+}
+.cross-variants-boxes label:has(input:disabled) {
+  color: var(--muted);
+}
+.plot-subtitle {
+  margin: -6px 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.plot-cell-body > .plot-subtitle:first-child {
+  margin-top: 2px;
+}
+.plotly-graph-div {
+  width: 100%;
+  height: 540px;
+}
+.plot-detail-row {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.plot-row-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.phase-breakdown {
+  gap: 24px;
+}
+.phase-breakdown .plot-cell {
+  padding: 16px;
+}
+.phase-breakdown .plotly-graph-div {
+  height: 320px;
+}
+.phase-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.phase-legend .legend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.detailed-results {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: white;
+}
+.detailed-results summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 600;
+}
+.detailed-results-title {
+  color: var(--muted);
+  font-weight: 600;
+}
+.detailed-results-table {
+  margin-top: 12px;
+}
+.detailed-results-table .tabulator-row {
+  cursor: pointer;
+}
+.detailed-results-table .tabulator-row.row-just-matched {
+  animation: row-just-matched-flash 1s ease-out;
+}
+@keyframes row-just-matched-flash {
+  from {
+    background-color: rgba(247, 147, 30, 0.35);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.speedup-positive {
+  color: #18794e;
+  font-weight: 600;
+}
+.speedup-negative {
+  color: #b42318;
+  font-weight: 600;
+}
+.plot-notes {
+  margin-top: 8px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.plot-note {
+  display: grid;
+  grid-template-columns: 1.8em minmax(0, 1fr);
+  column-gap: 0.45em;
+  align-items: baseline;
+  margin: 3px 0;
+}
+.plot-note ul {
+  margin: 3px 0 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plot-marker {
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.plot-marker-circle {
+  font-size: 20px;
+}
+.plot-marker-square,
+.plot-marker-diamond {
+  font-size: 16px;
+}
+.plot-marker-x {
+  font-size: 16px;
+  color: var(--muted);
+}
+.warning-note {
+  display: grid;
+  grid-template-columns: 1.8em minmax(0, 1fr);
+  column-gap: 0.45em;
+  align-items: baseline;
+  margin: 2px 0;
+}
+.warning-icon {
+  text-align: center;
+}
+.empty {
+  color: var(--muted);
+  padding: 24px;
+  text-align: center;
+  background: var(--surface);
+  border-radius: 6px;
+}
+ul.compact {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.dashboard-list {
+  border-collapse: collapse;
+}
+.dashboard-list td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: baseline;
+}
+.dashboard-list tr:last-child td {
+  border-bottom: none;
+}
+.dashboard-list td:first-child {
+  padding-right: 24px;
+  white-space: nowrap;
+}
+.dashboard-list td:last-child {
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .dashboard-list td:first-child {
+    white-space: normal;
+  }
+}
+.tabulator {
+  border-color: var(--line);
+  border-radius: 6px;
+  font-size: 13px;
+  background: white;
+}
+.tabulator .tabulator-header,
+.tabulator .tabulator-header .tabulator-col {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+.tabulator .tabulator-tableholder .tabulator-table,
+.tabulator-row,
+.tabulator-row .tabulator-cell {
+  color: var(--text);
+  border-color: var(--line-soft);
+}
+.tabulator-row.tabulator-row-even {
+  background: #fafbfb;
+}
+.tabulator-row.tabulator-selectable:hover {
+  background: var(--sk-orange-tint-9);
+}
+.tabulator .tabulator-footer {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+.tabulator .tabulator-footer .tabulator-page.active {
+  color: var(--accent);
+}
+/* Detailed-results rows are banded per comparison_key group (see the
+   table's renderComplete handler), so plain row striping would blur them. */
+.detailed-results-table .tabulator-row.tabulator-row-even {
+  background: white;
+}
+.detailed-results-table .tabulator-row.row-group-alt {
+  background: #eef1f4;
+}
+.detailed-results-table .tabulator-row.row-group-start {
+  border-top: 1px solid var(--line);
+}
+.detailed-results-table .tabulator-row.tabulator-selectable:hover {
+  background: var(--sk-orange-tint-9);
+}
+/* Technical terms with a hover definition (see sklbench/reporting/html/glossary.py). */
+.term {
+  position: relative;
+  cursor: help;
+  text-decoration: underline dotted rgba(72, 86, 107, 0.6);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.term:focus {
+  outline: none;
+}
+.term:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+.term-tip {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1000;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  box-shadow: 0 4px 14px rgba(34, 40, 50, 0.14);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  cursor: auto;
+}
+/* Invisible bridge over the gap, so the pointer can reach the tooltip's link. */
+.term-tip::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 8px;
+}
+.term:hover > .term-tip,
+.term:focus-within > .term-tip {
+  display: block;
+}
+.term-tip a {
+  white-space: nowrap;
+}
+.sources-table {
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.sources-table th,
+.sources-table td {
+  padding: 4px 10px 4px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.sources-table td:nth-child(3) {
+  text-align: right;
+}
+
+  </style>
+  <script>
+    window.sklbenchTables = window.sklbenchTables || {};
+
+    function sklbenchFormatDuration(value) {
+      if (value === null || value === undefined || !Number.isFinite(value)) {
+        return "N/A";
+      }
+      if (value < 10) {
+        return `${value.toPrecision(2)}ms`;
+      }
+      if (value < 1000) {
+        return `${Math.round(value)}ms`;
+      }
+      if (value < 10000) {
+        return `${(value / 1000).toPrecision(2)}s`;
+      }
+      return `${Math.round(value / 1000)}s`;
+    }
+
+    function sklbenchDurationFormatter(cell) {
+      return sklbenchFormatDuration(cell.getValue());
+    }
+
+    function sklbenchFormatRatio(value) {
+      return value >= 100 ? `${Math.round(value)}` : value.toPrecision(2);
+    }
+
+    // `<field>_low`/`<field>_high` bound the speed-up over the interquartile
+    // ranges of both sides' repeats (see `_speedup_interval` in table.py).
+    // Below 5% of spread the value is shown as is, up to 15% as approximate,
+    // and beyond that as the interval itself.
+    function sklbenchSpeedupFormatter(cell) {
+      const value = cell.getValue();
+      if (value === null || value === undefined || !Number.isFinite(value)) {
+        return "N/A";
+      }
+      let label = `${sklbenchFormatRatio(value)}x`;
+      let attributes = "";
+      const field = cell.getColumn().getField();
+      const low = cell.getData()[`${field}_low`];
+      const high = cell.getData()[`${field}_high`];
+      if (Number.isFinite(low) && Number.isFinite(high)) {
+        const lowLabel = sklbenchFormatRatio(low);
+        const highLabel = sklbenchFormatRatio(high);
+        attributes += ` title="median ${label}, ${lowLabel}x to ${highLabel}x over the middle half of the repeats"`;
+        const spread = Math.sqrt(high / low) - 1;
+        if (spread > 0.15) {
+          label = `${lowLabel}-${highLabel}x`;
+        } else if (spread >= 0.05) {
+          label = `~${label}`;
+        }
+      }
+      if (value > 1.1) {
+        attributes += ` class="speedup-positive"`;
+      } else if (value < 0.9) {
+        attributes += ` class="speedup-negative"`;
+      }
+      return attributes ? `<span${attributes}>${label}</span>` : label;
+    }
+
+    // Test score, colored when significantly better or worse than the
+    // baseline (`<field>_cmp`, see `_add_scores` in table.py).
+    function sklbenchScoreFormatter(cell) {
+      const value = cell.getValue();
+      if (value === null || value === undefined || !Number.isFinite(value)) {
+        return "";
+      }
+      const label = value.toFixed(3);
+      const comparison = cell.getData()[`${cell.getColumn().getField()}_cmp`];
+      if (comparison === "better") {
+        return `<span class="speedup-positive">${label}</span>`;
+      }
+      if (comparison === "worse") {
+        return `<span class="speedup-negative">${label}</span>`;
+      }
+      return label;
+    }
+
+    function sklbenchLinkFormatter(cell, formatterParams) {
+      const value = cell.getValue();
+      if (!value) {
+        return "N/A";
+      }
+      const field = cell.getColumn().getField();
+      const rowLabel = cell.getData()[`${field}_label`];
+      const label = rowLabel || formatterParams.label || "open";
+      return `<a href="${value}" target="_blank" rel="noopener">${label}</a>`;
+    }
+
+    function sklbenchPrepareColumns(columns) {
+      return columns.map((column) => {
+        const prepared = {...column};
+        if (prepared.formatterName === "duration") {
+          prepared.formatter = sklbenchDurationFormatter;
+        } else if (prepared.formatterName === "speedup") {
+          prepared.formatter = sklbenchSpeedupFormatter;
+        } else if (prepared.formatterName === "score") {
+          prepared.formatter = sklbenchScoreFormatter;
+        } else if (prepared.formatterName === "link") {
+          prepared.formatter = sklbenchLinkFormatter;
+          prepared.formatterParams = {label: prepared.linkLabel || "open"};
+        }
+        if (prepared.datasetKindFilters) {
+          const kindFilters = prepared.datasetKindFilters;
+          prepared.headerFilterFunc = (headerValue, rowValue, rowData) =>
+            headerValue in kindFilters
+              ? rowData.real_dataset === kindFilters[headerValue]
+              : rowValue == headerValue;
+        }
+        delete prepared.formatterName;
+        delete prepared.linkLabel;
+        delete prepared.datasetKindFilters;
+        return prepared;
+      });
+    }
+
+    function sklbenchInitTable(tableId, rows, columns, defaultHeaderFilters) {
+      if (window.sklbenchTables[tableId]) {
+        window.sklbenchTables[tableId].redraw(true);
+        return;
+      }
+      // Rows of the same case (same comparison_key) stay together, in the
+      // order precomputed by `_add_group_ranks` in table.py.
+      const initialSort = [{column: "comparison_key", dir: "asc"}];
+      // Row click (in the table, or on a matching speed-up plot point via
+      // sklbenchApplyPlotMatchSort) puts every row sharing the clicked
+      // comparison_key on top instead of filtering everything else out, so
+      // clicking a column header to sort by something else naturally
+      // supersedes it.
+      let matchSortKey = null;
+      // Set only for a table-row click (row.getData().row_id is unique per
+      // row - see table.py's _row_key/_add_result_method) so that specific
+      // row sorts first among same-comparison_key siblings. A plot-point
+      // click has no single row to pin, so this stays null and rows sharing
+      // matchSortKey keep their within_rank order.
+      let matchedRowId = null;
+      // The clicked row's (or plot trace's) variant: its other rows, e.g.
+      // the same implementation on the other machine, come right after it.
+      let matchedVariant = null;
+      const matchFirstSorter = (a, b, aRow, bRow) => {
+        const aData = aRow.getData();
+        const bData = bRow.getData();
+        const aMatches = a === matchSortKey ? 0 : 1;
+        const bMatches = b === matchSortKey ? 0 : 1;
+        if (aMatches !== bMatches) {
+          return aMatches - bMatches;
+        }
+        if (aData.group_rank !== bData.group_rank) {
+          return aData.group_rank - bData.group_rank;
+        }
+        if (aMatches === 0) {
+          if (matchedRowId) {
+            const aIsClicked = aData.row_id === matchedRowId;
+            const bIsClicked = bData.row_id === matchedRowId;
+            if (aIsClicked !== bIsClicked) {
+              return aIsClicked ? -1 : 1;
+            }
+          }
+          if (matchedVariant) {
+            const aSameVariant = aData.variant === matchedVariant;
+            const bSameVariant = bData.variant === matchedVariant;
+            if (aSameVariant !== bSameVariant) {
+              return aSameVariant ? -1 : 1;
+            }
+          }
+        }
+        return aData.within_rank - bData.within_rank;
+      };
+      const preparedColumns = sklbenchPrepareColumns(columns).map((column) => {
+        if (column.field === "comparison_key") {
+          return {...column, sorter: matchFirstSorter};
+        }
+        return column;
+      });
+      const table = new Tabulator(`#${tableId}`, {
+        data: rows,
+        columns: preparedColumns,
+        layout: "fitDataStretch",
+        pagination: "local",
+        paginationSize: 25,
+        paginationSizeSelector: [10, 25, 50, 100, true],
+        initialSort,
+        initialHeaderFilter: Object.entries(defaultHeaderFilters || {}).map(
+          ([field, value]) => ({field, value})
+        ),
+      });
+      // Alternating background per run of rows sharing a comparison_key, in
+      // the current sort/filter order, so groups stay visible whatever the
+      // sort.
+      table.on("renderComplete", () => {
+        let band = 0;
+        let previousKey;
+        table.getRows("active").forEach((row) => {
+          const key = row.getData().comparison_key;
+          const isGroupStart = key !== previousKey;
+          if (isGroupStart && previousKey !== undefined) {
+            band = 1 - band;
+          }
+          previousKey = key;
+          const el = row.getElement();
+          if (el) {
+            el.classList.toggle("row-group-alt", band === 1);
+            el.classList.toggle("row-group-start", isGroupStart);
+          }
+        });
+      });
+      // Briefly flashes every row sharing comparisonKey (the ones
+      // applyMatchSort just brought to the top) so it's visible they moved.
+      // Re-triggers cleanly even if the previous flash hasn't finished: the
+      // class is dropped and a reflow forced before re-adding it, since
+      // re-adding an already-present class wouldn't restart the CSS
+      // animation in base.css.
+      const highlightMatches = (comparisonKey) => {
+        table.getRows().forEach((row) => {
+          if (row.getData().comparison_key !== comparisonKey) {
+            return;
+          }
+          const el = row.getElement();
+          if (!el) {
+            return;
+          }
+          el.classList.remove("row-just-matched");
+          void el.offsetWidth;
+          el.classList.add("row-just-matched");
+          setTimeout(() => el.classList.remove("row-just-matched"), 1000);
+        });
+      };
+      const applyMatchSort = (comparisonKey, rowId, variant) => {
+        matchSortKey = comparisonKey;
+        matchedRowId = rowId || null;
+        matchedVariant = variant || null;
+        table.setSort([{column: "comparison_key", dir: "asc"}]);
+        requestAnimationFrame(() => highlightMatches(comparisonKey));
+      };
+      table.on("rowClick", (event, row) => {
+        if (event.target.closest("a, button")) {
+          return;
+        }
+        const comparisonKey = row.getData().comparison_key;
+        if (!comparisonKey) {
+          return;
+        }
+        applyMatchSort(comparisonKey, row.getData().row_id, row.getData().variant);
+      });
+      // Exposed so a click on a matching speed-up plot point
+      // (sklbenchApplyPlotMatchSort) can trigger the same sort. Tabulator
+      // builds asynchronously - table.setSort isn't safe to call until
+      // "tableBuilt" fires, which a plot click (unlike a click on an
+      // already-rendered row) can easily race.
+      table.sklbenchRows = rows;
+      table.sklbenchApplyMatchSort = applyMatchSort;
+      table.sklbenchBuilt = new Promise((resolve) => table.on("tableBuilt", resolve));
+      window.sklbenchTables[tableId] = table;
+    }
+
+    // A table only builds (sklbenchInitTable runs) the first time its
+    // "Detailed results" <details> is opened - see the toggle listener next
+    // to each sklbenchInitTable call. Opening it programmatically still goes
+    // through that same listener, but the "toggle" event it relies on is
+    // dispatched as a separate task rather than synchronously, so callers
+    // await this before assuming the table exists.
+    function sklbenchOpenDetails(details) {
+      if (details.open) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve) => {
+        details.addEventListener("toggle", () => resolve(), {once: true});
+        details.open = true;
+      });
+    }
+
+    // Speed-up plot points carry the same comparison_key as their detailed-
+    // results table row (see speedup_comparison.js) - clicking one applies the
+    // same "bring matching rows to top" sort as clicking the table row. A
+    // row's "Detailed results" <details> comes right after its plots in
+    // document order, so the nearest one following the clicked chart is its
+    // table - open that first in case it's still collapsed.
+    async function sklbenchApplyPlotMatchSort(chartEl, comparisonKey, variant) {
+      if (!comparisonKey) {
+        return;
+      }
+      const details = Array.from(document.querySelectorAll("details.detailed-results")).find(
+        (el) => chartEl.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+      );
+      if (details) {
+        await sklbenchOpenDetails(details);
+      }
+      // The same case can show up in tables of hidden tabs or views, so
+      // prefer the table right after the clicked chart.
+      const tables = Object.entries(window.sklbenchTables);
+      const hasKey = ([, t]) => t.sklbenchRows && t.sklbenchRows.some((row) => row.comparison_key === comparisonKey);
+      const inDetails = ([id]) => details && details.contains(document.getElementById(id));
+      const entry = tables.find((e) => inDetails(e) && hasKey(e)) || tables.find(hasKey);
+      const table = entry && entry[1];
+      if (table) {
+        await table.sklbenchBuilt;
+        table.sklbenchApplyMatchSort(comparisonKey, null, variant);
+      }
+    }
+
+    function sklbenchWirePlotClicks() {
+      document.querySelectorAll(".plotly-graph-div").forEach((chart) => {
+        if (chart.sklbenchClickWired || typeof chart.on !== "function") {
+          return;
+        }
+        chart.sklbenchClickWired = true;
+        chart.on("plotly_click", (eventData) => {
+          const point = eventData.points && eventData.points[0];
+          if (point) {
+            // Speed-up plot traces are named after the table's variant.
+            sklbenchApplyPlotMatchSort(chart, point.customdata, point.data && point.data.name);
+          }
+        });
+      });
+    }
+    document.addEventListener("DOMContentLoaded", sklbenchWirePlotClicks);
+
+    // Each chart's inline Plotly.newPlot() call runs synchronously while the
+    // page is still parsing, so it can bake in a stale width from before the
+    // surrounding CSS grid has settled into its final column sizes (visible
+    // as an oversized/clipped first chart until something - a tab switch, a
+    // window resize - happens to trigger Plotly.Plots.resize). Re-measure
+    // every chart once immediately after full page load to catch that case
+    // without waiting on a user-triggered resize.
+    window.addEventListener("load", () => {
+      requestAnimationFrame(() => {
+        document.querySelectorAll(".plotly-graph-div").forEach((chart) => {
+          if (chart.offsetParent !== null) {
+            Plotly.Plots.resize(chart);
+          }
+        });
+      });
+    });
+
+    function sklbenchRelativeTime(isoString, nowMs) {
+      const seconds = (nowMs - new Date(isoString).getTime()) / 1000;
+      if (seconds < 60) {
+        return "just now";
+      }
+      const minutes = Math.floor(seconds / 60);
+      if (minutes < 60) {
+        return `${minutes}m ago`;
+      }
+      const hours = Math.floor(seconds / 3600);
+      if (hours < 24) {
+        return `${hours}h ago`;
+      }
+      const days = Math.floor(seconds / 86400);
+      return `${days}d ago`;
+    }
+
+    function sklbenchFormatDateRanges() {
+      const nowMs = Date.now();
+      document.querySelectorAll(".date-range").forEach((el) => {
+        const start = sklbenchRelativeTime(el.dataset.start, nowMs);
+        const end = sklbenchRelativeTime(el.dataset.end, nowMs);
+        const range = start === end ? start : `${start} to ${end}`;
+        el.textContent = `${el.dataset.count} benchmark records from ${range}`;
+      });
+    }
+    document.addEventListener("DOMContentLoaded", sklbenchFormatDateRanges);
+    setInterval(sklbenchFormatDateRanges, 60000);
+
+    // Shift a term's tooltip left when it would overflow the viewport's
+    // right edge (e.g. a term near the end of a line on a phone).
+    function sklbenchPlaceTermTip(event) {
+      const term = event.target.closest && event.target.closest(".term");
+      if (!term) {
+        return;
+      }
+      const tip = term.querySelector(".term-tip");
+      tip.style.left = "0px";
+      const overflow = tip.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+      if (overflow > 0) {
+        const termLeft = term.getBoundingClientRect().left;
+        tip.style.left = `${-Math.min(overflow, termLeft - 8)}px`;
+      }
+    }
+    document.addEventListener("mouseover", sklbenchPlaceTermTip);
+    document.addEventListener("focusin", sklbenchPlaceTermTip);
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    
+    <nav class="site-nav">
+      <a class="site-home" href="index.html">&larr; All dashboards</a>
+      <a class="site-repo" href="https://github.com/probabl-ai/scikit-learn-benchmarks">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+        GitHub
+      </a>
+    </nav>
+    <h1>Models core-count scalability</h1>
+  </header>
+  <main>
+  
+  <div class="page-row"><section class="panel">
+  <p>This dashboard shows how the <span class="term" tabindex="0">wall-clock time<span class="term-tip" role="tooltip">Elapsed real time, as opposed to CPU time, which sums the time of all threads.</span></span> of a single
+  <code><span class="term" tabindex="0">.fit()<span class="term-tip" role="tooltip">Training a model on data. <a href="https://scikit-learn.org/stable/glossary.html#term-fit" target="_blank" rel="noopener">More in the scikit-learn glossary</a></span></span></code> call changes with the number of <span class="term" tabindex="0">CPU cores<span class="term-tip" role="tooltip">One hardware core of the CPU. With SMT, it shows up as two logical CPUs.</span></span>.</p>
+  <details class="about-section">
+    <summary>How to read</summary>
+    <p>Each tab is a machine and each plot an (estimator, dataset) pair,
+    with one line per <span class="term" tabindex="0">software environment<span class="term-tip" role="tooltip">One Pixi environment of this repository: a fixed set of package versions and builds.</span></span>. The x-axis is in log scale. For
+    tree models, the y-axis is in log scale too, and each environment has a
+    grey dashed <span class="term" tabindex="0">perfect-scaling line<span class="term-tip" role="tooltip">The time the fit would take if n times more cores made it n times faster.</span></span> starting from its first point, so the
+    gap to it is the lost efficiency. Look for curves that flatten or go up. On machines
+    with <span class="term" tabindex="0">hyper-threading<span class="term-tip" role="tooltip">Simultaneous multithreading, called hyper-threading by Intel: one physical core runs two threads at once by sharing its execution units.</span></span>, the 0.5 point of the non-tree models is a single
+    <span class="term" tabindex="0">logical CPU<span class="term-tip" role="tooltip">What the operating system sees as one CPU. With SMT, each physical core shows up as two logical CPUs.</span></span>, without its <span class="term" tabindex="0">SMT sibling<span class="term-tip" role="tooltip">The other logical CPU of the same physical core.</span></span>, so the step from 0.5 to 1 shows what
+    <span class="term" tabindex="0">SMT<span class="term-tip" role="tooltip">Simultaneous multithreading, called hyper-threading by Intel: one physical core runs two threads at once by sharing its execution units.</span></span> brings on one core. For RandomForest and ExtraTrees, a section below
+    compares runs with and without SMT, one plot per environment.</p>
+  </details>
+  <details class="about-section">
+    <summary>Findings</summary>
+    <p>On the benchmarked cases:</p>
+    <ul>
+      <li><b>RandomForest</b> and <b>ExtraTrees</b> scale best, up to the
+      172 cores of the Xeon server. <b>scikit-learn-intelex</b> makes
+      RandomForest several times faster, but doesn't scale better. On the
+      laptop, the gains get smaller past 4 cores, probably because the other
+      cores are slower <span class="term" tabindex="0">E-cores<span class="term-tip" role="tooltip">Efficiency cores: smaller and slower cores that recent Intel laptop CPUs have next to their fast performance cores.</span></span>.</li>
+      <li><b>Ridge</b>, <b>LogisticRegression</b> and <b>KMeans</b> with
+      scikit-learn stop scaling after a few cores, and can get slower with
+      more cores on the Xeon server.</li>
+      <li><b>scikit-learn-intelex</b> scales these three models much further,
+      but on the Xeon server, they get slower past 16 to 64 cores.</li>
+      <li>With the <b><span class="term" tabindex="0">PyPI<span class="term-tip" role="tooltip">The Python Package Index, where pip installs packages from. Its scikit-learn wheels bundle their own OpenMP runtime, and NumPy and SciPy bundle OpenBLAS.</span></span></b> build, <b>LogisticRegression</b> gets slower
+      as soon as it runs on more than one <span class="term" tabindex="0">logical CPU<span class="term-tip" role="tooltip">What the operating system sees as one CPU. With SMT, each physical core shows up as two logical CPUs.</span></span>. The <b><span class="term" tabindex="0">OpenBLAS<span class="term-tip" role="tooltip">Open-source BLAS implementation. The NumPy and SciPy wheels on PyPI each ship their own copy of it.</span></span></b>
+      shipped with scipy 1.18 wakes
+      all its <span class="term" tabindex="0">threads<span class="term-tip" role="tooltip">Units of execution that share the memory of their process. Each one can run on its own CPU core.</span></span> for tiny operations in <span class="term" tabindex="0">L-BFGS-B<span class="term-tip" role="tooltip">Quasi-Newton optimization algorithm, behind LogisticRegression&#x27;s default lbfgs solver. L-BFGS-B is its variant with bounds.</span></span>. This is fixed in
+      scipy 2.0 (see
+      <a href="https://github.com/scipy/scipy/pull/26193#issuecomment-5886021070">scipy#26193</a>),
+      and should also be fixed in 1.18.2
+      (<a href="https://github.com/scipy/scipy/pull/26199">scipy#26199</a>).</li>
+      <li>On the laptop, scikit-learn-intelex LogisticRegression looks much
+      faster from 8 cores on, but that's a <b><span class="term" tabindex="0">oneDAL<span class="term-tip" role="tooltip">oneAPI Data Analytics Library: Intel&#x27;s C++ library that implements the algorithms of scikit-learn-intelex.</span></span></b> bug: on 4 threads or
+      more, L-BFGS stops too early and returns a worse model. See
+      <a href="https://github.com/uxlfoundation/oneDAL/issues/3820">oneDAL#3820</a>.</li>
+    </ul>
+  </details>
+</section></div>
+  
+  <div class="page-row"><section class="tabs" id="hardware-tabs">
+  <div class="tab-buttons">
+  
+    <button class="tab-button active" type="button" data-tab-target="intel_core_ultra_laptop">Intel Core Ultra laptop</button>
+  
+    <button class="tab-button" type="button" data-tab-target="intel_core_ultra_desktop">Intel Core Ultra desktop</button>
+  
+    <button class="tab-button" type="button" data-tab-target="high_end_intel_xeon_server">High-end Intel Xeon server</button>
+  
+    <button class="tab-button" type="button" data-tab-target="64_core_amd_epyc_vm">64-core AMD EPYC VM</button>
+  
+    <button class="tab-button" type="button" data-tab-target="64_core_graviton4_vm">64-core Graviton4 VM</button>
+  
+  </div>
+  
+  <div id="intel_core_ultra_laptop" class="tab-panel active"><div class="page-row"><section class="panel">
+  
+  <h2 class="date-range" data-count="75" data-start="2026-12-10T16:04:32.050882+00:00" data-end="2026-12-10T17:07:37.419053+00:00"></h2>
+  
+  <details class="about-section result-sources">
+    <summary>Where these results come from (1 source)</summary>
+    <table class="sources-table">
+      <thead><tr><th>Recorded</th><th>Hardware</th><th>Records</th><th>Source</th><th>Envs</th><th>Config</th></tr></thead>
+      <tbody>
+      
+      
+        <tr>
+          <td>2026-12-10</td>
+          <td>Intel Core Ultra laptop</td>
+          <td>75</td>
+          <td>
+            Manual run
+            
+             &middot; <a href="https://github.com/probabl-ai/scikit-learn-benchmarks/commit/7eb943160289da0f352793a131b607765bd70b5c" title="results: scikit-learn 1.10 reruns of the dashboard configs"><code>7eb94316</code></a> <span class="muted">by Arthur Lacote</span>
+          </td>
+          <td><code>intel</code>, <code>sklearn-cf-mkl</code>, <code>sklearn-pypi</code></td>
+          <td><code>configs/models_scalability.py</code></td>
+        </tr>
+      
+      </tbody>
+    </table>
+  </details>
+  
+  
+</section></div><div class="page-row"><section class="tabs" id="tabs-0">
+  <div class="tab-buttons">
+  
+    <button class="tab-button active" type="button" data-tab-target="tab-tabs-0-0">sklearn-pypi</button>
+  
+    <button class="tab-button" type="button" data-tab-target="tab-tabs-0-1">sklearn-cf-mkl</button>
+  
+    <button class="tab-button" type="button" data-tab-target="tab-tabs-0-2">sklearnex</button>
+  
+  </div>
+  
+  <div id="tab-tabs-0-0" class="tab-panel active"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearn-pypi</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.10.0 <span class="muted">(pypi)</span></li>
+    
+      <li><code>numpy</code> 2.5.5 <span class="muted">(pypi)</span></li>
+    
+      <li><code>scipy</code> 1.18.1 <span class="muted">(pypi)</span></li>
+    
+      <li><code>pandas</code> 3.1.2 <span class="muted">(pypi)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libscipy_openblas 0.3.31.dev (pthreads, 16 threads)</li>
+    
+      <li>libscipy_openblas 0.3.34.237.2 (pthreads, 16 threads)</li>
+    
+      <li>libgomp (16 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>GNU libgomp (OpenMP 4.5)</li>
+    
+      <li>GOMP_SPINCOUNT: 300000</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2Fdc258e.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <div id="tab-tabs-0-1" class="tab-panel"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearn-cf-mkl</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.10.0 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>numpy</code> 2.5.5 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>scipy</code> 1.18.1 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>pandas</code> 3.1.2 <span class="muted">(conda-forge)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libmkl_rt 2026.2-Product (libomp, 16 threads)</li>
+    
+      <li>libomp (16 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>LLVM OpenMP (spec 201611)</li>
+    
+      <li>KMP_BLOCKTIME: 0ms</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2Fecc9b8.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <div id="tab-tabs-0-2" class="tab-panel"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearnex</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.9.1 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>scikit_learn_intelex</code> 2026.3.0 <span class="muted">(pypi)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libopenblas 0.3.34 (pthreads, 16 threads)</li>
+    
+      <li>libgomp (16 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>GNU libgomp (OpenMP 5.2)</li>
+    
+      <li>GOMP_SPINCOUNT: 1</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2Ff47640.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <script>
+    document.querySelectorAll("#tabs-0 .tab-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll("#tabs-0 .tab-button").forEach((item) => item.classList.remove("active"));
+        document.querySelectorAll("#tabs-0 .tab-panel").forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        document.getElementById(button.dataset.tabTarget).classList.add("active");
+      });
+    });
+  </script>
+</section></div><div class="page-row"><section class="plot-grid" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));"><section class="plot-cell"><h3>Ridge</h3><div class="plot-subtitle">dataset: year_prediction_msd (463,810 rows x 990 features)</div><div class="plot-subtitle">params: alpha=1.0</div><div style="height:340px; width:100%;">                            <div id="scaling-line-0" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-0")) {                    Plotly.newPlot(                        "scaling-line-0",                        [{"customdata":["","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16],"y":[8.93998508201912,4.999068039935082,2.977184895891696,2.4425061030779034,1.9916805629618466],"type":"scatter"},{"customdata":["","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16],"y":[9.241411088965833,5.362081176135689,3.3498606951907277,2.790581485023722,2.509435151005164],"type":"scatter"},{"customdata":["","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16],"y":[8.11846513999626,4.068798390217125,2.0448946149554104,1.5269524329341948,0.9585969520267099],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16],"ticktext":["1","2","4","8","16"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>LogisticRegression</h3><div class="plot-subtitle">dataset: covtype (200,000 rows x 100 features, 7 classes)</div><div class="plot-subtitle">params: C=10.0, max_iter=1000, solver=lbfgs</div><div style="height:340px; width:100%;">                            <div id="scaling-line-1" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-1")) {                    Plotly.newPlot(                        "scaling-line-1",                        [{"customdata":["\u003cbr\u003en_iter: 339","\u003cbr\u003en_iter: 246","\u003cbr\u003en_iter: 346","\u003cbr\u003en_iter: 350","\u003cbr\u003en_iter: 410"],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16],"y":[12.28333290410228,11.107660193927586,7.890554218087345,9.372707216069102,9.79025514703244],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 422","\u003cbr\u003en_iter: 406","\u003cbr\u003en_iter: 367","\u003cbr\u003en_iter: 388","\u003cbr\u003en_iter: 356"],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16],"y":[19.600713004125282,28.037260836921632,21.297727518016472,30.973136852961034,34.25809636595659],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000"],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16],"y":[24.900285444920883,12.911211838945746,8.409162858966738,6.556948160054162,5.03497537993826],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16],"ticktext":["1","2","4","8","16"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>ExtraTreesClassifier</h3><div class="plot-subtitle">dataset: susy (2,000,000 rows x 18 features, 2 classes)</div><div class="plot-subtitle">params: max_depth=16, max_features=0.5, min_impurity_decrease=3e-06, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-2" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-2")) {                    Plotly.newPlot(                        "scaling-line-2",                        [{"customdata":["","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16],"y":[186.7689718528709,100.28262809719308,55.831255482917186,45.955381024759845,38.26907705933991],"type":"scatter"},{"customdata":["","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16],"y":[178.66710636590142,97.03258446825203,54.41924433107488,45.034310687515244,38.460958120322175],"type":"scatter"},{"customdata":["","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16],"y":[108.73285669731558,61.66974072839366,33.59550967325049,27.179439027167973,25.204550491798727],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,10.126692140885867,null,1,2,4,8,10.585898646337316,null,1,2,4,6.16288128111152],"y":[178.66710636590142,89.33355318295071,44.666776591475355,22.333388295737677,17.64318534425911,null,186.7689718528709,93.38448592643545,46.69224296321772,23.34612148160886,17.64318534425911,null,108.73285669731558,54.36642834865779,27.183214174328896,17.64318534425911],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16],"ticktext":["1","2","4","8","16"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>RandomForestClassifier</h3><div class="plot-subtitle">dataset: fraud (150,000 rows x 30 features, 2 classes)</div><div class="plot-subtitle">params: max_features=0.5, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-3" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-3")) {                    Plotly.newPlot(                        "scaling-line-3",                        [{"customdata":["","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16],"y":[164.75739109009737,84.81165231205523,42.82392105596955,36.21628709915967,25.18608985155879],"type":"scatter"},{"customdata":["","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16],"y":[172.9181045338919,89.21824920616928,45.44519814080559,37.87814363295183,26.01737462582605],"type":"scatter"},{"customdata":["","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16],"y":[29.423585149925202,15.000381996651413,7.60728659988672,4.953700649093662,4.68799112495617],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,null,1,2,4,8,16,null,1,2,4,8,8.966248431563468],"y":[172.9181045338919,86.45905226694595,43.22952613347297,21.614763066736487,10.807381533368243,null,164.75739109009737,82.37869554504869,41.18934777252434,20.59467388626217,10.297336943131086,null,29.423585149925202,14.711792574962601,7.3558962874813005,3.6779481437406503,3.281593787469319],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16],"ticktext":["1","2","4","8","16"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>KMeans</h3><div class="plot-subtitle">dataset: fashion_mnist_784 (60,000 rows x 784 features)</div><div class="plot-subtitle">params: init=k-means++, max_iter=100, n_clusters=100, n_init=1, tol=1e-09</div><div style="height:340px; width:100%;">                            <div id="scaling-line-4" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-4")) {                    Plotly.newPlot(                        "scaling-line-4",                        [{"customdata":["\u003cbr\u003en_iter: 95","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 85","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89"],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16],"y":[11.437599225901067,6.133515193127096,3.233701477991417,2.6263091468717903,2.294209318002686],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 85","\u003cbr\u003en_iter: 94","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 99"],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16],"y":[11.175466968910769,5.85932903108187,2.9048386090435088,3.442704754183069,3.1553892479278147],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100"],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16],"y":[11.999551977962255,6.076724967220798,3.109100313158706,2.6047043229918927,2.4874334188643843],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16],"ticktext":["1","2","4","8","16"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section></section></div></div>
+  
+  <div id="intel_core_ultra_desktop" class="tab-panel"><div class="page-row"><section class="panel">
+  
+  <h2 class="date-range" data-count="90" data-start="2026-12-10T16:01:34.515872+00:00" data-end="2026-12-10T17:10:37.784632+00:00"></h2>
+  
+  <details class="about-section result-sources">
+    <summary>Where these results come from (1 source)</summary>
+    <table class="sources-table">
+      <thead><tr><th>Recorded</th><th>Hardware</th><th>Records</th><th>Source</th><th>Envs</th><th>Config</th></tr></thead>
+      <tbody>
+      
+      
+        <tr>
+          <td>2026-12-10</td>
+          <td>Intel Core Ultra desktop</td>
+          <td>90</td>
+          <td>
+            Manual run
+            
+             &middot; <a href="https://github.com/probabl-ai/scikit-learn-benchmarks/commit/7eb943160289da0f352793a131b607765bd70b5c" title="results: scikit-learn 1.10 reruns of the dashboard configs"><code>7eb94316</code></a> <span class="muted">by Arthur Lacote</span>
+          </td>
+          <td><code>intel</code>, <code>sklearn-cf-mkl</code>, <code>sklearn-pypi</code></td>
+          <td><code>configs/models_scalability.py</code></td>
+        </tr>
+      
+      </tbody>
+    </table>
+  </details>
+  
+  
+</section></div><div class="page-row"><section class="tabs" id="tabs-1">
+  <div class="tab-buttons">
+  
+    <button class="tab-button active" type="button" data-tab-target="tab-tabs-1-0">sklearn-pypi</button>
+  
+    <button class="tab-button" type="button" data-tab-target="tab-tabs-1-1">sklearn-cf-mkl</button>
+  
+    <button class="tab-button" type="button" data-tab-target="tab-tabs-1-2">sklearnex</button>
+  
+  </div>
+  
+  <div id="tab-tabs-1-0" class="tab-panel active"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearn-pypi</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.10.0 <span class="muted">(pypi)</span></li>
+    
+      <li><code>numpy</code> 2.5.5 <span class="muted">(pypi)</span></li>
+    
+      <li><code>scipy</code> 1.18.1 <span class="muted">(pypi)</span></li>
+    
+      <li><code>pandas</code> 3.1.2 <span class="muted">(pypi)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libscipy_openblas 0.3.31.dev (pthreads, 24 threads)</li>
+    
+      <li>libscipy_openblas 0.3.34.237.2 (pthreads, 24 threads)</li>
+    
+      <li>libgomp (24 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>GNU libgomp (OpenMP 4.5)</li>
+    
+      <li>GOMP_SPINCOUNT: 300000</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2F46397b.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <div id="tab-tabs-1-1" class="tab-panel"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearn-cf-mkl</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.10.0 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>numpy</code> 2.5.5 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>scipy</code> 1.18.1 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>pandas</code> 3.1.2 <span class="muted">(conda-forge)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libmkl_rt 2026.2-Product (libomp, 24 threads)</li>
+    
+      <li>libomp (24 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>LLVM OpenMP (spec 201611)</li>
+    
+      <li>KMP_BLOCKTIME: 0ms</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2F1de14f.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <div id="tab-tabs-1-2" class="tab-panel"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearnex</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.9.1 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>scikit_learn_intelex</code> 2026.3.0 <span class="muted">(pypi)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libopenblas 0.3.34 (pthreads, 24 threads)</li>
+    
+      <li>libgomp (24 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>GNU libgomp (OpenMP 5.2)</li>
+    
+      <li>GOMP_SPINCOUNT: 1</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2F002fff.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <script>
+    document.querySelectorAll("#tabs-1 .tab-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll("#tabs-1 .tab-button").forEach((item) => item.classList.remove("active"));
+        document.querySelectorAll("#tabs-1 .tab-panel").forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        document.getElementById(button.dataset.tabTarget).classList.add("active");
+      });
+    });
+  </script>
+</section></div><div class="page-row"><section class="plot-grid" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));"><section class="plot-cell"><h3>Ridge</h3><div class="plot-subtitle">dataset: year_prediction_msd (463,810 rows x 990 features)</div><div class="plot-subtitle">params: alpha=1.0</div><div style="height:340px; width:100%;">                            <div id="scaling-line-5" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-5")) {                    Plotly.newPlot(                        "scaling-line-5",                        [{"customdata":["","","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,24],"y":[7.359910276951268,4.247901768889278,2.7212301569525152,1.9272687900811434,1.8584359539672732,1.7809657340403646],"type":"scatter"},{"customdata":["","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,24],"y":[7.534010003088042,4.5079725061077625,3.008811552077532,2.0418503140099347,1.836481509031728,1.6906974359881133],"type":"scatter"},{"customdata":["","","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,24],"y":[6.383160331984982,3.214089995017275,1.6938229580409825,0.8987397791352123,0.9071346819400787,0.76878128410317],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32],"ticktext":["1","2","4","8","16","32"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>LogisticRegression</h3><div class="plot-subtitle">dataset: covtype (200,000 rows x 100 features, 7 classes)</div><div class="plot-subtitle">params: C=10.0, max_iter=1000, solver=lbfgs</div><div style="height:340px; width:100%;">                            <div id="scaling-line-6" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-6")) {                    Plotly.newPlot(                        "scaling-line-6",                        [{"customdata":["\u003cbr\u003en_iter: 360","\u003cbr\u003en_iter: 376","\u003cbr\u003en_iter: 346","\u003cbr\u003en_iter: 314","\u003cbr\u003en_iter: 290","\u003cbr\u003en_iter: 528"],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,24],"y":[12.91601090808399,10.208559382008389,7.399797385092825,7.33255994389765,8.792479195864871,9.180807191878557],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 422","\u003cbr\u003en_iter: 406","\u003cbr\u003en_iter: 367","\u003cbr\u003en_iter: 388","\u003cbr\u003en_iter: 356","\u003cbr\u003en_iter: 367"],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,24],"y":[17.526012467918918,26.24553591897711,28.429023621138185,42.86853555915877,32.024036635877565,29.50243958993815],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000"],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,24],"y":[24.19939639000222,12.68196775810793,7.504084039945155,4.811106862034649,3.9832280871924013,3.664038327988237],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32],"ticktext":["1","2","4","8","16","32"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>ExtraTreesClassifier</h3><div class="plot-subtitle">dataset: susy (2,000,000 rows x 18 features, 2 classes)</div><div class="plot-subtitle">params: max_depth=16, max_features=0.5, min_impurity_decrease=3e-06, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-7" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-7")) {                    Plotly.newPlot(                        "scaling-line-7",                        [{"customdata":["","","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,24],"y":[176.40757187473355,98.32753891241737,56.66647630314401,36.595989928719064,35.002162855835195,35.60999774508673],"type":"scatter"},{"customdata":["","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,24],"y":[173.54039915589965,97.28747512490372,56.398377403093036,36.505236396078544,34.802091092205956,35.45417707082379],"type":"scatter"},{"customdata":["","","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,24],"y":[102.7427948814875,60.07298195909243,33.42551775931497,21.40138463146286,19.754088747322385,19.516313719274574],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,12.7029550509918,null,1,2,4,8,12.912828753875575,null,1,2,4,7.520652894317357],"y":[173.54039915589965,86.77019957794982,43.38509978897491,21.692549894487456,13.6614196034922,null,176.40757187473355,88.20378593736677,44.10189296868339,22.050946484341694,13.6614196034922,null,102.7427948814875,51.37139744074375,25.685698720371875,13.6614196034922],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32],"ticktext":["1","2","4","8","16","32"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>RandomForestClassifier</h3><div class="plot-subtitle">dataset: fraud (150,000 rows x 30 features, 2 classes)</div><div class="plot-subtitle">params: max_features=0.5, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-8" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-8")) {                    Plotly.newPlot(                        "scaling-line-8",                        [{"customdata":["","","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,24],"y":[133.17206248102593,69.55962033534888,35.43320020144165,18.374808785119967,11.33775213993431,9.247507633820836],"type":"scatter"},{"customdata":["","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,24],"y":[142.804424224596,74.30599883082323,38.0723143403884,19.819503214785072,11.973787561328209,9.568143919508051],"type":"scatter"},{"customdata":["","","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,24],"y":[22.644043781474466,11.683571781031787,6.024198440354667,3.123740208502568,2.228987269973004,2.1318698602044606],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,24,null,1,2,4,8,16,24,null,1,2,4,8,15.173831469446498],"y":[142.804424224596,71.402212112298,35.701106056149,17.8505530280745,8.92527651403725,5.9501843426915,null,133.17206248102593,66.58603124051297,33.29301562025648,16.64650781012824,8.32325390506412,5.5488359367094136,null,22.644043781474466,11.322021890737233,5.661010945368616,2.830505472684308,1.4923089021431224],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32],"ticktext":["1","2","4","8","16","32"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>KMeans</h3><div class="plot-subtitle">dataset: fashion_mnist_784 (60,000 rows x 784 features)</div><div class="plot-subtitle">params: init=k-means++, max_iter=100, n_clusters=100, n_init=1, tol=1e-09</div><div style="height:340px; width:100%;">                            <div id="scaling-line-9" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-9")) {                    Plotly.newPlot(                        "scaling-line-9",                        [{"customdata":["\u003cbr\u003en_iter: 95","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 85","\u003cbr\u003en_iter: 85","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89"],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,24],"y":[9.46493885293603,5.1328437509946525,2.95268138195388,1.7637491680216044,1.738747384166345,1.4625666518695652],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 85","\u003cbr\u003en_iter: 94","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 100"],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,24],"y":[9.312601062003523,4.922736287117004,2.7540056209545583,1.5962178448680788,1.808499308070168,2.1866032530087978],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100"],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,24],"y":[9.76769973197952,4.94212946202606,2.7660552859306335,1.5578238249290735,1.8209896148182452,1.4826574411708862],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32],"ticktext":["1","2","4","8","16","32"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section></section></div></div>
+  
+  <div id="high_end_intel_xeon_server" class="tab-panel"><div class="page-row"><section class="panel">
+  
+  <h2 class="date-range" data-count="194" data-start="2026-12-10T16:56:23.949584+00:00" data-end="2026-12-10T18:40:07.152956+00:00"></h2>
+  
+  <details class="about-section result-sources">
+    <summary>Where these results come from (1 source)</summary>
+    <table class="sources-table">
+      <thead><tr><th>Recorded</th><th>Hardware</th><th>Records</th><th>Source</th><th>Envs</th><th>Config</th></tr></thead>
+      <tbody>
+      
+      
+        <tr>
+          <td>2026-12-10</td>
+          <td>High-end Intel Xeon server</td>
+          <td>194</td>
+          <td>
+            Manual run
+            
+             &middot; <a href="https://github.com/probabl-ai/scikit-learn-benchmarks/commit/7eb943160289da0f352793a131b607765bd70b5c" title="results: scikit-learn 1.10 reruns of the dashboard configs"><code>7eb94316</code></a> <span class="muted">by Arthur Lacote</span>
+          </td>
+          <td><code>intel</code>, <code>sklearn-cf-mkl</code>, <code>sklearn-pypi</code></td>
+          <td><code>configs/models_scalability.py</code></td>
+        </tr>
+      
+      </tbody>
+    </table>
+  </details>
+  
+  
+</section></div><div class="page-row"><section class="tabs" id="tabs-2">
+  <div class="tab-buttons">
+  
+    <button class="tab-button active" type="button" data-tab-target="tab-tabs-2-0">sklearn-pypi</button>
+  
+    <button class="tab-button" type="button" data-tab-target="tab-tabs-2-1">sklearn-cf-mkl</button>
+  
+    <button class="tab-button" type="button" data-tab-target="tab-tabs-2-2">sklearnex</button>
+  
+  </div>
+  
+  <div id="tab-tabs-2-0" class="tab-panel active"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearn-pypi</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.10.0 <span class="muted">(pypi)</span></li>
+    
+      <li><code>numpy</code> 2.5.5 <span class="muted">(pypi)</span></li>
+    
+      <li><code>scipy</code> 1.18.1 <span class="muted">(pypi)</span></li>
+    
+      <li><code>pandas</code> 3.1.2 <span class="muted">(pypi)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libscipy_openblas 0.3.31.dev (pthreads, 64 threads)</li>
+    
+      <li>libscipy_openblas 0.3.34.237.2 (pthreads, 64 threads)</li>
+    
+      <li>libgomp (344 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>GNU libgomp (OpenMP 4.5)</li>
+    
+      <li>GOMP_SPINCOUNT: 300000</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2F4c1a07.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <div id="tab-tabs-2-1" class="tab-panel"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearn-cf-mkl</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.10.0 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>numpy</code> 2.5.5 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>scipy</code> 1.18.1 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>pandas</code> 3.1.2 <span class="muted">(conda-forge)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libmkl_rt 2026.2-Product (libomp, 172 threads)</li>
+    
+      <li>libomp (344 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>LLVM OpenMP (spec 201611)</li>
+    
+      <li>KMP_BLOCKTIME: 200ms</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2F986b15.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <div id="tab-tabs-2-2" class="tab-panel"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearnex</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.9.1 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>scikit_learn_intelex</code> 2026.3.0 <span class="muted">(pypi)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libopenblas 0.3.34 (pthreads, 128 threads)</li>
+    
+      <li>libgomp (344 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>GNU libgomp (OpenMP 5.2)</li>
+    
+      <li>GOMP_SPINCOUNT: 300000</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2F0d3750.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <script>
+    document.querySelectorAll("#tabs-2 .tab-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll("#tabs-2 .tab-button").forEach((item) => item.classList.remove("active"));
+        document.querySelectorAll("#tabs-2 .tab-panel").forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        document.getElementById(button.dataset.tabTarget).classList.add("active");
+      });
+    });
+  </script>
+</section></div><div class="page-row"><section class="plot-grid" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));"><section class="plot-cell"><h3>Ridge</h3><div class="plot-subtitle">dataset: year_prediction_msd (463,810 rows x 990 features)</div><div class="plot-subtitle">params: alpha=1.0</div><div style="height:340px; width:100%;">                            <div id="scaling-line-10" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-10")) {                    Plotly.newPlot(                        "scaling-line-10",                        [{"customdata":["\u003cbr\u003e1 logical CPU, no SMT sibling","","","","","","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[0.5,1,2,4,8,16,32,64,128,172],"y":[7.133508840575814,7.097113752737641,4.448797278106213,3.2405066303908825,2.665302947163582,2.409280328080058,2.9546330850571394,3.3189696967601776,3.710039095953107,4.1961663495749235],"type":"scatter"},{"customdata":["\u003cbr\u003e1 logical CPU, no SMT sibling","","","","","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[0.5,1,2,4,8,16,32,64,128,172],"y":[7.4757327400147915,7.733830092474818,4.8616092056035995,3.5835659373551607,2.8332391772419214,2.45827042683959,7.3190670888870955,7.483870619907975,7.285257814452052,7.405833160504699],"type":"scatter"},{"customdata":["\u003cbr\u003e1 logical CPU, no SMT sibling","","","","","","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[0.5,1,2,4,8,16,32,64,128,172],"y":[5.828660232946277,5.827839659526944,2.8033633586019278,1.4324929397553205,0.7435814458876848,0.42755076102912426,0.5812542624771595,0.4747447893023491,0.7134960368275642,0.7123911827802658],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[0.5,1,2,4,8,16,32,64,128,256],"ticktext":["0.5","1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>LogisticRegression</h3><div class="plot-subtitle">dataset: covtype (200,000 rows x 100 features, 7 classes)</div><div class="plot-subtitle">params: C=10.0, max_iter=1000, solver=lbfgs</div><div style="height:340px; width:100%;">                            <div id="scaling-line-11" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-11")) {                    Plotly.newPlot(                        "scaling-line-11",                        [{"customdata":["\u003cbr\u003e1 logical CPU, no SMT sibling\u003cbr\u003en_iter: 455","\u003cbr\u003en_iter: 329","\u003cbr\u003en_iter: 346","\u003cbr\u003en_iter: 408","\u003cbr\u003en_iter: 472","\u003cbr\u003en_iter: 522","\u003cbr\u003en_iter: 316","\u003cbr\u003en_iter: 412","\u003cbr\u003en_iter: 356","\u003cbr\u003en_iter: 429"],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[0.5,1,2,4,8,16,32,64,128,172],"y":[17.599440610036254,18.53912333957851,11.933280695229769,12.950368788093328,13.208062820136547,10.173386441543698,12.817550553008914,12.537883765995502,11.813316743820906,9.153031477704644],"type":"scatter"},{"customdata":["\u003cbr\u003e1 logical CPU, no SMT sibling\u003cbr\u003en_iter: 376","\u003cbr\u003en_iter: 359","\u003cbr\u003en_iter: 376","\u003cbr\u003en_iter: 376","\u003cbr\u003en_iter: 376","\u003cbr\u003en_iter: 376","\u003cbr\u003en_iter: 376","\u003cbr\u003en_iter: 376","\u003cbr\u003en_iter: 376","\u003cbr\u003en_iter: 376"],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[0.5,1,2,4,8,16,32,64,128,172],"y":[21.26635923795402,49.43849256820977,49.2114295065403,48.128040224313736,36.4028029050678,25.838907511904836,29.593715058639646,15.022893806919456,15.121157487854362,15.63284082710743],"type":"scatter"},{"customdata":["\u003cbr\u003e1 logical CPU, no SMT sibling\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000"],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[0.5,1,2,4,8,16,32,64,128,172],"y":[24.185794226825237,23.706996422261,9.697120053693652,5.250592751428485,3.042096596211195,1.9342727586627007,1.6500718109309673,1.5058005806058645,2.994460156187415,3.6481194347143173],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[0.5,1,2,4,8,16,32,64,128,256],"ticktext":["0.5","1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>ExtraTreesClassifier</h3><div class="plot-subtitle">dataset: susy (2,000,000 rows x 18 features, 2 classes)</div><div class="plot-subtitle">params: max_depth=16, max_features=0.5, min_impurity_decrease=3e-06, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-12" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-12")) {                    Plotly.newPlot(                        "scaling-line-12",                        [{"customdata":["","","","","","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[159.38979354687035,86.91701890202239,50.62236641533673,31.909406089107506,17.987807033932768,12.95495334197767,6.167441933939699,3.990377523950883,4.36562142892589],"type":"scatter"},{"customdata":["","","","","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[153.24966271873564,86.2695891992189,49.92080473457463,28.766881686169654,17.690083803609014,12.740331729582977,8.106754227992496,5.630302110148477,3.940770526681918],"type":"scatter"},{"customdata":["","","","","","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[106.2797453487292,57.42939827032387,33.61118392786011,17.34226348635275,9.820293555094395,6.729772374092136,3.6326274053863017,2.3340393225225853,2.012169689920103],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,64,108.8020014886949,null,1,2,4,8,16,32,64,113.16128366688542,null,1,2,4,8,16,32,64,75.45497201434853],"y":[153.24966271873564,76.62483135936782,38.31241567968391,19.156207839841954,9.578103919920977,4.789051959960489,2.3945259799802443,1.408518782944072,null,159.38979354687035,79.69489677343518,39.84744838671759,19.923724193358794,9.961862096679397,4.9809310483396985,2.4904655241698492,1.408518782944072,null,106.2797453487292,53.1398726743646,26.5699363371823,13.28496816859115,6.642484084295575,3.3212420421477873,1.6606210210738936,1.408518782944072],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64,128,256],"ticktext":["1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>RandomForestClassifier</h3><div class="plot-subtitle">dataset: fraud (150,000 rows x 30 features, 2 classes)</div><div class="plot-subtitle">params: max_features=0.5, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-13" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-13")) {                    Plotly.newPlot(                        "scaling-line-13",                        [{"customdata":["","","","","","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[146.38542567845434,77.5352584081702,36.12620164058171,18.628112741862424,9.481757949106395,5.710108759376453,3.0395102650800254,1.9315073874167865,1.5241412027619865],"type":"scatter"},{"customdata":["","","","","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[151.59895940450951,81.13564429804683,37.22026472678408,20.290256635053083,10.436034420854412,5.809026776114479,3.4566115122288465,1.904435784672387,1.6691667540811088],"type":"scatter"},{"customdata":["","","","","","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[28.57895406195894,14.368595590349287,7.272314635338262,3.725209686672315,2.0508679997874424,1.297264181630453,0.6674476826447062,0.46049927586864214,0.43318040092302446],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,64,128,172,null,1,2,4,8,16,32,64,128,172,null,1,2,4,8,16,32,64,94.24959472860552],"y":[151.59895940450951,75.79947970225476,37.89973985112738,18.94986992556369,9.474934962781845,4.737467481390922,2.368733740695461,1.1843668703477306,0.8813892988634274,null,146.38542567845434,73.19271283922717,36.596356419613585,18.298178209806792,9.149089104903396,4.574544552451698,2.287272276225849,1.1436361381129245,0.8510780562700834,null,28.57895406195894,14.28947703097947,7.144738515489735,3.5723692577448674,1.7861846288724337,0.8930923144362168,0.4465461572181084,0.3032262806461171],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64,128,256],"ticktext":["1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>KMeans</h3><div class="plot-subtitle">dataset: fashion_mnist_784 (60,000 rows x 784 features)</div><div class="plot-subtitle">params: init=k-means++, max_iter=100, n_clusters=100, n_init=1, tol=1e-09</div><div style="height:340px; width:100%;">                            <div id="scaling-line-14" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-14")) {                    Plotly.newPlot(                        "scaling-line-14",                        [{"customdata":["\u003cbr\u003e1 logical CPU, no SMT sibling\u003cbr\u003en_iter: 85","\u003cbr\u003en_iter: 85","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 77","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89"],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[0.5,1,2,4,8,16,32,64],"y":[8.681474352255464,8.595693791285157,4.68223599717021,2.488426763564348,1.3061790950596333,1.0698223877698183,1.4940024353563786,2.028586970642209],"type":"scatter"},{"customdata":["\u003cbr\u003e1 logical CPU, no SMT sibling\u003cbr\u003en_iter: 95","\u003cbr\u003en_iter: 95","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 77","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 77","\u003cbr\u003en_iter: 77"],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[0.5,1,2,4,8,16,32,64],"y":[11.801111459732056,11.747784296050668,5.839073812589049,3.112919693812728,1.6151589062064886,1.1798415407538414,1.3144679944962263,2.121694365516305],"type":"scatter"},{"customdata":["\u003cbr\u003e1 logical CPU, no SMT sibling\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100"],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[0.5,1,2,4,8,16,32,64,128,172],"y":[10.78958947211504,10.92531831562519,5.714161621406674,3.352840458974242,1.880597461014986,1.12154452316463,0.9652448780834675,0.9108013994991779,1.4126247428357601,1.430703917518258],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[0.5,1,2,4,8,16,32,64,128,256],"ticktext":["0.5","1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section></section></div><div class="page-row"><section class="panel"><h3>SMT vs. no SMT</h3><div class="plot-subtitle"><span class="term" tabindex="0">SMT<span class="term-tip" role="tooltip">Simultaneous multithreading, called hyper-threading by Intel: one physical core runs two threads at once by sharing its execution units.</span></span> (simultaneous multithreading, aka hyper-threading) gives each <span class="term" tabindex="0">physical core<span class="term-tip" role="tooltip">One hardware core of the CPU. With SMT, it shows up as two logical CPUs.</span></span> two <span class="term" tabindex="0">logical cores<span class="term-tip" role="tooltip">What the operating system sees as one CPU. With SMT, each physical core shows up as two logical CPUs.</span></span>. "SMT" pins both logical siblings of each selected physical core (the default used above); "no SMT" uses one logical thread per physical core.</div></section></div><div class="page-row"><section class="plot-grid" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));"><section class="plot-cell"><h3>ExtraTreesClassifier / sklearn-pypi</h3><div class="plot-subtitle">dataset: susy (2,000,000 rows x 18 features, 2 classes)</div><div class="plot-subtitle">params: max_depth=16, max_features=0.5, min_impurity_decrease=3e-06, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-15" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-15")) {                    Plotly.newPlot(                        "scaling-line-15",                        [{"customdata":["","","","","","","","",""],"hovertemplate":"SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[153.24966271873564,86.2695891992189,49.92080473457463,28.766881686169654,17.690083803609014,12.740331729582977,8.106754227992496,5.630302110148477,3.940770526681918],"type":"scatter"},{"customdata":["","","","","","","","",""],"hovertemplate":"no SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4","dash":"dash"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"no SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[194.60664201760665,103.78851116402075,58.216067659668624,33.40540406643413,19.76221294316929,14.509277507022489,8.639335343468701,4.217137928571901,4.71943901719114],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,55.554640422701446],"y":[153.24966271873564,76.62483135936782,38.31241567968391,19.156207839841954,9.578103919920977,4.789051959960489,2.7585393686773427],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64,128,256],"ticktext":["1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>ExtraTreesClassifier / sklearn-cf-mkl</h3><div class="plot-subtitle">dataset: susy (2,000,000 rows x 18 features, 2 classes)</div><div class="plot-subtitle">params: max_depth=16, max_features=0.5, min_impurity_decrease=3e-06, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-16" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-16")) {                    Plotly.newPlot(                        "scaling-line-16",                        [{"customdata":["","","","","","","","",""],"hovertemplate":"SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[159.38979354687035,86.91701890202239,50.62236641533673,31.909406089107506,17.987807033932768,12.95495334197767,6.167441933939699,3.990377523950883,4.36562142892589],"type":"scatter"},{"customdata":["","","","","","","","",""],"hovertemplate":"no SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e","dash":"dash"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"no SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[191.15653759799898,102.31145879952237,57.6074956508819,33.566895860712975,19.62394659058191,14.139307012374047,7.461942262307275,4.356678087606269,3.922816114987485],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,58.044960149166734],"y":[159.38979354687035,79.69489677343518,39.84744838671759,19.923724193358794,9.961862096679397,4.9809310483396985,2.7459712804912395],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64,128,256],"ticktext":["1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>ExtraTreesClassifier / sklearnex</h3><div class="plot-subtitle">dataset: susy (2,000,000 rows x 18 features, 2 classes)</div><div class="plot-subtitle">params: max_depth=16, max_features=0.5, min_impurity_decrease=3e-06, n_jobs=8</div><div style="height:340px; width:100%;">                            <div id="scaling-line-17" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-17")) {                    Plotly.newPlot(                        "scaling-line-17",                        [{"customdata":["","","","","","","","",""],"hovertemplate":"SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[106.2797453487292,57.42939827032387,33.61118392786011,17.34226348635275,9.820293555094395,6.729772374092136,3.6326274053863017,2.3340393225225853,2.012169689920103],"type":"scatter"},{"customdata":["","","","","","","","",""],"hovertemplate":"no SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5","dash":"dash"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"no SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[132.28066234150901,68.23554906295612,38.6063500889577,19.434485709643923,10.367882749415003,7.395345786062535,4.005019358737627,2.1461728090798715,1.9104110108157837],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,64,79.47410624282783],"y":[106.2797453487292,53.1398726743646,26.5699363371823,13.28496816859115,6.642484084295575,3.3212420421477873,1.6606210210738936,1.3372877075710485],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64,128,256],"ticktext":["1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section></section></div><div class="page-row"><section class="plot-grid" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));"><section class="plot-cell"><h3>RandomForestClassifier / sklearn-pypi</h3><div class="plot-subtitle">dataset: fraud (150,000 rows x 30 features, 2 classes)</div><div class="plot-subtitle">params: max_features=0.5, n_jobs=1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-18" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-18")) {                    Plotly.newPlot(                        "scaling-line-18",                        [{"customdata":["","","","","","","","",""],"hovertemplate":"SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[151.59895940450951,81.13564429804683,37.22026472678408,20.290256635053083,10.436034420854412,5.809026776114479,3.4566115122288465,1.904435784672387,1.6691667540811088],"type":"scatter"},{"customdata":["","","","","","","","",""],"hovertemplate":"no SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4","dash":"dash"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"no SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[208.82981756003574,113.63050009822473,58.15085701178759,27.325104988995008,15.143378755601589,8.115711734717479,4.260707346111303,2.2554697974555893,1.7556662140630706],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,64,128,129.74733739270158],"y":[151.59895940450951,75.79947970225476,37.89973985112738,18.94986992556369,9.474934962781845,4.737467481390922,2.368733740695461,1.1843668703477306,1.168416727856776],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64,128,256],"ticktext":["1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>RandomForestClassifier / sklearn-cf-mkl</h3><div class="plot-subtitle">dataset: fraud (150,000 rows x 30 features, 2 classes)</div><div class="plot-subtitle">params: max_features=0.5, n_jobs=1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-19" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-19")) {                    Plotly.newPlot(                        "scaling-line-19",                        [{"customdata":["","","","","","","","",""],"hovertemplate":"SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[146.38542567845434,77.5352584081702,36.12620164058171,18.628112741862424,9.481757949106395,5.710108759376453,3.0395102650800254,1.9315073874167865,1.5241412027619865],"type":"scatter"},{"customdata":["","","","","","","","",""],"hovertemplate":"no SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e","dash":"dash"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"no SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[204.40012837061659,109.35272285714746,55.74099440127611,26.43057725217659,14.429982592992019,8.005463059816975,4.1193491742888,2.181105114868842,1.744898368041356],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,64,128,137.20647162122762],"y":[146.38542567845434,73.19271283922717,36.596356419613585,18.298178209806792,9.149089104903396,4.574544552451698,2.287272276225849,1.1436361381129245,1.0668988419333905],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64,128,256],"ticktext":["1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>RandomForestClassifier / sklearnex</h3><div class="plot-subtitle">dataset: fraud (150,000 rows x 30 features, 2 classes)</div><div class="plot-subtitle">params: max_bins=150000, max_features=0.5, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-20" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-20")) {                    Plotly.newPlot(                        "scaling-line-20",                        [{"customdata":["","","","","","","","",""],"hovertemplate":"SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[28.57895406195894,14.368595590349287,7.272314635338262,3.725209686672315,2.0508679997874424,1.297264181630453,0.6674476826447062,0.46049927586864214,0.43318040092302446],"type":"scatter"},{"customdata":["","","","","","","","",""],"hovertemplate":"no SMT\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5","dash":"dash"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"no SMT","showlegend":true,"x":[1,2,4,8,16,32,64,128,172],"y":[46.414905542042106,23.109673999715596,10.904430691152811,5.508004885632545,2.8028632470523007,1.6252344903477933,0.8105738819722319,0.4540150363027351,0.8597453425335156],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,64,94.24959472860552],"y":[28.57895406195894,14.28947703097947,7.144738515489735,3.5723692577448674,1.7861846288724337,0.8930923144362168,0.4465461572181084,0.3032262806461171],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64,128,256],"ticktext":["1","2","4","8","16","32","64","128","256"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section></section></div></div>
+  
+  <div id="64_core_amd_epyc_vm" class="tab-panel"><div class="page-row"><section class="panel">
+  
+  <h2 class="date-range" data-count="105" data-start="2026-12-10T16:02:54.776405+00:00" data-end="2026-12-10T16:47:33.478402+00:00"></h2>
+  
+  <details class="about-section result-sources">
+    <summary>Where these results come from (1 source)</summary>
+    <table class="sources-table">
+      <thead><tr><th>Recorded</th><th>Hardware</th><th>Records</th><th>Source</th><th>Envs</th><th>Config</th></tr></thead>
+      <tbody>
+      
+      
+        <tr>
+          <td>2026-12-10</td>
+          <td>64-core AMD EPYC VM</td>
+          <td>105</td>
+          <td>
+            Manual run
+            
+             &middot; <a href="https://github.com/probabl-ai/scikit-learn-benchmarks/commit/7eb943160289da0f352793a131b607765bd70b5c" title="results: scikit-learn 1.10 reruns of the dashboard configs"><code>7eb94316</code></a> <span class="muted">by Arthur Lacote</span>
+          </td>
+          <td><code>intel</code>, <code>sklearn-cf-mkl</code>, <code>sklearn-pypi</code></td>
+          <td><code>configs/models_scalability.py</code></td>
+        </tr>
+      
+      </tbody>
+    </table>
+  </details>
+  
+  
+</section></div><div class="page-row"><section class="tabs" id="tabs-3">
+  <div class="tab-buttons">
+  
+    <button class="tab-button active" type="button" data-tab-target="tab-tabs-3-0">sklearn-pypi</button>
+  
+    <button class="tab-button" type="button" data-tab-target="tab-tabs-3-1">sklearn-cf-mkl</button>
+  
+    <button class="tab-button" type="button" data-tab-target="tab-tabs-3-2">sklearnex</button>
+  
+  </div>
+  
+  <div id="tab-tabs-3-0" class="tab-panel active"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearn-pypi</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.10.0 <span class="muted">(pypi)</span></li>
+    
+      <li><code>numpy</code> 2.5.5 <span class="muted">(pypi)</span></li>
+    
+      <li><code>scipy</code> 1.18.1 <span class="muted">(pypi)</span></li>
+    
+      <li><code>pandas</code> 3.1.2 <span class="muted">(pypi)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libscipy_openblas 0.3.31.dev (pthreads, 64 threads)</li>
+    
+      <li>libscipy_openblas 0.3.34.237.2 (pthreads, 64 threads)</li>
+    
+      <li>libgomp (64 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>GNU libgomp (OpenMP 4.5)</li>
+    
+      <li>GOMP_SPINCOUNT: 300000</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2Fe5fed5.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <div id="tab-tabs-3-1" class="tab-panel"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearn-cf-mkl</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.10.0 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>numpy</code> 2.5.5 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>scipy</code> 1.18.1 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>pandas</code> 3.1.2 <span class="muted">(conda-forge)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libmkl_rt 2026.2-Product (libomp, 64 threads)</li>
+    
+      <li>libomp (64 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>LLVM OpenMP (spec 201611)</li>
+    
+      <li>KMP_BLOCKTIME: 200ms</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2F4875d8.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <div id="tab-tabs-3-2" class="tab-panel"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearnex</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.9.1 <span class="muted">(conda-forge)</span></li>
+    
+      <li><code>scikit_learn_intelex</code> 2026.3.0 <span class="muted">(pypi)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libopenblas 0.3.34 (pthreads, 64 threads)</li>
+    
+      <li>libgomp (64 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>GNU libgomp (OpenMP 5.2)</li>
+    
+      <li>GOMP_SPINCOUNT: 300000</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2F29046e.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <script>
+    document.querySelectorAll("#tabs-3 .tab-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll("#tabs-3 .tab-button").forEach((item) => item.classList.remove("active"));
+        document.querySelectorAll("#tabs-3 .tab-panel").forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        document.getElementById(button.dataset.tabTarget).classList.add("active");
+      });
+    });
+  </script>
+</section></div><div class="page-row"><section class="plot-grid" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));"><section class="plot-cell"><h3>Ridge</h3><div class="plot-subtitle">dataset: year_prediction_msd (463,810 rows x 990 features)</div><div class="plot-subtitle">params: alpha=1.0</div><div style="height:340px; width:100%;">                            <div id="scaling-line-21" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-21")) {                    Plotly.newPlot(                        "scaling-line-21",                        [{"customdata":["","","","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[9.897014078999746,5.66866132999985,3.7054481759996634,3.4250851180004247,2.6041854290006086,1.742557872999896,1.685614462000558],"type":"scatter"},{"customdata":["","","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[5.772572535999643,3.185889326000506,2.146483309999894,1.5133212650007408,1.5009881429996312,1.3550989410005059,5.796049113999288],"type":"scatter"},{"customdata":["","","","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[9.42051482199895,4.7579089940009,2.498728193999341,1.3773841759993957,0.7025107249992288,0.386838895999972,0.2543884500009881],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64],"ticktext":["1","2","4","8","16","32","64"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>LogisticRegression</h3><div class="plot-subtitle">dataset: covtype (200,000 rows x 100 features, 7 classes)</div><div class="plot-subtitle">params: C=10.0, max_iter=1000, solver=lbfgs</div><div style="height:340px; width:100%;">                            <div id="scaling-line-22" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-22")) {                    Plotly.newPlot(                        "scaling-line-22",                        [{"customdata":["\u003cbr\u003en_iter: 453","\u003cbr\u003en_iter: 459","\u003cbr\u003en_iter: 258","\u003cbr\u003en_iter: 363","\u003cbr\u003en_iter: 380","\u003cbr\u003en_iter: 414","\u003cbr\u003en_iter: 464"],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[24.607148330999735,22.284686532000705,14.056157818999964,12.26297730999977,11.660626346000754,12.516357112999685,8.592345538999325],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 351","\u003cbr\u003en_iter: 343","\u003cbr\u003en_iter: 351","\u003cbr\u003en_iter: 351","\u003cbr\u003en_iter: 351","\u003cbr\u003en_iter: 351","\u003cbr\u003en_iter: 351"],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[18.064665742000216,21.557452869999906,19.193537232999915,28.316052369000317,24.250175942999704,16.062687138999536,15.607686133000243],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000","\u003cbr\u003en_iter: 1000"],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[37.27411322199987,18.745224476999283,9.863304520999918,5.6223663490000035,3.1571399469994503,1.9694306940000388,1.4483358229999794],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64],"ticktext":["1","2","4","8","16","32","64"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>ExtraTreesClassifier</h3><div class="plot-subtitle">dataset: susy (2,000,000 rows x 18 features, 2 classes)</div><div class="plot-subtitle">params: max_depth=16, max_features=0.5, min_impurity_decrease=3e-06, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-23" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-23")) {                    Plotly.newPlot(                        "scaling-line-23",                        [{"customdata":["","","","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[253.39439513124944,140.29858153749615,74.85239485937711,44.41525611093766,23.063085239844128,11.494941901562328,6.4996618160154895],"type":"scatter"},{"customdata":["","","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[241.54699167499984,138.59799206874754,71.65865922499961,43.33213920468779,22.36073956562521,11.384029044921817,6.330300781445253],"type":"scatter"},{"customdata":["","","","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[93.34232841874837,57.08536138125737,33.10020368437563,23.906444090624746,12.2237058500005,6.267010964843678,3.446186530273465],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,64,null,1,2,4,8,16,32,64,null,1,2,4,8,16,32,38.69383803922343],"y":[241.54699167499984,120.77349583749992,60.38674791874996,30.19337395937498,15.09668697968749,7.548343489843745,3.7741717449218726,null,253.39439513124944,126.69719756562472,63.34859878281236,31.67429939140618,15.83714969570309,7.918574847851545,3.9592874239257725,null,93.34232841874837,46.67116420937418,23.33558210468709,11.667791052343546,5.833895526171773,2.9169477630858864,2.4123305711914256],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64],"ticktext":["1","2","4","8","16","32","64"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>RandomForestClassifier</h3><div class="plot-subtitle">dataset: fraud (150,000 rows x 30 features, 2 classes)</div><div class="plot-subtitle">params: max_features=0.5, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-24" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-24")) {                    Plotly.newPlot(                        "scaling-line-24",                        [{"customdata":["","","","","","",""],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[173.55071480625384,92.95437123125225,44.42746007187566,23.83878942656139,12.355314032812714,6.270431871875104,3.607580062109328],"type":"scatter"},{"customdata":["","","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[174.4452778562504,93.90145306875297,44.707882765627005,23.867587989062145,12.278939449999626,6.326586734765627,3.602994392382719],"type":"scatter"},{"customdata":["","","","","","",""],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[26.6612440124959,13.972285893748904,6.810405740628767,3.600585025000669,1.9384008289065946,0.9947591582026405,0.5871162419921916],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,64,null,1,2,4,8,16,32,64,null,1,2,4,8,16,32,64],"y":[174.4452778562504,87.2226389281252,43.6113194640626,21.8056597320313,10.90282986601565,5.451414933007825,2.7257074665039127,null,173.55071480625384,86.77535740312692,43.38767870156346,21.69383935078173,10.846919675390865,5.423459837695432,2.711729918847716,null,26.6612440124959,13.33062200624795,6.665311003123975,3.3326555015619874,1.6663277507809937,0.8331638753904969,0.4165819376952484],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64],"ticktext":["1","2","4","8","16","32","64"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>KMeans</h3><div class="plot-subtitle">dataset: fashion_mnist_784 (60,000 rows x 784 features)</div><div class="plot-subtitle">params: init=k-means++, max_iter=100, n_clusters=100, n_init=1, tol=1e-09</div><div style="height:340px; width:100%;">                            <div id="scaling-line-25" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-25")) {                    Plotly.newPlot(                        "scaling-line-25",                        [{"customdata":["\u003cbr\u003en_iter: 95","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 85","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89"],"hovertemplate":"sklearn-cf-mkl\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#f7931e"},"marker":{"color":"#f7931e"},"mode":"lines+markers","name":"sklearn-cf-mkl","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[11.521531999999752,5.680023215999427,2.9661267439996664,2.0119039799992606,1.0881082939995395,0.6489223929993386,0.48398445499969966],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 95","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 77","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 77","\u003cbr\u003en_iter: 77"],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[7.701730821999263,3.851087080999605,2.068542492999768,1.1183737530000144,0.7164102819997424,0.5247946429999502,0.5241112880003129],"type":"scatter"},{"customdata":["\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100","\u003cbr\u003en_iter: 100"],"hovertemplate":"sklearnex\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#8045e5"},"marker":{"color":"#8045e5"},"mode":"lines+markers","name":"sklearnex","showlegend":true,"x":[1,2,4,8,16,32,64],"y":[11.458316746999117,5.954027549001694,3.1715761779996683,1.8805824099999882,1.121868464999352,0.6945967070005281,0.5358288299994456],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64],"ticktext":["1","2","4","8","16","32","64"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section></section></div></div>
+  
+  <div id="64_core_graviton4_vm" class="tab-panel"><div class="page-row"><section class="panel">
+  
+  <h2 class="date-range" data-count="35" data-start="2026-12-10T16:22:40.123316+00:00" data-end="2026-12-10T16:44:51.939675+00:00"></h2>
+  
+  <details class="about-section result-sources">
+    <summary>Where these results come from (1 source)</summary>
+    <table class="sources-table">
+      <thead><tr><th>Recorded</th><th>Hardware</th><th>Records</th><th>Source</th><th>Envs</th><th>Config</th></tr></thead>
+      <tbody>
+      
+      
+        <tr>
+          <td>2026-12-10</td>
+          <td>64-core Graviton4 VM</td>
+          <td>35</td>
+          <td>
+            Manual run
+            
+             &middot; <a href="https://github.com/probabl-ai/scikit-learn-benchmarks/commit/7eb943160289da0f352793a131b607765bd70b5c" title="results: scikit-learn 1.10 reruns of the dashboard configs"><code>7eb94316</code></a> <span class="muted">by Arthur Lacote</span>
+          </td>
+          <td><code>sklearn-pypi</code></td>
+          <td><code>configs/models_scalability.py</code></td>
+        </tr>
+      
+      </tbody>
+    </table>
+  </details>
+  
+  
+</section></div><div class="page-row"><section class="tabs" id="tabs-4">
+  <div class="tab-buttons">
+  
+    <button class="tab-button active" type="button" data-tab-target="tab-tabs-4-0">sklearn-pypi</button>
+  
+  </div>
+  
+  <div id="tab-tabs-4-0" class="tab-panel active"><section class="software-details">
+  <div style="min-width: 150px">
+    <h3>sklearn-pypi</h3>
+    <p> Python 3.14.10</p>
+    
+    
+  </div>
+  <div>
+    <h3>Packages</h3>
+    <ul class="package-list">
+    
+      <li><code>scikit-learn</code> 1.10.0 <span class="muted">(pypi)</span></li>
+    
+      <li><code>numpy</code> 2.5.5 <span class="muted">(pypi)</span></li>
+    
+      <li><code>scipy</code> 1.18.1 <span class="muted">(pypi)</span></li>
+    
+      <li><code>pandas</code> 3.1.2 <span class="muted">(pypi)</span></li>
+    
+    </ul>
+  </div>
+  <div>
+    <h3>Threadpools</h3>
+    <ul class="compact">
+    
+      <li>libscipy_openblas 0.3.31.dev (pthreads, 64 threads)</li>
+    
+      <li>libscipy_openblas 0.3.34.237.2 (pthreads, 64 threads)</li>
+    
+      <li>libgomp (64 threads)</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>OpenMP</h3>
+    <ul class="compact">
+    
+      <li>GNU libgomp (OpenMP 4.5)</li>
+    
+      <li>GOMP_SPINCOUNT: 300000</li>
+    
+    </ul>
+  </div>
+  
+  <div>
+    <h3>Full environment</h3>
+    <p><a href="https://flamegraph-viewer-839234844562.europe-west1.run.app/json?url=https%3A%2F%2Fmedia.githubusercontent.com%2Fmedia%2Fprobabl-ai%2Fscikit-learn-benchmarks%2F25fd3cda6ed5860a210ec54f2d801a92d95c7304%2Fresults%2Fsoftware-envs%2F28fcb3.json">view pixi env JSON</a></p>
+  </div>
+</section></div>
+  
+  <script>
+    document.querySelectorAll("#tabs-4 .tab-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll("#tabs-4 .tab-button").forEach((item) => item.classList.remove("active"));
+        document.querySelectorAll("#tabs-4 .tab-panel").forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        document.getElementById(button.dataset.tabTarget).classList.add("active");
+      });
+    });
+  </script>
+</section></div><div class="page-row"><section class="plot-grid" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));"><section class="plot-cell"><h3>Ridge</h3><div class="plot-subtitle">dataset: year_prediction_msd (463,810 rows x 990 features)</div><div class="plot-subtitle">params: alpha=1.0</div><div style="height:340px; width:100%;">                            <div id="scaling-line-26" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-26")) {                    Plotly.newPlot(                        "scaling-line-26",                        [{"customdata":["","","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":false,"x":[1,2,4,8,16,32,64],"y":[14.058203792999848,7.723714218999703,4.377680565000446,3.354374049999933,2.7092866550001418,2.2351743110002644,13.862713690999954],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64],"ticktext":["1","2","4","8","16","32","64"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>LogisticRegression</h3><div class="plot-subtitle">dataset: covtype (200,000 rows x 100 features, 7 classes)</div><div class="plot-subtitle">params: C=10.0, max_iter=1000, solver=lbfgs</div><div style="height:340px; width:100%;">                            <div id="scaling-line-27" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-27")) {                    Plotly.newPlot(                        "scaling-line-27",                        [{"customdata":["\u003cbr\u003en_iter: 368","\u003cbr\u003en_iter: 454","\u003cbr\u003en_iter: 454","\u003cbr\u003en_iter: 454","\u003cbr\u003en_iter: 454","\u003cbr\u003en_iter: 454","\u003cbr\u003en_iter: 454"],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":false,"x":[1,2,4,8,16,32,64],"y":[23.409835849000046,26.571229662000405,30.411273393000556,26.805526299999656,24.819779401999767,16.638391290000072,19.20274633600002],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64],"ticktext":["1","2","4","8","16","32","64"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>ExtraTreesClassifier</h3><div class="plot-subtitle">dataset: susy (2,000,000 rows x 18 features, 2 classes)</div><div class="plot-subtitle">params: max_depth=16, max_features=0.5, min_impurity_decrease=3e-06, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-28" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-28")) {                    Plotly.newPlot(                        "scaling-line-28",                        [{"customdata":["","","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":false,"x":[1,2,4,8,16,32,64],"y":[333.2196889000045,173.4080011937465,86.00292246562731,45.11316692656209,23.89771760937478,12.764712851171822,7.660353737109382],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,62.14179440486708],"y":[333.2196889000045,166.60984445000224,83.30492222500112,41.65246111250056,20.82623055625028,10.41311527812514,5.3622476159765675],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64],"ticktext":["1","2","4","8","16","32","64"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>RandomForestClassifier</h3><div class="plot-subtitle">dataset: fraud (150,000 rows x 30 features, 2 classes)</div><div class="plot-subtitle">params: max_features=0.5, n_jobs=-1</div><div style="height:340px; width:100%;">                            <div id="scaling-line-29" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-29")) {                    Plotly.newPlot(                        "scaling-line-29",                        [{"customdata":["","","","","","",""],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":false,"x":[1,2,4,8,16,32,64],"y":[197.91085097500059,104.81446596249953,50.20246256249834,26.75457473749958,15.24790853750062,7.840496035547062,4.106668992187679],"type":"scatter"},{"hoverinfo":"skip","line":{"color":"#48566b","dash":"dash","width":1},"mode":"lines","name":"perfect scalability","x":[1,2,4,8,16,32,64],"y":[197.91085097500059,98.95542548750029,49.477712743750146,24.738856371875073,12.369428185937537,6.184714092968768,3.092357046484384],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64],"ticktext":["1","2","4","8","16","32","64"]},"yaxis":{"title":{"text":"fit time \u002f 100 trees (s)"},"type":"log"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section><section class="plot-cell"><h3>KMeans</h3><div class="plot-subtitle">dataset: fashion_mnist_784 (60,000 rows x 784 features)</div><div class="plot-subtitle">params: init=k-means++, max_iter=100, n_clusters=100, n_init=1, tol=1e-09</div><div style="height:340px; width:100%;">                            <div id="scaling-line-30" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("scaling-line-30")) {                    Plotly.newPlot(                        "scaling-line-30",                        [{"customdata":["\u003cbr\u003en_iter: 77","\u003cbr\u003en_iter: 94","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89","\u003cbr\u003en_iter: 89"],"hovertemplate":"sklearn-pypi\u003cbr\u003e%{x} cores: %{y:.3g}s%{customdata}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#2294c4"},"marker":{"color":"#2294c4"},"mode":"lines+markers","name":"sklearn-pypi","showlegend":false,"x":[1,2,4,8,16,32,64],"y":[15.249001521999162,8.450631839999915,4.132820910999726,2.354903456998727,1.446311613999569,0.999174081000092,0.7779458279983373],"type":"scatter"}],                        {"template":{"layout":{"colorway":["#2294c4","#f7931e","#8045e5","#2e9e5b","#d1495b","#15688c","#b76c13","#e377c2","#9aa500","#7ac5ec"],"font":{"color":"#222832","family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif","size":12},"hoverlabel":{"font":{"family":"system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"}},"paper_bgcolor":"white","plot_bgcolor":"white","xaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"},"yaxis":{"gridcolor":"#e5e7ea","linecolor":"#d1d5da","zerolinecolor":"#e5e7ea"}}},"xaxis":{"title":{"text":"cores"},"type":"log","tickmode":"array","tickvals":[1,2,4,8,16,32,64],"ticktext":["1","2","4","8","16","32","64"]},"yaxis":{"title":{"text":"fit time (s)"},"rangemode":"tozero"},"margin":{"l":60,"r":15,"t":15,"b":44},"legend":{"orientation":"h","y":-0.25}},                        {"responsive": true}                    )                };            </script>        </div></section></section></div></div>
+  
+  <script>
+    const hardwareTabButtons = document.querySelectorAll("#hardware-tabs > .tab-buttons .tab-button");
+    function activateHardwareTab(button, updateHash = false) {
+      document.querySelectorAll("#hardware-tabs > .tab-buttons .tab-button").forEach((item) => item.classList.remove("active"));
+      document.querySelectorAll("#hardware-tabs > .tab-panel").forEach((item) => item.classList.remove("active"));
+      button.classList.add("active");
+      const panel = document.getElementById(button.dataset.tabTarget);
+      panel.classList.add("active");
+      panel.querySelectorAll(".plotly-graph-div").forEach((chart) => Plotly.Plots.resize(chart));
+      if (updateHash) {
+        history.replaceState(null, "", `#${button.dataset.tabTarget}`);
+      }
+    }
+    hardwareTabButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        activateHardwareTab(button, true);
+      });
+    });
+    const hardwareTabFromHash = Array.from(hardwareTabButtons).find(
+      (button) => button.dataset.tabTarget === window.location.hash.slice(1)
+    );
+    if (hardwareTabFromHash) {
+      activateHardwareTab(hardwareTabFromHash);
+    }
+  </script>
+</section></div>
+  
+  </main>
+</body>
+</html>

@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Benchmark script</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%0A%20%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%2315688c%22%20stroke-opacity%3D%220.25%22/%3E%0A%20%20%3Cg%20transform%3D%22translate%285%205%29%20scale%280.6875%29%22%3E%0A%20%20%20%20%3Crect%20x%3D%221.5%22%20y%3D%222%22%20width%3D%226.5%22%20height%3D%2229%22%20rx%3D%221%22%20fill%3D%22%2329abe2%22/%3E%0A%20%20%20%20%3Crect%20x%3D%228%22%20y%3D%2216%22%20width%3D%226.5%22%20height%3D%2215%22%20rx%3D%221%22%20fill%3D%22%23f7931e%22/%3E%0A%20%20%20%20%3Crect%20x%3D%2217.5%22%20y%3D%228%22%20width%3D%226.5%22%20height%3D%2223%22%20rx%3D%221%22%20fill%3D%22%2329abe2%22/%3E%0A%20%20%20%20%3Crect%20x%3D%2224%22%20y%3D%2221%22%20width%3D%226.5%22%20height%3D%2210%22%20rx%3D%221%22%20fill%3D%22%23f7931e%22/%3E%0A%20%20%3C/g%3E%0A%3C/svg%3E%0A">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github.min.css" rel="stylesheet">
+  <style>:root {
+  color-scheme: light;
+  /* scikit-learn documentation palette: pydata-sphinx-theme neutrals plus
+     the sklearn cyan/orange brand colors (doc/scss/colors.scss). */
+  --text: #222832;
+  --muted: #48566b;
+  --line: #d1d5da;
+  --line-soft: #e5e7ea;
+  --surface: #f3f4f5;
+  --accent: #0a7d91;
+  --accent-hover: #8045e5;
+  --sk-cyan: #29abe2;
+  --sk-cyan-shades-2: #1c7ea8;
+  --sk-cyan-shades-3: #15688c;
+  --sk-orange: #f7931e;
+  --sk-orange-tint-3: #fcb575;
+  --sk-orange-tint-8: #ffead9;
+  --sk-orange-tint-9: #fff5ec;
+  --warn: #8a1f11;
+  --font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  background: white;
+}
+main {
+  margin: 0 auto;
+  padding: 24px;
+}
+.site-header {
+  padding: 28px 24px;
+  background: linear-gradient(
+    120deg,
+    var(--sk-cyan-shades-3) 0%,
+    var(--sk-cyan) 17%,
+    var(--sk-orange-tint-8) 59%,
+    var(--sk-orange-tint-3) 100%
+  );
+}
+.site-header h1 {
+  margin: 0;
+  color: white;
+  text-shadow: 0 0 8px var(--sk-cyan-shades-3);
+}
+.site-header a {
+  color: inherit;
+  text-decoration: none;
+}
+.site-nav {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.site-header .site-home {
+  color: white;
+  text-shadow: 0 0 6px var(--sk-cyan-shades-3);
+}
+/* Dark on the light orange end of the header gradient. */
+.site-header .site-repo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--sk-cyan-shades-3);
+  font-weight: 500;
+}
+.site-header .site-home:hover,
+.site-header .site-repo:hover {
+  text-decoration: underline;
+}
+h1, h2, h3 { font-weight: 500; line-height: 1.25; }
+h1 { margin: 0 0 20px; font-size: 30px; }
+h2 { margin: 0 0 12px; font-size: 20px; }
+h3 { margin: 0 0 8px; font-size: 16px; }
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+a:hover {
+  color: var(--accent-hover);
+  text-decoration-thickness: 2px;
+}
+code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  color: #912583;
+  background: var(--surface);
+}
+.page-row {
+  margin-bottom: 24px;
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 14px 16px;
+  background: white;
+}
+.panel p {
+  margin: 5px 0;
+}
+.about-section {
+  margin-top: 8px;
+}
+.about-section summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+.about-section .about-section {
+  margin-left: 16px;
+}
+.muted {
+  color: var(--muted);
+}
+.tabs {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: white;
+}
+.tab-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.tab-button:hover {
+  color: var(--text);
+}
+.tab-button {
+  border: 0;
+  border-right: 1px solid var(--line);
+  padding: 10px 14px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.tab-button.active {
+  color: var(--text);
+  background: white;
+  box-shadow: inset 0 -3px 0 var(--sk-orange);
+}
+.tab-panel {
+  display: none;
+  padding: 16px;
+}
+.tab-panel.active {
+  display: block;
+}
+.software-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, max-content));
+  gap: 12px 28px;
+  align-items: start;
+}
+.package-list {
+  columns: 2;
+  column-gap: 40px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 5px 0;
+  padding-left: 18px;
+}
+@media (max-width: 900px) {
+  .software-details {
+    grid-template-columns: 1fr;
+  }
+  .package-list {
+    width: auto;
+  }
+}
+.plot-grid {
+  display: grid;
+  gap: 18px;
+}
+.plot-cell {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px;
+  background: white;
+}
+.plot-cell h3 {
+  color: var(--muted);
+  font-weight: 600;
+}
+.plot-cell-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.plot-cell-title {
+  margin: 0;
+}
+.preprocessing-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.baseline-pick,
+.use-case-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 5px 12px;
+  border: 1.5px solid var(--variant-color, var(--accent));
+  border-radius: 999px;
+  background: white;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.baseline-pick::before,
+.use-case-pick::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--variant-color, var(--accent));
+}
+.baseline-pick:hover:not(:disabled),
+.use-case-pick:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--variant-color, var(--accent)) 12%, white);
+}
+.baseline-pick:disabled,
+.use-case-pick:disabled {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--variant-color, var(--accent)) 16%, white);
+  cursor: default;
+}
+.baseline-pick:disabled::before,
+.use-case-pick:disabled::before {
+  display: none;
+}
+.tab-button.is-baseline::after {
+  content: "baseline";
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.cross-heading {
+  margin: 0 0 8px;
+}
+.cross-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.cross-picker select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--text);
+  min-width: 220px;
+}
+.cross-env {
+  display: grid;
+  gap: 12px;
+}
+#cross-baseline-env {
+  margin-top: 14px;
+}
+.cross-compared-to {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.cross-compared-to .cross-heading {
+  margin: 0;
+}
+.cross-advanced {
+  width: 100%;
+}
+.cross-advanced > summary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+  list-style: none;
+}
+.cross-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.cross-advanced > summary::after {
+  content: "+";
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  line-height: 1;
+}
+.cross-advanced[open] > summary::after {
+  content: "\2212";
+}
+.cross-targets {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cross-how-to {
+  justify-self: stretch;
+  margin: 0 0 6px;
+}
+.cross-variants {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+.cross-variants legend {
+  margin: 0 auto 6px;
+  padding: 0;
+  color: var(--muted);
+}
+.cross-variants-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+}
+.cross-variants-boxes label:has(input:disabled) {
+  color: var(--muted);
+}
+.plot-subtitle {
+  margin: -6px 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.plot-cell-body > .plot-subtitle:first-child {
+  margin-top: 2px;
+}
+.plotly-graph-div {
+  width: 100%;
+  height: 540px;
+}
+.plot-detail-row {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.plot-row-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.phase-breakdown {
+  gap: 24px;
+}
+.phase-breakdown .plot-cell {
+  padding: 16px;
+}
+.phase-breakdown .plotly-graph-div {
+  height: 320px;
+}
+.phase-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.phase-legend .legend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.detailed-results {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: white;
+}
+.detailed-results summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 600;
+}
+.detailed-results-title {
+  color: var(--muted);
+  font-weight: 600;
+}
+.detailed-results-table {
+  margin-top: 12px;
+}
+.detailed-results-table .tabulator-row {
+  cursor: pointer;
+}
+.detailed-results-table .tabulator-row.row-just-matched {
+  animation: row-just-matched-flash 1s ease-out;
+}
+@keyframes row-just-matched-flash {
+  from {
+    background-color: rgba(247, 147, 30, 0.35);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.speedup-positive {
+  color: #18794e;
+  font-weight: 600;
+}
+.speedup-negative {
+  color: #b42318;
+  font-weight: 600;
+}
+.plot-notes {
+  margin-top: 8px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.plot-note {
+  display: grid;
+  grid-template-columns: 1.8em minmax(0, 1fr);
+  column-gap: 0.45em;
+  align-items: baseline;
+  margin: 3px 0;
+}
+.plot-note ul {
+  margin: 3px 0 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plot-marker {
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.plot-marker-circle {
+  font-size: 20px;
+}
+.plot-marker-square,
+.plot-marker-diamond {
+  font-size: 16px;
+}
+.plot-marker-x {
+  font-size: 16px;
+  color: var(--muted);
+}
+.warning-note {
+  display: grid;
+  grid-template-columns: 1.8em minmax(0, 1fr);
+  column-gap: 0.45em;
+  align-items: baseline;
+  margin: 2px 0;
+}
+.warning-icon {
+  text-align: center;
+}
+.empty {
+  color: var(--muted);
+  padding: 24px;
+  text-align: center;
+  background: var(--surface);
+  border-radius: 6px;
+}
+ul.compact {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.dashboard-list {
+  border-collapse: collapse;
+}
+.dashboard-list td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: baseline;
+}
+.dashboard-list tr:last-child td {
+  border-bottom: none;
+}
+.dashboard-list td:first-child {
+  padding-right: 24px;
+  white-space: nowrap;
+}
+.dashboard-list td:last-child {
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .dashboard-list td:first-child {
+    white-space: normal;
+  }
+}
+.tabulator {
+  border-color: var(--line);
+  border-radius: 6px;
+  font-size: 13px;
+  background: white;
+}
+.tabulator .tabulator-header,
+.tabulator .tabulator-header .tabulator-col {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+.tabulator .tabulator-tableholder .tabulator-table,
+.tabulator-row,
+.tabulator-row .tabulator-cell {
+  color: var(--text);
+  border-color: var(--line-soft);
+}
+.tabulator-row.tabulator-row-even {
+  background: #fafbfb;
+}
+.tabulator-row.tabulator-selectable:hover {
+  background: var(--sk-orange-tint-9);
+}
+.tabulator .tabulator-footer {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+.tabulator .tabulator-footer .tabulator-page.active {
+  color: var(--accent);
+}
+/* Detailed-results rows are banded per comparison_key group (see the
+   table's renderComplete handler), so plain row striping would blur them. */
+.detailed-results-table .tabulator-row.tabulator-row-even {
+  background: white;
+}
+.detailed-results-table .tabulator-row.row-group-alt {
+  background: #eef1f4;
+}
+.detailed-results-table .tabulator-row.row-group-start {
+  border-top: 1px solid var(--line);
+}
+.detailed-results-table .tabulator-row.tabulator-selectable:hover {
+  background: var(--sk-orange-tint-9);
+}
+/* Technical terms with a hover definition (see sklbench/reporting/html/glossary.py). */
+.term {
+  position: relative;
+  cursor: help;
+  text-decoration: underline dotted rgba(72, 86, 107, 0.6);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.term:focus {
+  outline: none;
+}
+.term:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+.term-tip {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1000;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  box-shadow: 0 4px 14px rgba(34, 40, 50, 0.14);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  cursor: auto;
+}
+/* Invisible bridge over the gap, so the pointer can reach the tooltip's link. */
+.term-tip::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 8px;
+}
+.term:hover > .term-tip,
+.term:focus-within > .term-tip {
+  display: block;
+}
+.term-tip a {
+  white-space: nowrap;
+}
+.sources-table {
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.sources-table th,
+.sources-table td {
+  padding: 4px 10px 4px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.sources-table td:nth-child(3) {
+  text-align: right;
+}
+
+.run-commands, #script { overflow-x: auto; font-size: 13px; line-height: 1.5; }
+pre code.hljs { background: none; padding: 0; }
+</style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+</head>
+<body data-scripts-url="https://media.githubusercontent.com/media/probabl-ai/scikit-learn-benchmarks/25fd3cda6ed5860a210ec54f2d801a92d95c7304/results/scripts">
+  <header class="site-header">
+    <h1>Benchmark script</h1>
+  </header>
+  <main>
+  <div class="page-row"><section class="panel">
+    <p>This is the script that ran. To run it in the environment of the
+    result, download it and run it from a checkout of the benchmark
+    repository. It prints the times of each repeat.</p>
+    <pre class="run-commands">git clone --filter=blob:none https://github.com/probabl-ai/scikit-learn-benchmarks
+cd scikit-learn-benchmarks
+<span id="checkout" hidden>git checkout <span id="commit"></span>
+</span>curl -L -o script.py <span id="script-url"></span>
+<span id="vars"></span><span id="taskset"></span>pixi run -e <span id="env">ENV</span> python script.py</pre>
+    <p id="env-note"><code>ENV</code> is the pixi environment of the result.</p>
+    <p id="commit-note" hidden>The commit of the run was not recorded: the
+    latest versions of the repository and of its environments may differ
+    from the ones of the run.</p>
+    <p id="cpus-note" hidden>The run was pinned to these CPUs
+    (<code>taskset</code> is for Linux).</p>
+    <p id="dirty-note" hidden>The run had uncommitted changes on top of this
+    commit.</p>
+    <p>To run it in an environment of yours instead, install what the script
+    imports from the repository, then the libraries it benchmarks.</p>
+    <pre class="run-commands">pip install "sklbench-script-lib[datasets] @ git+https://github.com/probabl-ai/scikit-learn-benchmarks<span id="pip-commit"></span>#subdirectory=script_lib"
+curl -L -o script.py <span id="pip-script-url"></span>
+python script.py</pre>
+    <pre><code id="script" class="language-python">Loading the script...</code></pre>
+  </section></div>
+  </main>
+  <script>
+const parameters = new URLSearchParams(location.hash.slice(1));
+const element = (id) => document.getElementById(id);
+if (parameters.has("env")) {
+  element("env").textContent = parameters.get("env");
+  element("env-note").hidden = true;
+  element("commit-note").hidden = parameters.has("commit");
+}
+if (parameters.has("vars")) {
+  element("vars").textContent = parameters.get("vars") + " ";
+}
+if (parameters.has("cpus")) {
+  element("taskset").textContent = `taskset -c ${parameters.get("cpus")} `;
+  element("cpus-note").hidden = false;
+}
+if (parameters.has("commit")) {
+  element("commit").textContent = parameters.get("commit");
+  element("pip-commit").textContent = "@" + parameters.get("commit");
+  element("checkout").hidden = false;
+  element("dirty-note").hidden = !parameters.has("dirty");
+}
+
+const sha = parameters.get("sha") || "";
+const url = new URL(`${document.body.dataset.scriptsUrl}/${sha}.py`, location.href).href;
+element("script-url").textContent = url;
+element("pip-script-url").textContent = url;
+const code = element("script");
+// The hash comes from the link: nothing else may end up in the URL.
+if (!/^[0-9a-f]{64}$/.test(sha)) {
+  code.textContent = "This link does not name a script.";
+} else {
+  fetch(url)
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.text();
+    })
+    .then((script) => {
+      code.textContent = script;
+      // Shown without colors when the highlighter could not be loaded.
+      if (window.hljs) hljs.highlightElement(code);
+    })
+    .catch((error) => {
+      code.textContent = `The script could not be loaded from ${url} (${error.message}).`;
+    });
+}
+</script>
+</body>
+</html>
