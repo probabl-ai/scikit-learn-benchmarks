@@ -45,7 +45,10 @@ about the median distance to the 5th neighbor (`min_samples=5` is the
 default): around 30% of noise, and several clusters. Update `eps` when
 changing the number of samples. With `algorithm="auto"`, scikit-learn uses a
 KD-tree up to 15 features and brute force above. sklearnex only has brute
-force, and it is the default of cuML.
+force, and it is the default of cuML. The cases run in float32, as most GPUs
+are much slower in float64 (`susy` with cuML on an L4: 1.3s instead of 24s).
+The full `road_network_points` stays in float64: with its small `eps`,
+sklearnex is not precise enough in float32 and finds other clusters.
 """
 from typing import Callable, Iterable
 
@@ -136,6 +139,8 @@ def real_case_dataset(dataset, task, tier):
                     "preprocessing_kind",
                     DEFAULT_PREPROCESSING_KIND[entry["estimator"]],
                 )
+                # Datasets keep their own dtype by default.
+                dtype = {"dtype": entry.pop("dtype")} if "dtype" in entry else {}
                 entry_bench = entry.pop("bench", None)
                 case_bench = {**bench, **entry_bench} if entry_bench else bench
                 yield {
@@ -148,6 +153,7 @@ def real_case_dataset(dataset, task, tier):
                         "split_kwargs": split_kwargs,
                         "preprocessing_kind": preprocessing_kind,
                         "preprocessing_kwargs": preprocessing_kwargs,
+                        **dtype,
                     },
                 }
 
@@ -639,10 +645,11 @@ def susy_clustering(implem: dict):
     # Same already standardized features, without the target: 18 features,
     # between the spatial and the embedding cases below.
 
-    # DBSCAN, brute force: ~16s/fit.
+    # DBSCAN, brute force: ~14s/fit.
     yield {
         "estimator": "DBSCAN",
         "estimator_params": {"eps": 0.83, **_DBSCAN_PARAMS},
+        "dtype": "float32",
         "split_kwargs": {"train_size": 200000, "test_size": 1000},
     }
     # HDBSCAN: ~9s/fit.
@@ -754,10 +761,12 @@ def road_network_points(implem: dict):
     yield {
         "estimator": "DBSCAN",
         "estimator_params": {"eps": 0.081, **_DBSCAN_PARAMS},
+        "dtype": "float32",
         "split_kwargs": {"train_size": 80000, "test_size": 1000},
     }
-    # DBSCAN, KD-tree, full dataset: ~0.7s/fit, but ~14s with sklearnex and
-    # ~38s with cuML on an L4, whose brute force is quadratic in n_samples.
+    # DBSCAN, KD-tree, full dataset in float64: ~0.7s/fit, but ~13s with
+    # sklearnex and ~38s with cuML on an L4, whose brute force is quadratic in
+    # n_samples.
     yield {
         "estimator": "DBSCAN",
         "estimator_params": {"eps": 0.042, **_DBSCAN_PARAMS},
