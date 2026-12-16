@@ -47,7 +47,7 @@ def inspect_estimator(library: str, estimator: str, phase_timings: bool = False)
     return {
         "estimator_module": module,
         "accepts_random_state": accepts_random_state,
-        # False for the clusterers that only label their training set (HDBSCAN).
+        # False for the clusterers that only label their training set (DBSCAN, HDBSCAN).
         "has_predict": hasattr(estimator_class, "predict"),
     }
 

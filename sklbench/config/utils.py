@@ -162,7 +162,8 @@ def filter_gpu_cases_if_unavailable(cases):
 
 # Estimators with a native cuML wrapper. Anything else in the all_models
 # matrix (ExtraTrees, HistGradientBoosting, ...) has no
-# cuML implementation and would fail at estimator construction.
+# cuML implementation and would fail at estimator construction. cuML has a DBSCAN,
+# but there is no wrapper for it here (its constructor has no `n_jobs`).
 _CUML_ESTIMATORS = {
     "LogisticRegression",
     "Ridge",

@@ -96,7 +96,7 @@ def get_subset_metrics_of_estimator(
             if not sp.issparse(x_compat):
                 metrics["Davies-Bouldin score"] = float(davies_bouldin_score(x_compat, y_pred))
         elif stage == "training" and hasattr(estimator_instance, "labels_"):
-            # No predict (HDBSCAN): describe the labels of the training set, to
+            # No predict (DBSCAN, HDBSCAN): describe the labels of the training set, to
             # check that two implementations found a similar clustering.
             labels = convert_to_numpy(estimator_instance.labels_)
             metrics.update(

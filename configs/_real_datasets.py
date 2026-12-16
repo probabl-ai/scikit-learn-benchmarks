@@ -38,6 +38,14 @@ density-based clustering is mostly used for. In high dimension its default
 KD-tree is slow (32s for 5,000 x 784 pixels) and most points end up as
 noise, so embeddings only get one small case. `susy` adds a tabular case
 with 18 features.
+
+DBSCAN runs on the same datasets, on more samples since it is much faster.
+Its default `eps=0.5` means nothing on most data, so each case sets `eps` to
+about the median distance to the 5th neighbor (`min_samples=5` is the
+default): around 30% of noise, and several clusters. Update `eps` when
+changing the number of samples. With `algorithm="auto"`, scikit-learn uses a
+KD-tree up to 15 features and brute force above, while sklearnex always uses
+brute force.
 """
 from typing import Callable, Iterable
 
@@ -79,6 +87,10 @@ _KMEANS_PARAMS = {
 # sklearnex has no HDBSCAN (2026.3).
 HDBSCAN_LIBRARIES = ("sklearn", "cuml")
 
+# n_jobs=-1 as for the forests below. In scikit-learn it only matters with a
+# KD-tree: brute force uses all the threads anyway.
+_DBSCAN_PARAMS = {"min_samples": 5, "n_jobs": -1}
+
 # Forests run with n_jobs=-1, as most users would: one thread per logical CPU.
 N_THREADS = cpu_count()
 # RF/ET n_estimators below are `max(<tuned floor>, N_THREADS * k)`: use at least
@@ -96,6 +108,7 @@ DEFAULT_PREPROCESSING_KIND = {
     "HistGradientBoostingRegressor": "hgb",
     "KMeans": None,
     "HDBSCAN": None,
+    "DBSCAN": None,
 }
 
 # TODO? use Ridge on some clf datasets
@@ -623,8 +636,16 @@ def susy_regression(implem: dict):
 
 @real_case_dataset("susy", "clustering", "normal")
 def susy_clustering(implem: dict):
-    # Same already standardized features, without the target. HDBSCAN on 18
-    # features, between the spatial and the embedding cases below: ~9s/fit.
+    # Same already standardized features, without the target: 18 features,
+    # between the spatial and the embedding cases below.
+
+    # DBSCAN, brute force: ~16s/fit.
+    yield {
+        "estimator": "DBSCAN",
+        "estimator_params": {"eps": 0.83, **_DBSCAN_PARAMS},
+        "split_kwargs": {"train_size": 200000, "test_size": 1000},
+    }
+    # HDBSCAN: ~9s/fit.
     if implem["library"] in HDBSCAN_LIBRARIES:
         yield {
             "estimator": "HDBSCAN",
@@ -658,6 +679,12 @@ def sift(implem: dict):
         "estimator_params": {"n_clusters": 1000, **_KMEANS_PARAMS},
         "split_kwargs": {"train_size": 100000, "test_size": 1000},
         "bench": KMEANS_BENCH,
+    }
+    # DBSCAN on embeddings, brute force: ~3s/fit.
+    yield {
+        "estimator": "DBSCAN",
+        "estimator_params": {"eps": 250.0, **_DBSCAN_PARAMS},
+        "split_kwargs": {"train_size": 50000, "test_size": 1000},
     }
     if implem["library"] in HDBSCAN_LIBRARIES:
         # HDBSCAN on embeddings: ~8s/fit.
@@ -722,6 +749,19 @@ def road_network_points(implem: dict):
         "estimator_params": {"n_clusters": 1000, **_KMEANS_PARAMS},
         "tier": "normal",
         "bench": KMEANS_BENCH,
+    }
+    # DBSCAN, KD-tree: ~0.2s/fit.
+    yield {
+        "estimator": "DBSCAN",
+        "estimator_params": {"eps": 0.081, **_DBSCAN_PARAMS},
+        "split_kwargs": {"train_size": 80000, "test_size": 1000},
+    }
+    # DBSCAN, KD-tree, full dataset: ~0.7s/fit, but ~14s with sklearnex,
+    # whose brute force is quadratic in n_samples.
+    yield {
+        "estimator": "DBSCAN",
+        "estimator_params": {"eps": 0.042, **_DBSCAN_PARAMS},
+        "tier": "normal",
     }
     if implem["library"] in HDBSCAN_LIBRARIES:
         # HDBSCAN: ~1s/fit.
