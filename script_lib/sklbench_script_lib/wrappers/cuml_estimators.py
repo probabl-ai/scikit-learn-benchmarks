@@ -19,10 +19,12 @@ __all__ = [
     "RandomForestClassifier",
     "RandomForestRegressor",
     "KMeans",
+    "DBSCAN",
     "map_logistic_regression_params",
     "map_ridge_params",
     "map_random_forest_params",
     "map_kmeans_params",
+    "map_dbscan_params",
 ]
 
 
@@ -88,6 +90,14 @@ _KMEANS_DROP_KEYS = frozenset(
         "copy_x",
         "n_jobs",
         "verbose",
+    }
+)
+
+_DBSCAN_DROP_KEYS = frozenset(
+    {
+        "algorithm",  # kd_tree/ball_tree: cuML only has brute force and rbc
+        "leaf_size",
+        "n_jobs",
     }
 )
 
@@ -201,6 +211,13 @@ def map_kmeans_params(params: dict[str, Any]) -> dict[str, Any]:
         else:
             raise ValueError(f"Unsupported KMeans init for cuML: {init!r}.")
 
+    out.setdefault("output_type", "numpy")
+    return out
+
+
+def map_dbscan_params(params: dict[str, Any]) -> dict[str, Any]:
+    """Map sklearn-like DBSCAN kwargs to cuML's constructor."""
+    out = {key: value for key, value in params.items() if key not in _DBSCAN_DROP_KEYS}
     out.setdefault("output_type", "numpy")
     return out
 
@@ -452,12 +469,48 @@ def _build_kmeans():
     return KMeans
 
 
+def _build_dbscan():
+    from cuml.cluster import DBSCAN as _CumlDBSCAN
+
+    class DBSCAN(_CumlDBSCAN):
+        def __init__(
+            self,
+            *,
+            eps=0.5,
+            min_samples=5,
+            metric="euclidean",
+            algorithm="auto",
+            leaf_size=30,
+            n_jobs=None,
+            verbose=False,
+            max_mbytes_per_batch=None,
+            output_type="numpy",
+        ):
+            mapped = map_dbscan_params(
+                {
+                    "eps": eps,
+                    "min_samples": min_samples,
+                    "metric": metric,
+                    "algorithm": algorithm,
+                    "leaf_size": leaf_size,
+                    "n_jobs": n_jobs,
+                    "verbose": verbose,
+                    "max_mbytes_per_batch": max_mbytes_per_batch,
+                    "output_type": output_type,
+                }
+            )
+            super().__init__(**mapped)
+
+    return DBSCAN
+
+
 _BUILDERS = {
     "LogisticRegression": _build_logistic_regression,
     "Ridge": _build_ridge,
     "RandomForestClassifier": _build_random_forest_classifier,
     "RandomForestRegressor": _build_random_forest_regressor,
     "KMeans": _build_kmeans,
+    "DBSCAN": _build_dbscan,
 }
 
 _CACHE: dict[str, type] = {}

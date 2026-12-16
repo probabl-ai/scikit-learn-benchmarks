@@ -3,6 +3,7 @@
 import pytest
 
 from sklbench_script_lib.wrappers.cuml_estimators import (
+    map_dbscan_params,
     map_kmeans_params,
     map_logistic_regression_params,
     map_random_forest_params,
@@ -81,6 +82,11 @@ def test_kmeans_keeps_kmeanspp_and_one_restart():
     assert explicit["n_init"] == 1
 
 
+def test_dbscan_drops_the_cpu_only_parameters():
+    mapped = map_dbscan_params({"eps": 0.1, "min_samples": 5, "n_jobs": -1, "algorithm": "auto"})
+    assert mapped == {"eps": 0.1, "min_samples": 5, "output_type": "numpy"}
+
+
 def test_parameter_adapters_register_cuml():
     from sklbench.codegen.estimators import parameter_adapters
 
@@ -90,5 +96,6 @@ def test_parameter_adapters_register_cuml():
         "RandomForestClassifier",
         "RandomForestRegressor",
         "KMeans",
+        "DBSCAN",
     ):
         assert ("cuml", name) in parameter_adapters

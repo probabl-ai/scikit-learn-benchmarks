@@ -44,8 +44,8 @@ Its default `eps=0.5` means nothing on most data, so each case sets `eps` to
 about the median distance to the 5th neighbor (`min_samples=5` is the
 default): around 30% of noise, and several clusters. Update `eps` when
 changing the number of samples. With `algorithm="auto"`, scikit-learn uses a
-KD-tree up to 15 features and brute force above, while sklearnex always uses
-brute force.
+KD-tree up to 15 features and brute force above. sklearnex only has brute
+force, and it is the default of cuML.
 """
 from typing import Callable, Iterable
 
@@ -756,8 +756,8 @@ def road_network_points(implem: dict):
         "estimator_params": {"eps": 0.081, **_DBSCAN_PARAMS},
         "split_kwargs": {"train_size": 80000, "test_size": 1000},
     }
-    # DBSCAN, KD-tree, full dataset: ~0.7s/fit, but ~14s with sklearnex,
-    # whose brute force is quadratic in n_samples.
+    # DBSCAN, KD-tree, full dataset: ~0.7s/fit, but ~14s with sklearnex and
+    # ~38s with cuML on an L4, whose brute force is quadratic in n_samples.
     yield {
         "estimator": "DBSCAN",
         "estimator_params": {"eps": 0.042, **_DBSCAN_PARAMS},
