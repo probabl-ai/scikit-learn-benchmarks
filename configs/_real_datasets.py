@@ -63,7 +63,8 @@ BENCH = {"n_runs": 5}
 # regions") on many-core machines with every OpenBLAS build: it calls gemm
 # concurrently from every OpenMP thread, which exhausts OpenBLAS's fixed pool of
 # memory buffers, see https://github.com/OpenMathLib/OpenBLAS/issues/5958.
-# MKL and sklearnex don't need the cap.
+# MKL and sklearnex don't need the cap. The brute force of DBSCAN calls gemm the
+# same way, and crashes too.
 _KMEANS_ENV = {}
 if cpu_count() > 64 and pixi_env_runs_sklearn_on_openblas():
     _KMEANS_ENV["OMP_NUM_THREADS"] = "64"
@@ -651,6 +652,7 @@ def susy_clustering(implem: dict):
         "estimator_params": {"eps": 0.83, **_DBSCAN_PARAMS},
         "dtype": "float32",
         "split_kwargs": {"train_size": 200000, "test_size": 1000},
+        "bench": KMEANS_BENCH,
     }
     # HDBSCAN: ~9s/fit.
     if implem["library"] in HDBSCAN_LIBRARIES:
@@ -692,6 +694,7 @@ def sift(implem: dict):
         "estimator": "DBSCAN",
         "estimator_params": {"eps": 250.0, **_DBSCAN_PARAMS},
         "split_kwargs": {"train_size": 50000, "test_size": 1000},
+        "bench": KMEANS_BENCH,
     }
     if implem["library"] in HDBSCAN_LIBRARIES:
         # HDBSCAN on embeddings: ~8s/fit.
