@@ -53,7 +53,7 @@ def _category_of(case: dict) -> str:
     algo = case["algorithm"]["estimator"]
     if "Forest" in algo or "Tree" in algo or "Boosting" in algo:
         return "tree-based"
-    elif algo == "KMeans" or algo == "DBSCAN":
+    elif algo == "KMeans" or algo.endswith("DBSCAN"):
         return "clustering"
     else:
         return "linear"

@@ -68,3 +68,12 @@ def test_clustering_metrics():
 
     assert perfect["homogeneity"] == pytest.approx(1)
     assert useless["homogeneity"] < 0.01
+
+
+def test_clustering_metrics_without_predict():
+    class LabelsOnly:
+        labels_ = np.array([0, 0, 1, 1, 2, -1, -1, 2])
+
+    metrics = get_subset_metrics_of_estimator("clustering", "training", LabelsOnly(), (X[:8], np.zeros(8)))
+    assert metrics == {"n_clusters": 3, "noise ratio": 0.25}
+    assert get_subset_metrics_of_estimator("clustering", "inference", LabelsOnly(), (X[:8], np.zeros(8))) == {}

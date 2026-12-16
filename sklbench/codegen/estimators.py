@@ -80,6 +80,7 @@ parameter_adapters = {
     ("cuml", "RandomForestClassifier"): "cuml_estimators.RandomForestClassifier",
     ("cuml", "RandomForestRegressor"): "cuml_estimators.RandomForestRegressor",
     ("cuml", "KMeans"): "cuml_estimators.KMeans",
+    ("cuml", "DBSCAN"): "cuml_estimators.DBSCAN",
 }
 # Used when the case sets `algorithm.phase_timings`: they time the phases of `fit`.
 phase_timing_wrappers = {
