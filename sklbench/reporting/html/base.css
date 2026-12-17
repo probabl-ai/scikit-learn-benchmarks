@@ -511,6 +511,10 @@ ul.compact {
   border-bottom: 1px solid var(--line);
   vertical-align: baseline;
 }
+.dashboard-list th {
+  padding: 20px 0 5px;
+  text-align: left;
+}
 .dashboard-list tr:last-child td {
   border-bottom: none;
 }
