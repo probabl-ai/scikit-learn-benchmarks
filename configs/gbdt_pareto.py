@@ -28,10 +28,11 @@ LightGBM, set by the runner's wrappers for XGBoost and CatBoost).
 from _utils.implementations import implementations_for_pixi_env
 
 BENCH = {"n_runs": 5, "py_spy_profiling": False, "time_limit": 900}
-# HistGradientBoosting takes ~3 min per fit of the "longer" setting on covtype
-# on a 16-core laptop.
-BENCH_SLOW = {**BENCH, "n_runs": 3, "time_limit": 1800}
-SLOW_DATASETS = {"covtype", "year_prediction_msd"}
+# A fit of the "longer" setting takes minutes on these. Without active wait,
+# the 26 trees per iteration of letters take XGBoost ~4.5 min on a 16-core
+# laptop.
+BENCH_SLOW = {**BENCH, "n_runs": 3, "time_limit": 3600}
+SLOW_DATASETS = {"covtype", "letters", "susy", "year_prediction_msd"}
 
 # Categorical features: for HistGradientBoosting, XGBoost and LightGBM, native
 # `category` columns capped at 20 categories plus a target-encoded copy of
