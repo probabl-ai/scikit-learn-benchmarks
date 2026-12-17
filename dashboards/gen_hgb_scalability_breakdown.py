@@ -77,7 +77,7 @@ ABOUT_HTML = """<section class="panel">
   <dfn>histogram computation</dfn>, <dfn>split finding</dfn>) to see which ones scale.</p>
   <details class="about-section">
     <summary>How to read</summary>
-    <p>There is one tab per machine, <dfn>build</dfn> and <dfn>thread affinity</dfn> setting, and
+    <p>There is one tab per machine and <dfn>build</dfn>, and
     one stacked bar per workload. The x-axis is the requested thread count
     (<code><dfn>OMP_NUM_THREADS</dfn></code>). If a bar stops shrinking or grows as
     threads are added, the extra threads bring nothing or cost time, and the segments
