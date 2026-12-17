@@ -11,7 +11,6 @@ from pathlib import Path
 # Dashboards list machines in this order: laptops, desktops, then servers.
 HARDWARE_NAMES = {
     "3b5e61": "Intel Core Ultra laptop",
-    "be1055": "Low-end Intel laptop",
     "332097": "Intel Core Ultra desktop",
     "534824": "High-end Intel Xeon server",
     "d189c4": "NVIDIA L4 VM",
@@ -24,7 +23,6 @@ HARDWARE_NAMES = {
 # So that a machine has the same color on every dashboard.
 HARDWARE_COLORS = {
     "3b5e61": "#2294c4",
-    "be1055": "#15688c",
     "332097": "#8045e5",
     "534824": "#2e9e5b",
     "d189c4": "#d1495b",
@@ -52,7 +50,6 @@ GPU_NAMES = {
 HARDWARE_PLATFORMS = {
     "3b5e61": {"linux-64"},
     "534824": {"linux-64"},
-    "be1055": {"linux-64"},
     "332097": {"linux-64"},
     "d189c4": {"linux-64", "linux-64-cuda-12-9"},
     "a6df5c": {"linux-64"},
