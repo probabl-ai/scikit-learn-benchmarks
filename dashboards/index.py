@@ -77,20 +77,32 @@ DASHBOARDS = [
     (module.TITLE, module, href)
     for module, href in [
         (gen_cross_comparison, gen_cross_comparison.ENTRY_PAGE),
+        (gen_hptuning_all_models, "hptuning_all_models.html"),
         (gen_models_scalability, "models_scalability.html"),
         (gen_hptuning_scalability, "hptuning_scalability.html"),
-        (gen_hptuning_all_models, "hptuning_all_models.html"),
         (gen_hgb_scalability_breakdown, "hgb_scaling.html"),
     ]
 ]
+
+# Listed in their own section of the index page.
+DEV_DASHBOARDS = {gen_models_scalability, gen_hptuning_scalability, gen_hgb_scalability_breakdown}
 
 DASHBOARD_DESCRIPTIONS = {
     gen_cross_comparison.ENTRY_PAGE: "Comparison of fit times across any software variant and any machine: cuML, scikit-learn-intelex, <dfn>Array API</dfn> backends, <dfn>BLAS/OpenMP builds</dfn>, on the same machine or another one.",
     "models_scalability.html": "How a single fit scales with more CPU cores.",
     "hptuning_scalability.html": "<dfn>Speed-up</dfn> from evaluating search <dfn>candidates</dfn> in parallel.",
     "hptuning_all_models.html": "Realistic hyper-parameter searches on all the <dfn>CPU cores</dfn> of each machine: how they speed up on bigger machines, and with the conda-forge <dfn>build</dfn>.",
-    "hgb_scaling.html": "Fit time per phase as the thread count grows. This is mostly an investigation for scikit-learn developers.",
+    "hgb_scaling.html": "Fit time per phase as the thread count grows.",
 }
+
+
+def _dashboard_rows_html(dev: bool) -> str:
+    return "".join(
+        f'<tr><td><a href="{href}">{label}</a></td>'
+        f'<td>{DASHBOARD_DESCRIPTIONS[href]}</td></tr>'
+        for label, module, href in DASHBOARDS
+        if (module in DEV_DASHBOARDS) == dev
+    )
 
 
 def _hardware_overview_html() -> str:
@@ -114,11 +126,6 @@ if __name__ == "__main__":
         module.generate(output_dir)
     write_script_page(output_dir, github_raw_url("results/scripts"))
 
-    links = "".join(
-        f'<tr><td><a href="{href}">{label}</a></td>'
-        f'<td>{DASHBOARD_DESCRIPTIONS[href]}</td></tr>'
-        for label, _, href in DASHBOARDS
-    )
     html = BASE_TEMPLATE.render(
         title="scikit-learn benchmark dashboard",
         home_url=None,
@@ -128,7 +135,11 @@ if __name__ == "__main__":
             <section class="panel">
               <h2>Dashboards</h2>
               <table class="dashboard-list">
-                {links}
+                <tbody>{_dashboard_rows_html(dev=False)}</tbody>
+                <tbody>
+                  <tr><th colspan="2">Dev-oriented dashboards</th></tr>
+                  {_dashboard_rows_html(dev=True)}
+                </tbody>
               </table>
             </section>
             """,
