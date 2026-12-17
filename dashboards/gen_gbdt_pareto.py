@@ -45,11 +45,6 @@ LIBRARY_LABELS = {
     "lightgbm": "LightGBM",
     "catboost": "CatBoost",
 }
-# Series labels for HistGradientBoosting builds other than the `gbdt` env's.
-BUILD_LABELS = {
-    # https://github.com/scikit-learn/scikit-learn/pull/34935
-    "sklearn-dev@cakedev0:hgb/active_wait": "HGB (PR)",
-}
 DATASET_ORDER = [
     "bank_marketing",
     "amazon_employee_access",
@@ -113,9 +108,9 @@ ABOUT_HTML = """<section class="panel">
     <p>All libraries come from <dfn>conda-forge</dfn>, except CatBoost (from
     <dfn>PyPI</dfn>). HistGradientBoosting, XGBoost and LightGBM share the
     same <dfn>OpenMP runtime</dfn>. Whether it uses <dfn>active wait</dfn> by
-    default depends on the machine: not on the laptop (the tab marked "no
-    active wait"), but yes on the Xeon server. The laptop's other tab forces
-    active wait with environment variables (<code>GOMP_SPINCOUNT=300000</code>,
+    default depends on the machine: not on the laptops and the desktop (the
+    tabs marked "no active wait"), but yes on the servers. The other tab of
+    these machines forces active wait with environment variables (<code>GOMP_SPINCOUNT=300000</code>,
     <code>KMP_BLOCKTIME=200ms</code>). The OpenMP section of each tab shows the
     setting. CatBoost uses its own thread pool, so its points are the same in
     both of a machine's multithreaded tabs.</p>
@@ -124,60 +119,31 @@ ABOUT_HTML = """<section class="panel">
     parallelizes over its <dfn>candidates</dfn>, so each fit runs on one core.
     These fits run many at a time, one per core, so they share the machine's
     memory bandwidth, like the candidates of a parallel search.</p>
-    <p><b>HGB (PR)</b> is HistGradientBoosting from
-    <a href="https://github.com/scikit-learn/scikit-learn/pull/34935">scikit-learn#34935</a>,
-    which picks the number of threads per tree and per parallel loop from
-    the amount of work and from the wait policy. It is built from source in
-    the <code>sklearn-dev</code> environment, with the same conda-forge
-    OpenMP runtime.</p>
   </details>
   <details class="about-section">
     <summary>Findings</summary>
-    <p>On the benchmarked cases, comparing fit times at the same setting
-    (geometric mean over the 8 settings of a dataset):</p>
+    <p>On the benchmarked cases, on the 64-core Graviton4 server, comparing
+    fit times at the same setting (geometric mean over the 8 settings of a
+    dataset):</p>
     <ul>
       <li>The accuracy is close across libraries: the best test scores are
-      within ~0.01 of each other on every dataset, except for <b>XGBoost</b> on
-      amazon_employee_access and kddcup09_churn (~0.04 lower) and
+      within ~0.015 of each other on every dataset, except for <b>XGBoost</b>
+      on amazon_employee_access and kddcup09_churn (~0.04 lower) and
       <b>CatBoost</b> on covtype (~0.02 lower).</li>
-      <li>On the laptop, forcing <dfn>active wait</dfn> makes
-      <b>HistGradientBoosting</b>, <b>XGBoost</b> and <b>LightGBM</b> ~2x to 9x
-      faster on every dataset but the largest, year_prediction_msd (up to
-      ~1.5x). The wait policy matters as much for the three libraries.</li>
-      <li><b>HGB (PR)</b> gets most of that gain without active wait: on the
-      laptop, it is then ~1.2x to 6x faster than the released
-      <b>HistGradientBoosting</b> (~13x on california_housing), and faster than
-      <b>LightGBM</b> on 7 of the 9 datasets. With active wait, it is ~1.1x to
-      2.3x faster than the released version, and <b>LightGBM</b> stays ~1.3x
-      to 2.2x faster, except on year_prediction_msd. On the Xeon server,
-      where active wait is the default, <b>HGB (PR)</b> is ~1.2x to 7x faster
-      than the released version, and faster than <b>LightGBM</b> on 7 of the 9
-      datasets (as fast on year_prediction_msd, slower on covtype). The accuracy is the same as the released version.</li>
-      <li><b>LightGBM</b> is ~1.4x to 2.6x faster than the released
-      <b>HistGradientBoosting</b> on the laptop on most datasets, and ~1.2x to
-      2.1x faster on the Xeon server.</li>
-      <li><b>XGBoost</b> is ~1.1x to 2.2x faster than the released
-      <b>HistGradientBoosting</b> on the laptop, except on year_prediction_msd
-      with active wait (~1.4x slower), and up to ~1.35x faster on the Xeon
-      server.</li>
-      <li><b>CatBoost</b> doesn't use OpenMP, so its fit times don't depend on
-      the wait policy. On the laptop, it is faster than the released
-      <b>HistGradientBoosting</b> on 6 of the 9 datasets without active wait,
-      and ~1.4x to 3.5x slower with it. It is the most accurate on
-      amazon_employee_access and kick.</li>
-      <li>On a single <dfn>thread</dfn> (the "1 thread" tab), <b>LightGBM</b>
-      is ~1.4x to 2.9x faster than <b>HistGradientBoosting</b> (as fast on
-      year_prediction_msd), <b>XGBoost</b> up to ~1.4x faster, and
-      <b>CatBoost</b> ~1.5x to 5.5x slower. <b>HGB (PR)</b> is also faster
-      on a single thread, ~1.1x to 1.6x faster than the released version
-      (similar on ames_housing). That puts it level with <b>XGBoost</b>,
-      ~1.1x to 2.7x slower than <b>LightGBM</b> on 8 of the 9 datasets, and
-      ~1.5x faster than <b>LightGBM</b> on year_prediction_msd. On the Xeon
-      server, using all 172 cores makes <b>HistGradientBoosting</b>,
-      <b>LightGBM</b> and <b>XGBoost</b> 5x to 10x slower than a single thread
-      on the smaller datasets (bank_marketing, amazon_employee_access,
-      ames_housing, california_housing). Only covtype and year_prediction_msd
-      get faster, by ~1.6x to 7x.</li>
+      <li><b>LightGBM</b> is ~1.1x to 1.8x faster than
+      <b>HistGradientBoosting</b> on 10 of the 13 datasets. It is as fast on
+      abalone, and ~1.1x to 1.2x slower on letters and fraud.</li>
+      <li><b>XGBoost</b> is ~1.3x to 1.7x faster than
+      <b>HistGradientBoosting</b> on covtype, susy and
+      medical_charges_nominal, and within ~1.4x of it either way on the other
+      datasets. It does better with small trees: it is ~1.5x faster on the
+      stumps, and ~1.2x slower on the 500 trees of 63 leaves.</li>
+      <li><b>CatBoost</b> is ~2x to 9x slower than
+      <b>HistGradientBoosting</b>, except on letters, where it is ~3x faster.
+      The gap is largest in absolute time on susy: the slowest setting takes
+      88 s, vs 16 s for <b>HistGradientBoosting</b>. It has the best test
+      scores on amazon_employee_access, kick and fraud, by ~0.005 to
+      0.006.</li>
     </ul>
   </details>
   <details class="about-section">
@@ -259,8 +225,6 @@ def _series_label(record: BenchmarkRecord) -> str:
     library = record.implementation.library
     label = LIBRARY_LABELS.get(library, library)
     build = software_build_name(record.software_hash)
-    if build in BUILD_LABELS:
-        return BUILD_LABELS[build]
     if build != GBDT_ENV:
         label += f" ({build})"
     return label
