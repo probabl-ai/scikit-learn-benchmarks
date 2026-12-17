@@ -322,7 +322,7 @@ SCIPY_ARRAY_API = "1"
 PYTORCH_ENABLE_MPS_FALLBACK = "1"
 
 [feature.gbdt]
-platforms = ["linux-64", "osx-arm64", "win-64"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64", "win-64"]
 
 [feature.gbdt.dependencies]
 # conda-forge builds, so xgboost and lightgbm share the OpenMP runtime of
