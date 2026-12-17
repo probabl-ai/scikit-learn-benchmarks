@@ -92,16 +92,12 @@ DASHBOARD_DESCRIPTIONS = {
     "hgb_scaling.html": "Fit time per phase as the thread count grows. This is mostly an investigation for scikit-learn developers.",
 }
 
-# Machines that are benchmarked but not presented on the index page.
-INDEX_HIDDEN_HARDWARE = {"be1055"}
-
 
 def _hardware_overview_html() -> str:
     badges = [
         f"<h3>{escape(name)}</h3>"
         + HARDWARE_TEMPLATE.render(summarize_hardware_env(read_env("hardware", hardware_hash)))
         for hardware_hash, name in HARDWARE_NAMES.items()
-        if hardware_hash not in INDEX_HIDDEN_HARDWARE
     ]
     return f"""
     <section class="panel">
