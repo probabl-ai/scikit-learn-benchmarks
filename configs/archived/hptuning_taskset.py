@@ -1,4 +1,6 @@
 """
+Archived (see `configs/README.md`).
+
 `configs/hptuning.py` with the CPU affinity swept instead of the outer `n_jobs`.
 
 Each point of the `n_jobs` sweep becomes an affinity on that many physical

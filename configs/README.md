@@ -52,8 +52,7 @@ A few configs inspect the machine to size or filter their matrix:
   from `joblib.cpu_count()`.
 - `hptuning.py` sizes its outer `n_jobs` sweep from the physical core count,
   with one CV split per outer worker. Each fit stays the same on every
-  machine. `hptuning_taskset.py` turns that sweep into a CPU affinity sweep,
-  with `n_jobs=-1`.
+  machine.
 - `hptuning_all_models.py` doesn't probe the machine: its searches are the
   same everywhere. Each one has a number of threads per fit, set so that a fit
   needs at most 1 GiB per thread, and its script runs
@@ -69,6 +68,16 @@ A few configs inspect the machine to size or filter their matrix:
   machine doesn't have, and `filter_unsupported_cases` drops solver/order
   combinations the implementation doesn't support (Array API, and sklearnex
   LogisticRegression solvers that would fall back to stock scikit-learn). Public config scripts apply both after generating the full matrix.
+
+## Archived configs
+
+`configs/archived/` holds configs that no dashboard uses for now, but whose
+records are still in `results/`. They aren't tested and don't run from there:
+move one back to `configs/` to use it again. Its records keep the original
+path in `metadata.source_config`.
+
+- `hptuning_taskset.py`: the `n_jobs` sweep of `hptuning.py` turned into a CPU
+  affinity sweep, with `n_jobs=-1`.
 
 ## Per-workload case generators
 

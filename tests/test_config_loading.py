@@ -29,7 +29,6 @@ ENV_SENSITIVE_CONFIGS = {
     # (skl-cpu/skl-intel/skl-nvidia/skl-mps) would filter down to zero
     # implementations and produce no cases.
     Path("configs/hptuning.py"): GENERAL_ENVS,
-    Path("configs/hptuning_taskset.py"): GENERAL_ENVS,
     # scikit-learn only for now.
     Path("configs/hptuning_all_models.py"): SKLEARN_ENVS,
 }
