@@ -205,8 +205,7 @@ def _has_active_wait(record: BenchmarkRecord) -> bool:
 
 
 def _proc_bind(record: BenchmarkRecord) -> str | None:
-    """The record's explicit `OMP_PROC_BIND` override (e.g.
-    `hgb_scalability_proc_bind.py` sets `close`), or `None` for the default
+    """The record's explicit `OMP_PROC_BIND` override, or `None` for the default
     (unset) proc-bind runs (e.g. `hgb_scalability.py`) - part of the
     tab/dedup identity below for the same reason as `_has_active_wait`: a
     proc_bind-pinned sweep and an unpinned sweep of the same
