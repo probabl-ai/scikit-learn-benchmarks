@@ -363,7 +363,7 @@ def covtype(implem: dict):
         },
     }
     # KNeighborsClassifier, KD-tree on the 12 ordinal-encoded columns: accuracy
-    # 0.969, ~0.5s/predict of 116,000 rows.
+    # 0.969, ~0.2s/predict of 116,000 rows, after a fit of ~0.4s.
     yield {
         "estimator": "KNeighborsClassifier",
         "estimator_params": {"n_neighbors": 5, "n_jobs": -1},
@@ -415,7 +415,8 @@ def susy(implem: dict):
         },
         "preprocessing_kind": None,
     }
-    # KNeighborsClassifier, brute force: accuracy 0.785, ~2s/predict.
+    # KNeighborsClassifier, brute force: accuracy 0.785, ~1s/predict
+    # of 10,000 rows.
     yield {
         "estimator": "KNeighborsClassifier",
         "estimator_params": {"n_neighbors": 50, "n_jobs": -1},
@@ -490,7 +491,7 @@ def year_prediction_msd(implem: dict):
 
 @real_case_dataset("year_prediction_msd", "decomposition", "normal")
 def year_prediction_msd_pca(implem: dict):
-    # PCA, 515345 x 90: 94% of the variance, ~1.5s/fit.
+    # PCA, 515345 x 90: 94% of the variance, ~0.15s/fit.
     yield {
         "estimator": "PCA",
         "estimator_params": {"n_components": 20},
@@ -683,7 +684,7 @@ def susy_regression(implem: dict):
 
 @real_case_dataset("susy", "decomposition", "normal")
 def susy_pca(implem: dict):
-    # PCA on many rows and few features: 91% of the variance, ~2s/fit.
+    # PCA on many rows and few features: 91% of the variance, ~0.1s/fit.
     yield {
         "estimator": "PCA",
         "estimator_params": {"n_components": 8},
@@ -694,7 +695,7 @@ def susy_pca(implem: dict):
 @real_case_dataset("mnist", "classification", "normal")
 def mnist(implem: dict):
     # KNeighborsClassifier on raw pixels, 60000 x 784, brute force: accuracy
-    # 0.973, ~6s/predict of 10,000 rows. The quality metrics predict once more.
+    # 0.973, ~3s/predict of 10,000 rows. The quality metrics predict once more.
     yield {
         "estimator": "KNeighborsClassifier",
         "estimator_params": {"n_neighbors": 5, "n_jobs": -1},
@@ -769,7 +770,7 @@ def sift(implem: dict):
 
 @real_case_dataset("sift", "decomposition", "normal")
 def sift_pca(implem: dict):
-    # PCA, 1,000,000 x 128: 83% of the variance, ~1s/fit.
+    # PCA, 1,000,000 x 128: 83% of the variance, ~0.15s/fit.
     yield {
         "estimator": "PCA",
         "estimator_params": {"n_components": 32},
@@ -813,7 +814,7 @@ def fashion_mnist_784(implem: dict):
 @real_case_dataset("fashion_mnist_784", "decomposition", "normal")
 def fashion_mnist_784_pca(implem: dict):
     # PCA on pixels, the case with the biggest covariance matrix: 86% of the
-    # variance, ~1s/fit.
+    # variance, ~0.1s/fit.
     yield {
         "estimator": "PCA",
         "estimator_params": {"n_components": 50},
