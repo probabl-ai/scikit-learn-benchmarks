@@ -586,9 +586,9 @@ HARDWARE_COMMERCIAL_INFO = {
     "Apple M2": {"price_usd": 1_299, "release_year": 2022},
     # Cloud-only CPU; priced as the rented 8 vCPU + NVIDIA L4 VM it was benchmarked on.
     "AMD EPYC 7R13 Processor": {"price_per_hour_usd": 1, "release_year": 2024},
-    # Priced as the rented 64 vCPU VMs they were benchmarked on (c8i.16xlarge in
-    # eu-west-3, m8a.16xlarge in us-east-1, m8g.16xlarge in eu-west-3).
-    "Intel(R) Xeon(R) 6975P-C": {"price_per_hour_usd": 4, "release_year": 2024},
+    # Priced as the rented 64 vCPU VMs they were benchmarked on (c8i.16xlarge,
+    # m8a.16xlarge, m8g.16xlarge), at us-east-1 on-demand prices to compare them.
+    "Intel(R) Xeon(R) 6975P-C": {"price_per_hour_usd": 3, "release_year": 2024},
     "AMD EPYC 9R45": {"price_per_hour_usd": 4, "release_year": 2024},
     "Neoverse-V2": {"price_per_hour_usd": 3, "release_year": 2024},
 }
