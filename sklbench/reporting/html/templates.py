@@ -1,8 +1,10 @@
 from importlib.resources import files
+from urllib.parse import quote
 
 from jinja2 import Template
 from plotly.offline import get_plotlyjs_version
 
+from ..provenance import RESULTS_REPOSITORY_URL
 from .glossary import expand_terms
 
 
@@ -14,12 +16,17 @@ BASE_CSS = (
     .joinpath("base.css")
     .read_text(encoding="utf-8")
 )
+# Inlined so that every page gets it, wherever it is published.
+FAVICON_HREF = "data:image/svg+xml," + quote(
+    files("sklbench.reporting.html").joinpath("favicon.svg").read_text(encoding="utf-8")
+)
 
 BASE_TEMPLATE = Template("""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <title>{{ title|default("sklbench dashboard") }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ favicon_href }}">
   <link href="{{ tabulator_css }}" rel="stylesheet">
   <script src="{{ plotly_cdn }}"></script>
   <script src="{{ tabulator_js }}"></script>
@@ -298,12 +305,11 @@ BASE_TEMPLATE = Template("""<!doctype html>
     }
 
     // Speed-up plot points carry the same comparison_key as their detailed-
-    // results table row (see speedup_plot_html's `comparison_key` param) -
-    // clicking one applies the same "bring matching rows to top" sort as
-    // clicking the table row. `assemble_plots_in_grid` always places a row's
-    // (or the whole grid's) "Detailed results" <details> right after its
-    // plot(s) in document order, so the nearest one following the clicked
-    // chart is its table - open that first in case it's still collapsed.
+    // results table row (see speedup_comparison.js) - clicking one applies the
+    // same "bring matching rows to top" sort as clicking the table row. A
+    // row's "Detailed results" <details> comes right after its plots in
+    // document order, so the nearest one following the clicked chart is its
+    // table - open that first in case it's still collapsed.
     async function sklbenchApplyPlotMatchSort(chartEl, comparisonKey, variant) {
       if (!comparisonKey) {
         return;
@@ -390,40 +396,6 @@ BASE_TEMPLATE = Template("""<!doctype html>
     document.addEventListener("DOMContentLoaded", sklbenchFormatDateRanges);
     setInterval(sklbenchFormatDateRanges, 60000);
 
-    function sklbenchSetPredictCollapsed(collapsed) {
-      document.body.classList.toggle("predict-collapsed", collapsed);
-      document.querySelectorAll(".predict-collapse-toggle").forEach((button) => {
-        button.setAttribute("aria-expanded", String(!collapsed));
-      });
-      document.querySelectorAll(".plotly-graph-div").forEach((chart) => {
-        if (chart.offsetParent !== null) {
-          Plotly.Plots.resize(chart);
-        }
-      });
-    }
-    document.addEventListener("click", (event) => {
-      const button = event.target.closest(".predict-collapse-toggle");
-      if (!button) {
-        return;
-      }
-      sklbenchSetPredictCollapsed(!document.body.classList.contains("predict-collapsed"));
-    });
-
-    document.addEventListener("change", (event) => {
-      if (!event.target.classList.contains("preprocessing-toggle-checkbox")) {
-        return;
-      }
-      document.body.classList.toggle("with-preprocessing", event.target.checked);
-      if (event.target.checked) {
-        sklbenchSetPredictCollapsed(true);
-      }
-      document.querySelectorAll(".plotly-graph-div").forEach((chart) => {
-        if (chart.offsetParent !== null) {
-          Plotly.Plots.resize(chart);
-        }
-      });
-    });
-
     // Shift a term's tooltip left when it would overflow the viewport's
     // right edge (e.g. a term near the end of a line on a phone).
     function sklbenchPlaceTermTip(event) {
@@ -446,7 +418,13 @@ BASE_TEMPLATE = Template("""<!doctype html>
 <body>
   <header class="site-header">
     {% set home = home_url if home_url is defined else "index.html" %}
-    {% if home %}<a class="site-home" href="{{ home }}">&larr; All dashboards</a>{% endif %}
+    <nav class="site-nav">
+      {% if home %}<a class="site-home" href="{{ home }}">&larr; All dashboards</a>{% endif %}
+      <a class="site-repo" href="{{ repository_url }}">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+        GitHub
+      </a>
+    </nav>
     <h1>{{ title|default("sklbench dashboard") }}</h1>
   </header>
   <main>
@@ -462,12 +440,42 @@ BASE_TEMPLATE.globals["tabulator_css"] = TABULATOR_CSS
 BASE_TEMPLATE.globals["tabulator_js"] = TABULATOR_JS
 BASE_TEMPLATE.globals["base_css"] = BASE_CSS
 BASE_TEMPLATE.globals["expand_terms"] = expand_terms
+BASE_TEMPLATE.globals["repository_url"] = RESULTS_REPOSITORY_URL
+BASE_TEMPLATE.globals["favicon_href"] = FAVICON_HREF
+
+SOURCE_CELL = """            {% if source.run_url %}<a href="{{ source.run_url }}">CI run</a>{% elif source.from_ci %}CI run{% elif source.commit_sha %}Manual run{% else %}Not committed{% endif %}
+            {% if source.pr_url %} &middot; <a href="{{ source.pr_url }}">PR #{{ source.pr_number }}</a>{% endif %}
+            {% if source.commit_url %} &middot; <a href="{{ source.commit_url }}" title="{{ source.commit_subject|e }}"><code>{{ source.commit_sha[:8] }}</code></a> <span class="muted">by {{ source.commit_author|e }}</span>{% endif %}
+"""
+SOURCE_CELL_TEMPLATE = Template(SOURCE_CELL)
 
 DATE_RANGE_TEMPLATE = Template("""<section class="panel">
   {% if empty %}
   <h2>No results</h2>
   {% else %}
   <h2 class="date-range" data-count="{{ count }}" data-start="{{ start }}" data-end="{{ end }}"></h2>
+  {% if sources %}
+  <details class="about-section result-sources">
+    <summary>Where these results come from ({{ sources|length }} source{{ "s" if sources|length > 1 }})</summary>
+    <table class="sources-table">
+      <thead><tr><th>Recorded</th><th>Hardware</th><th>Records</th><th>Source</th><th>Envs</th><th>Config</th></tr></thead>
+      <tbody>
+      {% for row in sources %}
+      {% set source = row.source %}
+        <tr>
+          <td>{{ row.start.strftime("%Y-%m-%d") }}{% if row.end.date() != row.start.date() %} to {{ row.end.strftime("%Y-%m-%d") }}{% endif %}</td>
+          <td>{{ row.hardware|e }}</td>
+          <td>{{ row.count }}</td>
+          <td>
+""" + SOURCE_CELL + """          </td>
+          <td>{% for env in row.envs %}<code>{{ env|e }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+          <td>{% for config in row.configs %}<code>{{ config|e }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
   {% endif %}
 </section>""")
 
@@ -596,43 +604,3 @@ HARDWARE_TABS_TEMPLATE = Template("""<section class="tabs" id="{{ tabs_id }}">
   </script>
 </section>""")
 
-PLOT_NOTES_TEMPLATE = Template("""<div class="plot-notes">
-  <div class="plot-note">
-    <span class="plot-marker plot-marker-circle">●</span>
-    <span>Metrics and benchmark setup match the baseline</span>
-  </div>
-  {% if warnings %}
-  <div class="plot-note">
-    <span class="plot-marker plot-marker-square">■</span>
-    <span>
-      Metrics match the baseline, but some comparison details are worth reporting:
-      <ul>
-      {% for warning in warnings %}
-        <li class="warning-note">
-          <span class="warning-icon">{{ warning.icon }}</span>
-          <span>{{ warning.message|e }}</span>
-        </li>
-      {% endfor %}
-      </ul>
-    </span>
-  </div>
-  {% endif %}
-  {% if metric_mismatch_count %}
-  <div class="plot-note">
-    <span class="plot-marker plot-marker-diamond">◇</span>
-    <span>Metrics differ from the baseline ({{ metric_mismatch_label }})</span>
-  </div>
-  {% endif %}
-  {% if fallback_count %}
-  <div class="plot-note">
-    <span class="plot-marker plot-marker-circle" style="color: #9e9e9e;">●</span>
-    <span>Ran via sklearnex but fell back to stock scikit-learn, no oneDAL acceleration ({{ fallback_label }})</span>
-  </div>
-  {% endif %}
-  {% if failed_count %}
-  <div class="plot-note">
-    <span class="plot-marker plot-marker-x">✕</span>
-    <span>Benchmark run failed, shown at the bottom of its column ({{ failed_label }})</span>
-  </div>
-  {% endif %}
-</div>""")

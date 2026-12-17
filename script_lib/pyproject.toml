@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sklbench-script-lib"
+version = "0.0.0"
+description = "What the generated scripts of scikit-learn-benchmarks import."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+# The library a script benchmarks (sklearnex, cuml, torch, ...) is not listed:
+# its script imports it.
+dependencies = [
+    "joblib",
+    "numpy",
+    "openml>=0.15.1",
+    "pandas",
+    "requests",
+    "scikit-learn",
+    "scipy",
+]
+
+[project.optional-dependencies]
+# Not in `dependencies`, which the benchmark environments install: they pick
+# their own builds of these. fastparquet writes the cache of the datasets
+# loaded as data frames, and h5py reads the nearest neighbors datasets.
+datasets = ["fastparquet", "h5py"]
+
+[tool.setuptools.packages.find]
+include = ["sklbench_script_lib*"]

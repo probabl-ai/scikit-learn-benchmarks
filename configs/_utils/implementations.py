@@ -91,6 +91,12 @@ SKLEARNEX_GPU_IMPLEMENTATION = {
 }
 
 
+CUML_IMPLEMENTATION = {
+    "library": "cuml",
+    "device": "cuda",
+}
+
+
 # Third-party gradient boosting libraries, alongside the scikit-learn of the
 # same env (see configs/gbdt_pareto.py).
 GBDT_IMPLEMENTATIONS = [
@@ -113,13 +119,27 @@ PIXI_TO_IMPLEMENTATIONS = {
     "sklearn-dev-libomp": SKLEARN_IMPLEMENTATIONS,
     "sklearn-dev-mkl": SKLEARN_IMPLEMENTATIONS,
     "sklearn-dev-freethreading": SKLEARN_IMPLEMENTATIONS,
+    # Source-built scikit-learn on the CUDA host, exercising the array-API
+    # (torch and cupy) implementations.
+    "sklearn-dev-nvidia": ARRAY_API_NVIDIA_IMPLEMENTATIONS,
     "skl-cpu": ARRAY_API_CPU_IMPLEMENTATIONS,
     "skl-intel": ARRAY_API_INTEL_IMPLEMENTATIONS,
     "skl-nvidia": ARRAY_API_NVIDIA_IMPLEMENTATIONS,
     "skl-mps": ARRAY_API_MPS_IMPLEMENTATIONS,
     "intel": [SKLEARNEX_CPU_IMPLEMENTATION, SKLEARNEX_GPU_IMPLEMENTATION],
+    "cuml": [CUML_IMPLEMENTATION],
     "gbdt": GBDT_IMPLEMENTATIONS,
 }
+
+
+def pixi_env_runs_sklearn_on_openblas() -> bool:
+    pixi_env = os.environ.get("PIXI_ENVIRONMENT_NAME", "")
+    implementations = PIXI_TO_IMPLEMENTATIONS.get(pixi_env, [])
+    return (
+        bool(implementations)
+        and "mkl" not in pixi_env
+        and all(implem["library"] == "sklearn" for implem in implementations)
+    )
 
 
 def implementations_for_pixi_env() -> list[dict]:

@@ -1,52 +1,19 @@
-"""Outer-parallelism scalability for `configs/hptuning.py`'s
-`RandomizedSearchCV` sweep.
+"""Outer-parallelism scalability of `configs/hptuning.py`'s hyper-parameter
+searches.
 
-That config leaves both the outer (`RandomizedSearchCV(n_jobs=...)`) and
-inner (each candidate's own parallelism - RF/ET's explicit `n_jobs=-1`,
-HGB's OpenMP thread pool, BLAS threads under Ridge/LogisticRegression)
-parallelism to do whatever they do on their own, and sweeps outer `n_jobs`
-log-spaced from 1 up to half the machine's physical cores (see
-`configs/hptuning.py`'s `_case`/`get_n_cores_list` usage) specifically to see
-whether that composition scales or falls over. One small multiple per
-(estimator, dataset): seconds per fit vs. outer `n_jobs`, with each swept
-environment (`sklearn-pypi`/`sklearn-cf-mkl`/`sklearnex`) as its own colored line
-on the same plot (see `ENV_COLORS`) rather than a separate plot per
-environment, so a build's effect on scaling reads directly off one cell. Mean
-CPU utilization (from the record's `system_telemetry` - meant to tell "busy
-but inefficient", e.g. HGB's own thread pool colliding with concurrent outer
-candidates, apart from "idle", e.g. dispatch/IPC overhead dominating over
-too-cheap candidates) sizes each point's marker rather than getting its own
-panel - see `_env_series`.
+One small multiple per (estimator, dataset): seconds per fit vs. the search's
+outer `n_jobs`, one line per environment (see `ENV_COLORS`), marker size from
+the mean CPU utilization in the record's `system_telemetry`.
 
-Seconds *per fit* (`duration_s / (n_iter * cv_n_splits)` - see
-`_seconds_per_fit`), i.e. mean wall-clock time per `.fit()` call across the
-whole search, not raw wall time: `configs/hptuning.py`'s `n_iter` is fixed
-per machine (same value for every point in a row's `n_jobs` sweep - see its
-`_case`), so this is just `duration_s` rescaled by a row-constant factor and
-answers the actual question directly - does raising outer `n_jobs` let the
-machine push through more fits per second? A line dropping roughly ∝
-`1 / n_jobs` is ideal (linear) scaling; flat means more outer workers buy
-nothing; rising means outer parallelism is actively hurting (typically
-oversubscription against an inner parallelism the candidate already uses -
-see RF/ET's explicit `n_jobs=-1`).
+Each search fits `K` candidates on `n_jobs` splits, so the number of fits
+grows with `n_jobs` but each fit is the same: seconds per fit (`duration_s`
+divided by the fits the search ran, see `_seconds_per_fit`) is comparable
+across `n_jobs` and machines.
 
-Records are identified by `metadata.source_config` (see `SOURCE_CONFIGS` and
-`sklbench.reporting.matching.matches_source_configs`), stamped at load time
-by `sklbench.config.loader.load_cases_from_script`. `duration_s`/
-`cpu_percent` aren't columns `MethodResult`/
-`read_all_results()` understands (that machinery expects a `time_ms` dict
-keyed by run method, e.g. "fit"/"predict" - `sklbench/runners/hptuning.py`
-writes flat `duration_s`/`best_score` rows instead), so this reads raw
-`BenchmarkRecord`s directly, same as `gen_hgb_scalability_breakdown.py` does
-for its own custom instrumented fields. `system_telemetry` isn't parsed into
-`BenchmarkRecord` at all, so it's read straight from `record.record_path`.
-
-Two datasets sharing a `data.source` name (e.g. `make_classification`) can
-still be two different shapes - `SYNTHETIC_SPECS` in `configs/hptuning.py`
-pairs `LogisticRegression` with a different `make_classification` shape in
-two different specs, one per tree-estimator counterpart (RandomForest vs
-ExtraTrees) - so the small-multiple identity below is (estimator, dataset
-name, shape), not just (estimator, dataset name).
+`duration_s` isn't a column `read_all_results()` understands, so this reads
+raw `BenchmarkRecord`s, like `gen_hgb_scalability_breakdown.py`.
+`system_telemetry` isn't parsed into `BenchmarkRecord`, so it's read straight
+from `record.record_path`.
 """
 from html import escape
 import json
@@ -59,14 +26,16 @@ from sklbench.reporting.html import (
     BASE_TEMPLATE,
     DATE_RANGE_TEMPLATE,
     SOFTWARE_TEMPLATE,
+    detailed_results_table_html,
     format_duration_ms,
     render_hardware_tabs,
     render_software_tabs,
     scaling_line_plot_html,
     variant_color_map,
 )
+from sklbench.reporting.utils import without_keys
 from sklbench.reporting.matching import (
-    BenchmarkRecord, Implementation, date_range, matches_source_configs,
+    BenchmarkRecord, Implementation, MethodResult, date_range, matches_source_configs,
     read_benchmark_records,
 )
 
@@ -93,14 +62,20 @@ CPU_METRIC = "CPU utilization (%)"
 
 
 # Page header and index page label.
-TITLE = "RandomizedSearchCV outer-parallelism scalability"
+TITLE = "Hyper-parameter search outer-parallelism scalability"
 SOURCE_CONFIGS = ["configs/hptuning.py"]
 
 ABOUT_HTML = """<section class="panel">
-  <p>RandomizedSearchCV has two levels of parallelism: its outer
-  <code><dfn>n_jobs</dfn></code> runs <dfn>candidates</dfn> in parallel, and each candidate can use
+  <p>A hyper-parameter search has two levels of parallelism: its outer
+  <code><dfn>n_jobs</dfn></code> fits <dfn>candidates</dfn> in parallel, and each fit can use
   <dfn>threads</dfn> itself. This dashboard sweeps the outer <code>n_jobs</code> to
   check how the two levels interact.</p>
+  <p>Each search fits 8 fixed candidates, each on <code>n_jobs</code> random 80/20
+  <dfn>CV splits</dfn>. So every outer worker has 8 fits to do at every
+  <code>n_jobs</code>, and each fit is the same on every machine (same data size and
+  number of trees). With many workers, that is more splits than anyone runs
+  in practice: this measures the throughput of the search, not its
+  statistical quality.</p>
   <details class="about-section">
     <summary>How to read</summary>
     <p>The outer <code><dfn>n_jobs</dfn></code> uses <dfn term="joblib">joblib</dfn>'s default backend (<dfn>loky</dfn>),
@@ -120,15 +95,17 @@ ABOUT_HTML = """<section class="panel">
       <a href="https://github.com/joblib/joblib/pull/1825">joblib#1825</a>
       would limit nested <code>n_jobs=-1</code> calls like it does for OpenMP
       and BLAS.</li>
-      <li>scikit-learn-intelex uses
-      <dfn>oneTBB</dfn> threads,
-      which joblib does not limit either.</li>
+      <li>scikit-learn-intelex uses <dfn>oneTBB</dfn> threads. It reads the
+      OpenMP limit set by joblib and applies it to its own threads, so they
+      don't oversubscribe the machine either.</li>
     </ul>
     <p>There is one tab per machine and one plot per (estimator, dataset)
     pair. The x-axis is the outer <code>n_jobs</code> (log scale), the y-axis
-    is the mean time per <code><dfn>.fit()</dfn></code> call over the search, with one
-    line per <dfn>environment</dfn>. The marker size is the <dfn>CPU load</dfn> (100% means all cores
-    busy). The line shape tells how the two levels interact:</p>
+    is the wall time of the search divided by its number of
+    <code><dfn>.fit()</dfn></code> calls, with one line per <dfn>environment</dfn>. Since each fit
+    is the same everywhere, the y-axis also compares machines. The marker
+    size is the <dfn>CPU load</dfn> (100% means all cores busy). The line shape tells
+    how the two levels interact:</p>
     <ul>
       <li>going down as 1/n_jobs: a single fit has little inner parallelism,
       and the search scales with outer workers;</li>
@@ -137,38 +114,9 @@ ABOUT_HTML = """<section class="panel">
       <li>rising: oversubscription, or bad interactions between joblib and
       the inner threading layer (they don't coordinate).</li>
     </ul>
-    <p>In general, we expect more outer workers to run in parallel the
-    sequential parts of each fit, so the search gets faster and the CPU
-    load goes up.</p>
-  </details>
-  <details class="about-section">
-    <summary>Findings</summary>
-    <p>These results match what the
-    <a href="models_scalability.html">models core-count scalability</a>
-    dashboard shows. On the benchmarked cases:</p>
-    <ul>
-      <li>More <dfn>outer workers</dfn> make the search faster with a higher CPU
-      load in most cases, as expected. The exceptions are
-      HistGradientBoosting and the linear models on the Xeon server: they get
-      faster while the CPU load goes down. It's unclear why.</li>
-      <li>Ridge and LogisticRegression: outer parallelism helps, but less
-      than one could hope. These workloads are probably <dfn>memory bound</dfn>, so
-      more cores don't help much.</li>
-      <li>HistGradientBoosting: outer parallelism works well on small
-      datasets or on a big machine, because HGB's own threads are
-      counter-productive there (see the
-      <a href="hgb_scaling.html">HistGradientBoosting thread-scalability
-      breakdown</a>).</li>
-      <li>RandomForest and ExtraTrees: on susy, the curve is mostly
-      flat, as expected since a single fit already uses all cores. On the
-      smaller datasets with <dfn>preprocessing</dfn>, the search still speeds up with
-      outer workers and the CPU load goes up. <dfn>Oversubscription</dfn> is mostly
-      harmless on the laptop. On the Xeon server, RandomForestClassifier gets
-      up to ~1.8x slower beyond ~22 outer workers.</li>
-      <li>scikit-learn-intelex: oversubscription is harmless on the laptop.
-      On the Xeon server, the search gets up to ~2x slower beyond ~22 outer
-      workers, for the trees and for <b>Ridge</b>.</li>
-    </ul>
+    <p>Under the plots, "Detailed results" has one row per search, with links to
+    its record and to the script that ran it. Its "fit time" is the same time per
+    <code>.fit()</code> call as in the plots.</p>
   </details>
 </section>"""
 
@@ -186,7 +134,7 @@ def _data_desc_raw(run: dict) -> dict:
     """`data_desc`'s pre-preprocessing shape - subsampled (per
     `hptuning.max_samples`) but not yet through whatever `preprocessing_kind`
     transform the pipeline applies. Older records (from before the runner
-    split `data_desc` into `raw`/`fit` - see `sklbench/runners/hptuning.py`)
+    split `data_desc` into `raw`/`fit` - see `Recorder.write_search`)
     stored this same shape flat instead of nested under `"raw"`."""
     desc = run.get("data_desc") or {}
     return desc.get("raw", desc)
@@ -233,17 +181,21 @@ def _n_jobs(record: BenchmarkRecord) -> int:
     return record.case["hptuning"].get("n_jobs", 1)
 
 
-def _n_iter(record: BenchmarkRecord) -> int:
-    return record.case["hptuning"].get("n_iter", 14)
+def _n_candidates(record: BenchmarkRecord) -> int:
+    return len(record.case["hptuning"]["candidates"])
+
+
+def _n_splits(record: BenchmarkRecord) -> int:
+    # Serialized without the key when it equals the model default.
+    n_splits = record.case["hptuning"].get("n_splits", 3)
+    return _n_jobs(record) if n_splits == "n_jobs" else n_splits
 
 
 def _n_fits(record: BenchmarkRecord) -> int:
-    """Total `.fit()` calls `RandomizedSearchCV` makes for this case:
-    `n_iter` candidates x `cv_n_splits` folds each - `cv_n_splits` defaults
-    to 3 and `configs/hptuning.py` never overrides it, so it's omitted from
-    the serialized case the same way `n_jobs=1`/plain-sklearn
-    `implementation` are (see `_n_jobs`/`_implementation`)."""
-    return _n_iter(record) * record.case["hptuning"].get("cv_n_splits", 3)
+    for run in record.runs:
+        if "cv_task_times" in run:
+            return len(run["cv_task_times"])
+    return _n_candidates(record) * _n_splits(record)
 
 
 def _env(record: BenchmarkRecord) -> str:
@@ -316,12 +268,12 @@ def _memory_percent_max(record: BenchmarkRecord) -> float | None:
     return max(samples) if samples else None
 
 
-def _hover_extra(record: BenchmarkRecord) -> str:
-    parts = [f"n_iter: {_n_iter(record)}"]
+def _hover_extra(record: BenchmarkRecord, cpu_percent_fn=_cpu_percent_mean) -> str:
+    parts = [f"fits: {_n_candidates(record)} candidates x {_n_splits(record)} splits"]
     duration = _duration_s(record)
     if duration is not None:
         parts.append(f"wall time: {format_duration_ms(duration * 1000)}")
-    cpu_percent = _cpu_percent_mean(record)
+    cpu_percent = cpu_percent_fn(record)
     if cpu_percent is not None:
         parts.append(f"CPU load: {cpu_percent:.0f}%")
     memory_percent = _memory_percent_max(record)
@@ -339,16 +291,16 @@ def _hover_extra(record: BenchmarkRecord) -> str:
     return "<br>".join(parts)
 
 
-def _dedup_latest(records: list[BenchmarkRecord]) -> list[BenchmarkRecord]:
+def _dedup_latest(records: list[BenchmarkRecord], sweep_point=_n_jobs) -> list[BenchmarkRecord]:
     """Keep only the latest-timestamp record per (hardware, software, row,
-    n_jobs) - `read_benchmark_records()` returns every historical run
+    sweep point) - `read_benchmark_records()` returns every historical run
     (including ones from a config shape that's since changed, e.g. this
     config's outer-`n_jobs` sweep or its RF/ET `n_jobs` used to be
     different), so without this a rerun would leave two points at the same
     x position for the same small multiple."""
     latest: dict[tuple, BenchmarkRecord] = {}
     for record in records:
-        key = (record.hardware_hash, record.software_hash, _row_key(record), _n_jobs(record))
+        key = (record.hardware_hash, record.software_hash, _row_key(record), sweep_point(record))
         current = latest.get(key)
         if current is None or record.timestamp_recorded > current.timestamp_recorded:
             latest[key] = record
@@ -479,13 +431,63 @@ def _failed_cases_html(hw_records: list[BenchmarkRecord]) -> str:
     return f'<section class="panel"><h3>Failed cases</h3><ul class="compact">{items}</ul></section>'
 
 
+def search_result(record: BenchmarkRecord) -> MethodResult | None:
+    """A search as a "fit" result whose times are the mean time per `.fit()` call
+    (see `_seconds_per_fit`), which divides out the
+    machine-dependent `n_splits`."""
+    n_fits = _n_fits(record)
+    times = [run["duration_s"] * 1000 / n_fits for run in record.runs if "duration_s" in run]
+    if not times:
+        return None
+    n_samples, n_features = _fit_shape([record])
+    if n_samples is None:
+        n_samples, n_features = _dataset_shape(record)
+    case = without_keys(record.case, excluded_names={"bench"})
+    case["implementation"] = record.case.get("implementation") or {"library": "sklearn"}
+    return MethodResult(
+        hardware_hash=record.hardware_hash,
+        software=software_build_name(record.software_hash),
+        software_hash=record.software_hash,
+        method="fit",
+        timestamp_recorded=record.timestamp_recorded,
+        case=case,
+        times=times,
+        data_desc={"samples": n_samples, "features": n_features},
+        metrics={},
+        record=record,
+    )
+
+
+def _detailed_results_html(hw_records: list[BenchmarkRecord]) -> str:
+    """One row per search, with the links to its record and to its script."""
+    results = [result for record in hw_records if (result := search_result(record))]
+    return detailed_results_table_html(
+        "hptuning",
+        {},
+        baseline_label="",
+        variant_label=lambda result: _env(result.record),
+        # Environments side by side for each search, by increasing `n_jobs`.
+        comparison_key=lambda result: (
+            f"{_row_key(result.record)} {_n_jobs(result.record):06d}"
+        ),
+        unmatched_candidate_results=results,
+        variant_column_title="Environment",
+        hide_empty_columns=True,
+    )
+
+
 def _row_sort_key(row_key: tuple) -> tuple:
     estimator, dataset, n_samples, n_features = row_key
     order = ESTIMATOR_ORDER.index(estimator) if estimator in ESTIMATOR_ORDER else len(ESTIMATOR_ORDER)
     return (order, dataset, n_samples or 0, n_features or 0)
 
 
-def render_hardware_page(records: list[BenchmarkRecord], hardware_hash: str) -> str | None:
+def render_hardware_page(
+    records: list[BenchmarkRecord],
+    hardware_hash: str,
+    row_cell_html=_row_cell_html,
+    detailed_results: bool = False,
+) -> str | None:
     hw_records = [record for record in records if record.hardware_hash == hardware_hash]
     if not hw_records:
         return None
@@ -506,7 +508,7 @@ def render_hardware_page(records: list[BenchmarkRecord], hardware_hash: str) -> 
     cells = [
         cell_html
         for row_key in sorted(by_row, key=_row_sort_key)
-        if (cell_html := _row_cell_html(row_key, by_row[row_key]))
+        if (cell_html := row_cell_html(row_key, by_row[row_key]))
     ]
     if cells:
         grid = (
@@ -516,17 +518,30 @@ def render_hardware_page(records: list[BenchmarkRecord], hardware_hash: str) -> 
             + "</section>"
         )
         sections.append(f'<div class="page-row">{grid}</div>')
+    if detailed_results:
+        sections.append(f'<div class="page-row">{_detailed_results_html(hw_records)}</div>')
 
     return "".join(sections)
 
 
-def generate(output_dir: Path) -> None:
-    records = _dedup_latest(
-        [
-            record for record in read_benchmark_records()
-            if matches_source_configs(record.case, SOURCE_CONFIGS)
-        ]
-    )
+def read_records() -> list[BenchmarkRecord]:
+    """Latest records of the current design: records from before the
+    fixed-candidates rewrite (no `candidates` key) aren't comparable."""
+    return _dedup_latest([
+        record
+        for record in read_benchmark_records()
+        if matches_source_configs(record.case, SOURCE_CONFIGS)
+        and "candidates" in record.case.get("hptuning", {})
+    ])
+
+
+def render_dashboard(
+    title: str,
+    about_html: str,
+    records: list[BenchmarkRecord],
+    row_cell_html=_row_cell_html,
+    detailed_results: bool = False,
+) -> str:
     hardware_hashes = sorted(
         {record.hardware_hash for record in records},
         key=lambda hardware_hash: (
@@ -539,15 +554,18 @@ def generate(output_dir: Path) -> None:
     hardware_pages = [
         (
             HARDWARE_NAMES.get(hardware_hash, hardware_hash),
-            render_hardware_page(records, hardware_hash),
+            render_hardware_page(records, hardware_hash, row_cell_html, detailed_results),
         )
         for hardware_hash in hardware_hashes
     ]
-
-    html = BASE_TEMPLATE.render(
-        title=TITLE,
-        rows=[ABOUT_HTML, render_hardware_tabs(hardware_pages)],
+    return BASE_TEMPLATE.render(
+        title=title,
+        rows=[about_html, render_hardware_tabs(hardware_pages)],
     )
+
+
+def generate(output_dir: Path) -> None:
+    html = render_dashboard(TITLE, ABOUT_HTML, read_records(), detailed_results=True)
     output = output_dir / "hptuning_scalability.html"
     output.write_text(html)
     print(f"Dashboard written to {output}")

@@ -6,11 +6,10 @@ from pathlib import Path
 
 from sklbench.config import Algorithm, Bench, Data, HPTuningCase
 from sklbench.orchestrator import commands
-from sklbench.orchestrator.commands import (
-    pin_process_affinity,
-    run_runner_from_case,
-    runner_env,
-)
+from sklbench.orchestrator.commands import run_runner_from_case, runner_env
+
+
+SCRIPT = "print('the generated script of the case')"
 
 
 def _hptuning_case(**kwargs):
@@ -19,12 +18,6 @@ def _hptuning_case(**kwargs):
         data=Data(source="make_regression"),
         **kwargs,
     )
-
-
-def test_runner_env_defaults_to_ambient_environment():
-    env = runner_env(_hptuning_case(bench=Bench()))
-
-    assert env == os.environ
 
 
 def test_runner_env_merges_bench_env_on_top_of_ambient_environment(monkeypatch):
@@ -36,43 +29,8 @@ def test_runner_env_merges_bench_env_on_top_of_ambient_environment(monkeypatch):
     assert env["PATH"] == os.environ["PATH"]
 
 
-def test_pin_process_affinity_sets_the_given_core_list(monkeypatch):
-    calls = []
-
-    class FakeProcess:
-        def __init__(self, pid):
-            calls.append(pid)
-
-        def cpu_affinity(self, cores):
-            calls.append(cores)
-
-    monkeypatch.setattr(commands.psutil, "Process", FakeProcess)
-
-    pin_process_affinity(1234, [0, 1, 3])
-
-    assert calls == [1234, [0, 1, 3]]
-
-
-def test_pin_process_affinity_raises_where_unsupported(monkeypatch):
-    # On macOS, psutil.Process doesn't define cpu_affinity at all (it's only
-    # added to the class on Linux/Windows/FreeBSD) - accessing it raises
-    # AttributeError. pin_process_affinity must not swallow this: configs
-    # setting bench.cpu_affinity are responsible for not doing so on
-    # unsupported platforms (see configs/smoke_check_test.py), not the other
-    # way around - confirmed the hard way on the macOS CI runner
-    # (macos-setup-check.yml), which crashed until that guard was added.
-    class FakeProcess:
-        def __init__(self, pid):
-            pass
-
-    monkeypatch.setattr(commands.psutil, "Process", FakeProcess)
-
-    with pytest.raises(AttributeError):
-        pin_process_affinity(1234, [0, 1])
-
-
 def _fake_run_runner_once(calls):
-    def fake(bench_case, n_runs, bench_time_limit, py_spy_output, cprofile_output):
+    def fake(bench_case, script, n_runs, bench_time_limit, py_spy_output, cprofile_output):
         calls.append(
             {
                 "n_runs": n_runs,
@@ -91,7 +49,7 @@ def test_run_runner_from_case_defaults_to_one_subprocess_for_all_repeats(monkeyp
     monkeypatch.setattr(commands, "_run_runner_once", _fake_run_runner_once(calls))
 
     return_code, rows, failed_case = run_runner_from_case(
-        _hptuning_case(bench=Bench(n_runs=3, subprocess_per_repeat=False))
+        _hptuning_case(bench=Bench(n_runs=3, subprocess_per_repeat=False)), SCRIPT
     )
 
     assert return_code == 0
@@ -105,7 +63,7 @@ def test_run_runner_from_case_isolates_each_repeat_when_enabled(monkeypatch):
     monkeypatch.setattr(commands, "_run_runner_once", _fake_run_runner_once(calls))
 
     return_code, rows, failed_case = run_runner_from_case(
-        _hptuning_case(bench=Bench(n_runs=3, subprocess_per_repeat=True))
+        _hptuning_case(bench=Bench(n_runs=3, subprocess_per_repeat=True)), SCRIPT
     )
 
     assert return_code == 0
@@ -117,7 +75,7 @@ def test_run_runner_from_case_isolates_each_repeat_when_enabled(monkeypatch):
 def test_isolated_repeats_stop_on_first_failure(monkeypatch):
     calls = []
 
-    def fake(bench_case, n_runs, bench_time_limit, py_spy_output, cprofile_output):
+    def fake(bench_case, script, n_runs, bench_time_limit, py_spy_output, cprofile_output):
         calls.append(n_runs)
         if len(calls) == 2:
             return -9, [], {"error": "timeout"}
@@ -126,7 +84,7 @@ def test_isolated_repeats_stop_on_first_failure(monkeypatch):
     monkeypatch.setattr(commands, "_run_runner_once", fake)
 
     return_code, rows, failed_case = run_runner_from_case(
-        _hptuning_case(bench=Bench(n_runs=5, subprocess_per_repeat=True))
+        _hptuning_case(bench=Bench(n_runs=5, subprocess_per_repeat=True)), SCRIPT
     )
 
     assert return_code == -9
@@ -136,28 +94,25 @@ def test_isolated_repeats_stop_on_first_failure(monkeypatch):
     assert rows == [{"repeat": 1}]
 
 
-def test_isolated_repeats_stops_once_the_shared_time_budget_is_exhausted(monkeypatch):
-    calls = []
-    remaining_budgets = []
+def test_isolated_repeats_share_one_time_budget(monkeypatch):
+    now = [0.0]
+    budgets = []
 
-    def fake(bench_case, n_runs, bench_time_limit, py_spy_output, cprofile_output):
-        calls.append(n_runs)
-        remaining_budgets.append(bench_time_limit)
-        return 0, [{"repeat": len(calls)}], None
+    def fake(bench_case, script, n_runs, bench_time_limit, py_spy_output, cprofile_output):
+        budgets.append(bench_time_limit)
+        now[0] += 6.0
+        return 0, [{"repeat": len(budgets)}], None
 
-    times = iter([0.0, 0.0, 5.0, 11.0])
-    monkeypatch.setattr(commands.time, "monotonic", lambda: next(times))
+    monkeypatch.setattr(commands.time, "monotonic", lambda: now[0])
     monkeypatch.setattr(commands, "_run_runner_once", fake)
 
-    return_code, rows, failed_case = run_runner_from_case(
-        _hptuning_case(bench=Bench(n_runs=5, time_limit=10, subprocess_per_repeat=True))
+    return_code, rows, _ = run_runner_from_case(
+        _hptuning_case(bench=Bench(n_runs=5, time_limit=10, subprocess_per_repeat=True)), SCRIPT
     )
 
     assert return_code == 0
-    # Budget (10s from t=0) is spent after 2 repeats (checked at t=5, t=11):
-    # only the first two get to run.
-    assert calls == [1, 1]
     assert len(rows) == 2
+    assert budgets == pytest.approx([10, 4])
 
 
 def test_isolated_repeats_bypass_for_py_spy_and_cprofile_passes(monkeypatch):
@@ -166,6 +121,7 @@ def test_isolated_repeats_bypass_for_py_spy_and_cprofile_passes(monkeypatch):
 
     run_runner_from_case(
         _hptuning_case(bench=Bench(n_runs=3, subprocess_per_repeat=True)),
+        SCRIPT,
         py_spy_output=Path("/tmp/profile.raw"),
         n_runs_override=1,
     )

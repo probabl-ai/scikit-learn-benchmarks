@@ -14,7 +14,8 @@ where = ["."]
 include = ["sklbench*", "dashboards*"]
 
 [tool.setuptools.package-data]
-"sklbench.reporting.html" = ["base.css"]
+"sklbench.codegen" = ["templates/*.j2"]
+"sklbench.reporting.html" = ["base.css", "favicon.svg", "speedup_comparison.js", "speedup_core.js"]
 
 [tool.ruff]
 line-length = 90

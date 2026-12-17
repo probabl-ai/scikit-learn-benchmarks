@@ -142,6 +142,17 @@ def _benchmark_repo_git_root() -> Path | None:
     return Path(git_root).resolve()
 
 
+@lru_cache
+def benchmark_repo_commit() -> dict | None:
+    """Commit of this repository, to check out to run a result again."""
+    git_root = _benchmark_repo_git_root()
+    commit = git_root and _check_output(["git", "rev-parse", "HEAD"], cwd=git_root)
+    if not commit:
+        return None
+    status = _check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=git_root)
+    return {"commit": commit, "dirty": bool(status)}
+
+
 def _git_info_for_path(path: Path) -> dict | None:
     """Return git metadata for an imported module path when it is in a checkout.
 

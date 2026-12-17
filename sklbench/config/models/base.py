@@ -1,24 +1,15 @@
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 from typing import Any
 
-from joblib import cpu_count
 from pydantic import BaseModel, ConfigDict, Field
 
 
 JsonDict = dict[str, Any]
-
-# Above this many physical cores, py-spy's ptrace-based sampling can trigger
-# a scheduler-churn feedback loop (see `py_spy_rate` in
-# `sklbench.orchestrator.commands`) even on cases with little/no
-# sklearn-level parallelism, since unpinned BLAS/OpenMP thread pools alone
-# are enough to oversubscribe a large core count.
-_PY_SPY_MAX_PHYSICAL_CORES = 16
-
-
-def _py_spy_profiling_default() -> bool:
-    return cpu_count(only_physical_cores=True) <= _PY_SPY_MAX_PHYSICAL_CORES
-
+_UNSAFE_FILENAME_CHARS = re.compile(r"[^A-Za-z0-9_.-]+")
 
 class Section(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -29,7 +20,10 @@ class Bench(Section):
     time_limit: float = 600
     cpu_affinity: list[int] | None = None
     env: dict[str, str] | None = None
-    py_spy_profiling: bool = Field(default_factory=_py_spy_profiling_default)
+    # Off by default: py-spy can stall the profiled run (it stops the
+    # process for each sample and falls further behind), and its profiles
+    # have not been worth that machine time.
+    py_spy_profiling: bool = False
     py_spy_native: bool = True
     cprofile_profiling: bool = False
     # Runs each of `n_runs` repeats in its own fresh subprocess instead of
@@ -50,10 +44,15 @@ class BaseCase(BaseModel):
 
     bench: Bench = Field(default_factory=Bench)
     metadata: JsonDict = Field(default_factory=dict)
-    runner_module: str | None = None
 
     def json_dict(self) -> JsonDict:
         return self.model_dump(mode="json", exclude_none=True, exclude_defaults=True)
+
+    def slug(self) -> str:
+        """Name of the case for its files: its short name and a hash of the case."""
+        name = _UNSAFE_FILENAME_CHARS.sub("_", self.name(shortened=True, separator="_")).strip("_")
+        digest = hashlib.sha256(json.dumps(self.json_dict()).encode("utf-8")).hexdigest()
+        return f"{name}_{digest[:5]}"
 
     def name(self, shortened: bool = False, separator: str = " ") -> str:
         raise NotImplementedError

@@ -12,16 +12,16 @@ from html import escape
 from dashboards import (
     HARDWARE_NAMES,
     dashboard_output_dir,
-    gen_builds_comparison,
+    gen_cross_comparison,
     gen_gbdt_pareto,
-    gen_hardware_comparisons,
     gen_hgb_scalability_breakdown,
+    gen_hptuning_all_models,
     gen_hptuning_scalability,
     gen_models_scalability,
-    gen_softwares_comparison,
 )
-from sklbench.reporting.envs import read_env, summarize_hardware_env
+from sklbench.reporting.envs import github_raw_url, read_env, summarize_hardware_env
 from sklbench.reporting.html import BASE_TEMPLATE, HARDWARE_TEMPLATE, render_software_tabs
+from sklbench.reporting.scripts import write_script_page
 
 
 ABOUT_HTML = """<section class="panel">
@@ -31,8 +31,8 @@ ABOUT_HTML = """<section class="panel">
   <a href="https://uxlfoundation.github.io/scikit-learn-intelex/latest/">scikit-learn-intelex</a>
   or an <a href="https://scikit-learn.org/stable/modules/array_api.html">Array API</a> backend,
   and when a different <dfn>BLAS</dfn>/<dfn>OpenMP</dfn> <dfn>build</dfn> or machine changes anything.
-  Most dashboards below vary one of these (<dfn>implementation</dfn>, build or hardware)
-  and keep the others fixed. The scalability ones look at how a fit speeds up
+  The comparison dashboard varies these (<dfn>implementation</dfn>, build or hardware).
+  The scalability ones look at how a fit speeds up
   with more <dfn>CPU cores</dfn>. Each dashboard explains how to read it in its own intro.
   </p>
 
@@ -60,8 +60,15 @@ ABOUT_HTML = """<section class="panel">
     </li>
     <li>
     Using a bigger machine doesn't help a lot for a single fit for most models
-    except <b>random forests</b> and alike. But it helps a lot for multiple parallelized fits, typically
-    for hyper-parameter tuning workloads.
+    except <b>random forests</b> and alike. But it helps a lot for
+    multiple parallelized fits, typically for hyper-parameter tuning workloads.
+    </li>
+    <li>
+    cuML <b>LogisticRegression</b> always runs the quasi-Newton <dfn>solver</dfn>
+    <code>qn</code> (L-BFGS or OWL-QN). A point may still be labeled
+    <code>lbfgs</code>, <code>newton-cg</code>, or <code>newton-cholesky</code>:
+    the wrapper maps every one of those names onto <code>qn</code>, so those
+    cuML cases time the same algorithm.
     </li>
   </ul>
 </section>"""
@@ -70,28 +77,26 @@ ABOUT_HTML = """<section class="panel">
 DASHBOARDS = [
     (module.TITLE, module, href)
     for module, href in [
-        (gen_softwares_comparison, "per_hardware.html"),
-        (gen_builds_comparison, "builds_comparison.html"),
-        (gen_hardware_comparisons, "hardware_comparisons.html"),
+        (gen_cross_comparison, gen_cross_comparison.ENTRY_PAGE),
         (gen_models_scalability, "models_scalability.html"),
         (gen_hptuning_scalability, "hptuning_scalability.html"),
+        (gen_hptuning_all_models, "hptuning_all_models.html"),
         (gen_hgb_scalability_breakdown, "hgb_scaling.html"),
         (gen_gbdt_pareto, "gbdt_pareto.html"),
     ]
 ]
 
 DASHBOARD_DESCRIPTIONS = {
-    "per_hardware.html": "scikit-learn-intelex and <dfn>Array API</dfn> backends vs stock scikit-learn.",
-    "builds_comparison.html": "<dfn>PyPI</dfn> vs <dfn>conda-forge</dfn> <dfn>BLAS/OpenMP builds</dfn> of scikit-learn.",
-    "hardware_comparisons.html": "Same software on different machines.",
+    gen_cross_comparison.ENTRY_PAGE: "Comparison of fit times across any software variant and any machine: cuML, scikit-learn-intelex, <dfn>Array API</dfn> backends, <dfn>BLAS/OpenMP builds</dfn>, on the same machine or another one.",
     "models_scalability.html": "How a single fit scales with more CPU cores.",
     "hptuning_scalability.html": "<dfn>Speed-up</dfn> from evaluating search <dfn>candidates</dfn> in parallel.",
+    "hptuning_all_models.html": "Realistic hyper-parameter searches on all the <dfn>CPU cores</dfn> of each machine: how they speed up on bigger machines, and with the conda-forge <dfn>build</dfn>.",
     "hgb_scaling.html": "Fit time per phase as the thread count grows. This is mostly an investigation for scikit-learn developers.",
     "gbdt_pareto.html": "HistGradientBoosting vs XGBoost, LightGBM and CatBoost: fit time vs accuracy over a range of <dfn>hyperparameters</dfn>.",
 }
 
 # Machines that are benchmarked but not presented on the index page.
-INDEX_HIDDEN_HARDWARE = {"be1055", "5dcf30"}
+INDEX_HIDDEN_HARDWARE = {"be1055"}
 
 
 def _hardware_overview_html() -> str:
@@ -114,6 +119,7 @@ if __name__ == "__main__":
 
     for _, module, _ in DASHBOARDS:
         module.generate(output_dir)
+    write_script_page(output_dir, github_raw_url("results/scripts"))
 
     links = "".join(
         f'<tr><td><a href="{href}">{label}</a></td>'

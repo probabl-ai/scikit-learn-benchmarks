@@ -48,10 +48,19 @@ A few configs inspect the machine to size or filter their matrix:
   one CPU socket.
   `hgb_scalability.py` and `models_scalability.py` use them for scaling
   sweeps.
-- `_synthetic_trees.py` and `hptuning.py` size `n_estimators`, worker counts
-  and time limits from `joblib.cpu_count()`.
-- `_real_datasets.py` caps KMeans' `OMP_NUM_THREADS`/`OPENBLAS_NUM_THREADS` on
-  machines with very many cores (to avoid an OpenBLAS bug in the PyPI wheel),
+- `_synthetic_trees.py` sizes `n_estimators`, worker counts and time limits
+  from `joblib.cpu_count()`.
+- `hptuning.py` sizes its outer `n_jobs` sweep from the physical core count,
+  with one CV split per outer worker. Each fit stays the same on every
+  machine.
+- `hptuning_all_models.py` doesn't probe the machine: its searches are the
+  same everywhere. Each one has a number of threads per fit, set so that a fit
+  needs at most 1 GiB per thread, and its script runs
+  `cpu_count() // threads_per_fit` fits at a time.
+- `_real_datasets.py` caps the `OMP_NUM_THREADS`/`OPENBLAS_NUM_THREADS` of KMeans
+  and of the brute-force DBSCAN cases on
+  machines with very many cores, in the scikit-learn environments on OpenBLAS
+  only (to avoid an OpenBLAS crash),
   and sizes `N_JOBS` from the physical core count.
 - `sklbench/config/utils.py` probes for GPU backends lazily (`dpctl` for
   oneAPI/xpu/gpu, `pynvml` for CUDA, `torch.backends.mps` for MPS).
@@ -59,6 +68,16 @@ A few configs inspect the machine to size or filter their matrix:
   machine doesn't have, and `filter_unsupported_cases` drops solver/order
   combinations the implementation doesn't support (Array API, and sklearnex
   LogisticRegression solvers that would fall back to stock scikit-learn). Public config scripts apply both after generating the full matrix.
+
+## Archived configs
+
+`configs/archived/` holds configs that no dashboard uses for now, but whose
+records are still in `results/`. They aren't tested and don't run from there:
+move one back to `configs/` to use it again. Its records keep the original
+path in `metadata.source_config`.
+
+- `hptuning_taskset.py`: the `n_jobs` sweep of `hptuning.py` turned into a CPU
+  affinity sweep, with `n_jobs=-1`.
 
 ## Per-workload case generators
 

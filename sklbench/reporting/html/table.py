@@ -21,6 +21,7 @@ from ..matching import (
     BenchmarkRecord, Match, MethodResult, fitted_solver, is_real_dataset,
     significant_metric_difference,
 )
+from ..scripts import script_url
 from ..utils import stable_json, without_keys
 
 
@@ -167,9 +168,7 @@ def _row_hyperparams(inputs: RowInputs) -> dict:
 
 
 def default_comparison_key(result: MethodResult) -> str:
-    """Shared with `speedup_plot_html` (as its `comparison_key` param) so
-    speed-up plot points and detailed-results table rows for the same
-    case agree on the key used to link a plot click to its table row."""
+    """Groups the table rows of one case."""
     return stable_json(
         without_keys(result.case, excluded_names={"implementation", "max_bins"})
     )
@@ -200,7 +199,7 @@ def data_layout_label(case: dict, data_desc: dict) -> str | None:
     """The data's memory layout: the config-forced value where a config varies
     it (see configs/_synthetic_linear.py's `order` field), else the measured
     layouts before and after preprocessing as "raw->final" (e.g. "F->C",
-    "df->C" - see sklbench/runners/datasets/__init__.py's `_measure_order`).
+    "df->C" - see script_lib/sklbench_script_lib/datasets/__init__.py's `measure_order`).
     Just the final layout for results recorded before `raw_order` existed."""
     forced_order = case.get("data", {}).get("order")
     if forced_order is not None:
@@ -293,7 +292,7 @@ def _row_max_bins(inputs: RowInputs) -> str | None:
     """sklearnex's max_bins setting for tree-based results: "default" (not
     overridden - sklearnex's own default of 255) or "n_samples" (explicitly
     set equal to n_samples, i.e. exact/unbinned splits - see
-    configs/_synthetic_trees.py and append_max_bins_warning in matching.py).
+    configs/_synthetic_trees.py and sklearnex_tree_is_binned in matching.py).
     Empty for sklearn (doesn't vary this param) and for non-tree estimators
     (max_bins isn't a thing for them, same "tree-based" split MethodResult
     uses for `is_sklearnex_tree`)."""
@@ -541,6 +540,15 @@ COLUMNS: list[ColumnSpec | ColumnGroupSpec] = [
         formatter_name="link",
         link_label="JSON",
     ),
+    ColumnSpec(
+        "script link",
+        "script_url",
+        visibility=ColumnVisibility.IF_ANY,
+        header_filter=False,
+        header_sort=False,
+        formatter_name="link",
+        link_label="script",
+    ),
 ]
 
 
@@ -554,6 +562,7 @@ def _base_row(
     profile_url: str | None,
     profile_url_label: str | None,
     json_url: str | None,
+    script_url: str | None,
 ) -> dict:
     row = {
         "comparison_key": comparison_key,
@@ -574,6 +583,7 @@ def _base_row(
         "profile_url": profile_url,
         "profile_url_label": profile_url_label,
         "json_url": json_url,
+        "script_url": script_url,
     }
     for spec in COLUMNS:
         if isinstance(spec, ColumnGroupSpec):
@@ -600,6 +610,7 @@ def _new_row(
         profile_url=_profile_url(result, profile_url_fn),
         profile_url_label=_profile_label(result.record),
         json_url=_record_json_url(result, json_url_fn),
+        script_url=script_url(result.record),
     )
 
 
@@ -634,10 +645,46 @@ def _new_failed_row(
         profile_url=None,
         profile_url_label=None,
         json_url=json_url_fn(record.record_path) if record.record_path else None,
+        script_url=script_url(record),
     )
 
 
-def _n_iter(result: MethodResult) -> float | None:
+def _export_row(row: dict) -> dict:
+    """A row of the comparison data files: unset fields dropped, column
+    group values formatted (the page picks the columns that vary)."""
+    for group in COLUMNS:
+        if isinstance(group, ColumnGroupSpec):
+            key = f"__group_{group.field_prefix}"
+            row[key] = {name: _format_value(value) for name, value in row[key].items()}
+    return {name: value for name, value in row.items() if value is not None}
+
+
+def export_result_row(result: MethodResult, comparison_key: int) -> dict:
+    return _export_row(
+        _new_row(result, None, comparison_key, json_viewer_url, profile_viewer_url)
+    )
+
+
+def export_failed_row(record: BenchmarkRecord, comparison_key: int) -> dict:
+    return _export_row(_new_failed_row(record, None, comparison_key, json_viewer_url))
+
+
+def export_columns() -> list[dict]:
+    """`COLUMNS` for `speedup_comparison.js`, which decides what to show from the
+    rows of the view, like `detailed_results_table_html`."""
+    columns = []
+    for spec in COLUMNS:
+        if isinstance(spec, ColumnGroupSpec):
+            columns.append({"group": spec.field_prefix, "allowedKeys": spec.allowed_keys})
+        elif not spec.field.startswith("predict_"):
+            columns.append({
+                "visibility": "custom" if spec.custom_show else spec.visibility.value,
+                "column": _spec_column_dict(spec, title=spec.title),
+            })
+    return columns
+
+
+def n_iter_median(result: MethodResult) -> float | None:
     """Median over repeats. A per-repeat value can be a list (e.g.
     LogisticRegression's per-class `n_iter_`), reduced to its max."""
     per_repeat = [
@@ -649,11 +696,11 @@ def _n_iter(result: MethodResult) -> float | None:
 
 
 def _format_n_iter(result: MethodResult, base_result: MethodResult | None) -> str | None:
-    n_iter = _n_iter(result)
+    n_iter = n_iter_median(result)
     if n_iter is None:
         return None
     label = f"{n_iter:.0f}"
-    base_n_iter = _n_iter(base_result) if base_result is not None else None
+    base_n_iter = n_iter_median(base_result) if base_result is not None else None
     if base_n_iter and n_iter != base_n_iter:
         ratio = n_iter / base_n_iter
         label += f" ({ratio:.0f}x)" if ratio >= 10 else f" ({ratio:.2g}x)"
@@ -892,9 +939,12 @@ def detailed_results_table_html(
     env_label: Callable[[MethodResult | BenchmarkRecord], str] | None = None,
     scores_comparable: Callable[[MethodResult, MethodResult], bool] | None = None,
     default_variant_filter: str | None = None,
+    hide_empty_columns: bool = False,
     json_url_fn: Callable[[Path], str | None] = json_viewer_url,
     profile_url_fn: Callable[[Path], str | None] = profile_viewer_url,
 ) -> str:
+    """`hide_empty_columns` is for a table without a baseline, or without
+    predict times: it drops the columns that no row has a value for."""
     rows_by_key: dict[str, dict] = {}
 
     resolve_baseline_label = (
@@ -975,6 +1025,17 @@ def detailed_results_table_html(
     # Tabulator field per key that varies across rows - resolved once here,
     # then applied uniformly when flattening each row below.
     column_groups = [spec for spec in COLUMNS if isinstance(spec, ColumnGroupSpec)]
+    # The "OMP active wait" column already shows these env vars, with the
+    # build's default when the case doesn't set them.
+    omp_active_wait_spec = next(
+        spec for spec in COLUMNS
+        if isinstance(spec, ColumnSpec) and spec.field == "omp_active_wait"
+    )
+    hidden_env_names = (
+        {"GOMP_SPINCOUNT", "KMP_BLOCKTIME"}
+        if _spec_visible(omp_active_wait_spec, list(rows_by_key.values()))
+        else set()
+    )
     group_fields: dict[str, dict[str, str]] = {}
     for group in column_groups:
         group_key = f"__group_{group.field_prefix}"
@@ -988,6 +1049,7 @@ def detailed_results_table_html(
             name
             for name in candidate_keys
             if len({_format_value(raw.get(name)) for raw in raw_dicts}) > 1
+            and not (group.field_prefix == "env" and name in hidden_env_names)
         ]
         group_fields[group.field_prefix] = {
             name: f"{group.field_prefix}_{index}"
@@ -1014,6 +1076,8 @@ def detailed_results_table_html(
             )
             continue
         if not _spec_visible(spec, rows):
+            continue
+        if hide_empty_columns and all(row.get(spec.field) is None for row in rows):
             continue
         title = variant_column_title if spec.field == "variant" else spec.title
         column = _spec_column_dict(spec, title=title)

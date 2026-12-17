@@ -1,7 +1,7 @@
 """HistGradientBoosting fit-time phase breakdown across thread counts.
 
 Reads the instrumented HGB records produced by `configs/hgb_scalability.py`
-(`sklbench/runners/estimator/wrappers/instrumented_hgb.py` swaps in an HGB
+(`script_lib/sklbench_script_lib/wrappers/instrumented_hgb.py` swaps in an HGB
 subclass that times binning/tree-growing sub-phases). One small-multiple
 stacked bar per workload, x-axis = thread count, segments = phase.
 
@@ -77,7 +77,7 @@ ABOUT_HTML = """<section class="panel">
   <dfn>histogram computation</dfn>, <dfn>split finding</dfn>) to see which ones scale.</p>
   <details class="about-section">
     <summary>How to read</summary>
-    <p>There is one tab per machine, <dfn>build</dfn> and <dfn>thread affinity</dfn> setting, and
+    <p>There is one tab per machine and <dfn>build</dfn>, and
     one stacked bar per workload. The x-axis is the requested thread count
     (<code><dfn>OMP_NUM_THREADS</dfn></code>). If a bar stops shrinking or grows as
     threads are added, the extra threads bring nothing or cost time, and the segments
@@ -158,9 +158,8 @@ _SECONDS_ATTRIBUTES = [
 def _is_instrumented_hgb(record: BenchmarkRecord) -> bool:
     """Whether `record` is an instrumented-HGB result from `SOURCE_CONFIGS`,
     as opposed to some other config's HGB result that happens to carry phase
-    timings too, since `sklbench.runners.estimator.loading.wrapped_estimators`
-    instruments every HistGradientBoosting* estimator unconditionally
-    regardless of which config ran it."""
+    timings too: every HistGradientBoosting* estimator was instrumented
+    before cases had to ask for it with `algorithm.phase_timings`."""
     if not matches_source_configs(record.case, SOURCE_CONFIGS):
         return False
     estimator = record.case.get("algorithm", {}).get("estimator", "")
@@ -206,8 +205,7 @@ def _has_active_wait(record: BenchmarkRecord) -> bool:
 
 
 def _proc_bind(record: BenchmarkRecord) -> str | None:
-    """The record's explicit `OMP_PROC_BIND` override (e.g.
-    `hgb_scalability_proc_bind.py` sets `close`), or `None` for the default
+    """The record's explicit `OMP_PROC_BIND` override, or `None` for the default
     (unset) proc-bind runs (e.g. `hgb_scalability.py`) - part of the
     tab/dedup identity below for the same reason as `_has_active_wait`: a
     proc_bind-pinned sweep and an unpinned sweep of the same

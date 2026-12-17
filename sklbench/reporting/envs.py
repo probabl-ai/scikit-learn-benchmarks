@@ -29,6 +29,13 @@ def read_env(kind: str, hash: str):
         path = next((p for p in aliases if p.is_file()), path)
     if not path.is_file():
         raise FileNotFoundError(f"Expected {kind} environment file: {path}")
+    return _load_env_file(path.resolve())
+
+
+@lru_cache(maxsize=None)
+def _load_env_file(path: Path) -> dict:
+    """Read once per row of a dashboard table otherwise. Callers must not
+    modify the returned dict."""
     with open(path, "r") as f:
         return json.load(f)
 
@@ -79,11 +86,6 @@ def env_platforms() -> dict[str, frozenset[str]]:
 VANILLA_SKLEARN_PIXI_ENVS = {"sklearn", "sklearn-pypi"}
 
 
-@lru_cache(maxsize=None)
-def is_vanilla_sklearn(software_hash: str) -> bool:
-    return read_env("software", software_hash)["pixi_environment_name"] in VANILLA_SKLEARN_PIXI_ENVS
-
-
 SKLEARN_DEV_PIXI_ENV = "sklearn-dev"
 
 # Matches "sklearn-dev@..." as well as pixi-env variants of it, e.g.
@@ -96,7 +98,7 @@ def is_sklearn_dev_build(build_name: str) -> bool:
     `sklearn-dev`/`sklearn-dev-libomp`/... branch-vs-branch build - meant for
     its own dedicated comparison (gen_sklearn_dev_comparison.py,
     gen_hgb_speedup_breakdown.py) rather than being folded in as a build
-    variant elsewhere (e.g. gen_builds_comparison.py)."""
+    variant elsewhere."""
     return build_name == SKLEARN_DEV_PIXI_ENV or bool(_SKLEARN_DEV_BUILD_RE.match(build_name))
 
 
@@ -124,8 +126,7 @@ def software_build_name(software_hash: str) -> str:
     # Distinguishes e.g. two `sklearn-dev` runs against different scikit-learn
     # forks/branches (same pixi env, different sklearn-src checkout) - without
     # this they'd share the plain "sklearn-dev" name and get conflated into one
-    # build variant by callers that group/label results by this name (e.g.
-    # gen_builds_comparison.py's `groupby(other_results, build_variant)`).
+    # build variant by callers that group/label results by this name.
     git_info = env.get("runtime_imports", {}).get("sklearn", {}).get("git")
     if git_info:
         ref_label = _git_ref_label(git_info)
@@ -292,17 +293,38 @@ def _package_versions(env: dict, names: list[str]) -> list[dict[str, str]]:
     return versions
 
 
+# threadpoolctl `threading_layer` values meaning the BLAS runs on an OpenMP
+# runtime ("intel" and "gnu" are MKL's names for libiomp5 and libgomp).
+_OPENMP_THREADING_LAYERS = {"openmp", "intel", "gnu"}
+
+
 def _threadpool_summary(env: dict) -> list[str]:
+    threadpool_info = env.get("threadpool_info", [])
+    openmp_libs = sorted({
+        info.get("prefix") or "OpenMP"
+        for info in threadpool_info if info.get("user_api") == "openmp"
+    })
     summary = []
-    for info in env.get("threadpool_info", []):
+    for info in threadpool_info:
         name = info.get("prefix") or info.get("internal_api") or info.get("user_api")
         version = info.get("version")
         threads = info.get("num_threads")
         label = name
         if version:
             label += f" {version}"
+        # The threading layer is what tells the pthreads and OpenMP builds of
+        # the same OpenBLAS apart. For an OpenMP one, name the runtime it
+        # shares with scikit-learn when only one is loaded.
+        details = []
+        threading_layer = info.get("threading_layer")
+        if threading_layer in _OPENMP_THREADING_LAYERS:
+            details.append(openmp_libs[0] if len(openmp_libs) == 1 else "OpenMP")
+        elif threading_layer and threading_layer != "unknown":
+            details.append(threading_layer)
         if threads is not None:
-            label += f" ({threads} threads)"
+            details.append(f"{threads} threads")
+        if details:
+            label += f" ({', '.join(details)})"
         summary.append(label)
     return summary
 
@@ -332,6 +354,25 @@ def _openmp_runtime_family(info: dict) -> str:
     if any(name.startswith("KMP_") for name in var_names):
         return "Intel/LLVM OpenMP"
     return "unknown OpenMP runtime"
+
+
+# threadpoolctl prefixes of the OpenMP libraries that print KMP_* variables
+_KMP_RUNTIME_NAMES = {"libomp": "LLVM OpenMP", "libiomp": "Intel OpenMP"}
+
+
+def _openmp_runtime_name(env: dict) -> str:
+    """`_openmp_runtime_family`, naming the runtime when the env loaded only
+    one of LLVM's libomp or Intel's libiomp5: their OMP_DISPLAY_ENV dumps are
+    the same, so only the loaded libraries tell them apart."""
+    family = _openmp_runtime_family(env["openmp_runtime_info"])
+    if family != "Intel/LLVM OpenMP":
+        return family
+    names = {
+        _KMP_RUNTIME_NAMES.get(info.get("prefix"))
+        for info in env.get("threadpool_info", [])
+        if info.get("user_api") == "openmp"
+    } - {None}
+    return names.pop() if len(names) == 1 else family
 
 
 @lru_cache(maxsize=None)
@@ -443,7 +484,7 @@ def _openmp_summary(env: dict, case_env: dict | None = None) -> list[str]:
     info = env.get("openmp_runtime_info")
     if not info:
         return []
-    label = _openmp_runtime_family(info)
+    label = _openmp_runtime_name(env)
     spec_code = _openmp_env_value(info, "_OPENMP")
     if spec_code:
         spec_version = _OPENMP_SPEC_VERSIONS.get(spec_code)
@@ -489,6 +530,9 @@ def _implementation_package_names(implementation: Implementation) -> list[str]:
             package_names += ["scikit_learn_intelex_gpu", "dpnp"]
         package_names.append("daal")
         return package_names
+
+    if library == "cuml":
+        return ["cuml", "cudf", "cupy", "rmm", "scikit-learn"]
 
     return [name for name in [library, data_library] if name]
 
@@ -539,12 +583,15 @@ def summarize_software_env(
 HARDWARE_COMMERCIAL_INFO = {
     "Intel(R) Core(TM) i3-7020U CPU @ 2.30GHz": {"price_usd": 281, "release_year": 2018},
     "Intel(R) Xeon(R) 6787P": {"price_usd": 11_648, "release_year": 2025},
-    "Apple M4": {"price_usd": 1_599, "release_year": 2024},
     "Intel(R) Core(TM) Ultra X7 358H": {"price_usd": 1_299, "release_year": 2026},
-    # Self-built desktop, estimated from 2019 part prices (CPU $329, GPU $349).
-    "AMD Ryzen 7 3700X 8-Core Processor": {"price_usd": 1_100, "release_year": 2019},
+    "Apple M2": {"price_usd": 1_299, "release_year": 2022},
     # Cloud-only CPU; priced as the rented 8 vCPU + NVIDIA L4 VM it was benchmarked on.
     "AMD EPYC 7R13 Processor": {"price_per_hour_usd": 1, "release_year": 2024},
+    # Priced as the rented 64 vCPU VMs they were benchmarked on (c8i.16xlarge,
+    # m8a.16xlarge, m8g.16xlarge), at us-east-1 on-demand prices to compare them.
+    "Intel(R) Xeon(R) 6975P-C": {"price_per_hour_usd": 3, "release_year": 2024},
+    "AMD EPYC 9R45": {"price_per_hour_usd": 4, "release_year": 2024},
+    "Neoverse-V2": {"price_per_hour_usd": 3, "release_year": 2024},
 }
 
 # GPUs that are an integrated tile of a CPU package above rather than a separately
@@ -555,7 +602,7 @@ INTEGRATED_GPUS = {"Intel(R) Arc(TM) B390 GPU"}
 
 # Discrete GPUs whose price is already included in the machine price of the CPU
 # entry above.
-GPUS_PRICED_WITH_CPU = INTEGRATED_GPUS | {"NVIDIA GeForce RTX 2060", "NVIDIA L4"}
+GPUS_PRICED_WITH_CPU = INTEGRATED_GPUS | {"NVIDIA L4"}
 
 
 def _commercial_info(name: str) -> dict:

@@ -94,9 +94,9 @@ def load_cases_from_script(path: str | Path) -> list[Case]:
             raise ValueError(f"Invalid case at index {index}: {exc}") from exc
         # Stamped here (keyed off the actually-invoked --config path), not
         # self-declared by each config: a variant script like
-        # hgb_scalability_proc_bind.py calls hgb_scalability.py's
-        # generate_cases() internally but is itself the invoked script, so
-        # self-stamping inside hgb_scalability.py would mislabel it. This is
+        # all_models_16gb.py calls all_models.py's generate_cases()
+        # internally but is itself the invoked script, so self-stamping
+        # inside all_models.py would mislabel it. This is
         # what dashboards/gen_*.py's SOURCE_CONFIGS matches against.
         validated.metadata["source_config"] = source_config
         cases.append(validated)

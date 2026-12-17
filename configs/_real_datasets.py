@@ -17,7 +17,7 @@ its thread-scaling sweep, where a variable iteration count per thread count
 would confound the scaling measurement.
 
 Linear cases don't request Nystroem kernel approximation (the default of
-`linear_preprocessor` in `sklbench/runners/datasets/preprocessing.py`): it
+`linear` preprocessing, see `sklbench/codegen/data.py`): it
 was measured to hurt held-out performance on every dataset below (e.g. ROC
 AUC -0.02 to -0.06), unless the case is specifically exercising the Nystroem
 path (`kick`'s second LogisticRegression case below), which opts in via
@@ -25,31 +25,75 @@ path (`kick`'s second LogisticRegression case below), which opts in via
 
 The clustering cases (`sift`, `nytimes_256`, `fashion_mnist_784`) are dense
 embedding datasets from ann-benchmarks.com and only get a single KMeans
-case each, run at library-default hyperparameters aside from `n_clusters`:
+case each, run at library-default hyperparameters aside from `n_clusters`
+and a fixed number of iterations (`tol=1e-9`, `max_iter=100`):
 unlike the linear/tree cases above, the interesting axis here is
 n_samples/n_clusters, not per-model hyperparameter tuning.
+
+HDBSCAN runs at its defaults on subsamples: scikit-learn's implementation
+is single-threaded and its fit time grows quadratically with n_samples,
+even on 3 features (1s for 20,000 points, 28s for 100,000, 7min 30s for
+348,000 on a laptop). Most cases use low-dimensional spatial data, what
+density-based clustering is mostly used for. In high dimension its default
+KD-tree is slow (32s for 5,000 x 784 pixels) and most points end up as
+noise, so embeddings only get one small case. `susy` adds a tabular case
+with 18 features.
+
+DBSCAN runs on the same datasets, on more samples since it is much faster.
+Its default `eps=0.5` means nothing on most data, so each case sets `eps` to
+about the median distance to the 5th neighbor (`min_samples=5` is the
+default): around 30% of noise, and several clusters. Update `eps` when
+changing the number of samples. With `algorithm="auto"`, scikit-learn uses a
+KD-tree up to 15 features and brute force above. sklearnex only has brute
+force, and it is the default of cuML. The cases run in float32, as most GPUs
+are much slower in float64 (`susy` with cuML on an L4: 1.3s instead of 24s).
+The full `road_network_points` stays in float64: with its small `eps`,
+sklearnex is not precise enough in float32 and finds other clusters.
 """
 from typing import Callable, Iterable
 
+from _utils.implementations import pixi_env_runs_sklearn_on_openblas
 from joblib import cpu_count
 
 from sklbench.config.utils import select_logistic_regression_solver
 
-BENCH = {"n_runs": 5, "py_spy_profiling": False}
+BENCH = {"n_runs": 5}
 
-# KMeans crashes (segfault / heap corruption / OpenBLAS "too many memory
-# regions") on many-core machines with the PyPI wheel's OpenBLAS: it is
-# precompiled with NUM_THREADS=64, i.e. a fixed pool of 128 memory buffers,
-# and KMeans calls gemm concurrently from every OpenMP thread, so 128 OpenMP
-# threads exhaust the pool - see
-# https://github.com/OpenMathLib/OpenBLAS/issues/5958. The cap applies to
-# every env, not just sklearn-pypi, because `bench.env` is part of the case
-# match key: builds are only compared when they ran with the same env.
+# scikit-learn's KMeans crashes (segfault / heap corruption / "too many memory
+# regions") on many-core machines with every OpenBLAS build: it calls gemm
+# concurrently from every OpenMP thread, which exhausts OpenBLAS's fixed pool of
+# memory buffers, see https://github.com/OpenMathLib/OpenBLAS/issues/5958.
+# MKL and sklearnex don't need the cap. The brute force of DBSCAN calls gemm the
+# same way, and crashes too.
 _KMEANS_ENV = {}
-if cpu_count() > 64:
+if cpu_count() > 64 and pixi_env_runs_sklearn_on_openblas():
     _KMEANS_ENV["OMP_NUM_THREADS"] = "64"
     _KMEANS_ENV["OPENBLAS_NUM_THREADS"] = "64"
 KMEANS_BENCH = {"env": _KMEANS_ENV}
+# Note that cuML uses a slightly different init method compared to
+# scikit-learn: its default is `init="scalable-k-means++"` instead of
+# `init="k-means++"`. This can lead to non-trivial inertia discrepancies
+# for particular data distributions. Pin `init="k-means++"`.
+# cuML reads `n_init="auto"` as 10 restarts for `k-means++` and as 1
+# restart for `scalable-k-means++`. scikit-learn's auto with `k-means++`
+# is 1 restart. Pin `n_init=1`.
+# `tol=1e-9` and `max_iter=100` fix the number of iterations. Otherwise
+# the two implementations stop after very different iteration counts and
+# the timings are not comparable. cuML rejects `tol=0`; the value has to
+# be positive.
+_KMEANS_PARAMS = {
+    "tol": 1e-9,
+    "max_iter": 100,
+    "init": "k-means++",
+    "n_init": 1,
+}
+
+# sklearnex has no HDBSCAN (2026.3).
+HDBSCAN_LIBRARIES = ("sklearn", "cuml")
+
+# n_jobs=-1 as for the forests below. In scikit-learn it only matters with a
+# KD-tree: brute force uses all the threads anyway.
+_DBSCAN_PARAMS = {"min_samples": 5, "n_jobs": -1}
 
 # Forests run with n_jobs=-1, as most users would: one thread per logical CPU.
 N_THREADS = cpu_count()
@@ -67,6 +111,8 @@ DEFAULT_PREPROCESSING_KIND = {
     "HistGradientBoostingClassifier": "hgb",
     "HistGradientBoostingRegressor": "hgb",
     "KMeans": None,
+    "HDBSCAN": None,
+    "DBSCAN": None,
 }
 
 # TODO? use Ridge on some clf datasets
@@ -94,6 +140,8 @@ def real_case_dataset(dataset, task, tier):
                     "preprocessing_kind",
                     DEFAULT_PREPROCESSING_KIND[entry["estimator"]],
                 )
+                # Datasets keep their own dtype by default.
+                dtype = {"dtype": entry.pop("dtype")} if "dtype" in entry else {}
                 entry_bench = entry.pop("bench", None)
                 case_bench = {**bench, **entry_bench} if entry_bench else bench
                 yield {
@@ -106,6 +154,7 @@ def real_case_dataset(dataset, task, tier):
                         "split_kwargs": split_kwargs,
                         "preprocessing_kind": preprocessing_kind,
                         "preprocessing_kwargs": preprocessing_kwargs,
+                        **dtype,
                     },
                 }
 
@@ -592,6 +641,28 @@ def susy_regression(implem: dict):
     }
 
 
+@real_case_dataset("susy", "clustering", "normal")
+def susy_clustering(implem: dict):
+    # Same already standardized features, without the target: 18 features,
+    # between the spatial and the embedding cases below.
+
+    # DBSCAN, brute force: ~14s/fit.
+    yield {
+        "estimator": "DBSCAN",
+        "estimator_params": {"eps": 0.83, **_DBSCAN_PARAMS},
+        "dtype": "float32",
+        "split_kwargs": {"train_size": 200000, "test_size": 1000},
+        "bench": KMEANS_BENCH,
+    }
+    # HDBSCAN: ~9s/fit.
+    if implem["library"] in HDBSCAN_LIBRARIES:
+        yield {
+            "estimator": "HDBSCAN",
+            "estimator_params": {},
+            "split_kwargs": {"train_size": 40000, "test_size": 1000},
+        }
+
+
 @real_case_dataset("sift", "clustering", "normal")
 def sift(implem: dict):
     # ANN-benchmarks vertical: SIFT image descriptors, 128-dim, Euclidean
@@ -601,23 +672,37 @@ def sift(implem: dict):
     # KMeans, full dataset, few clusters: ~3s/fit.
     yield {
         "estimator": "KMeans",
-        "estimator_params": {"n_clusters": 10},
+        "estimator_params": {"n_clusters": 10, **_KMEANS_PARAMS},
         "tier": "fast",
         "bench": KMEANS_BENCH,
     }
     # KMeans, full dataset, many clusters: ~29s/fit.
     yield {
         "estimator": "KMeans",
-        "estimator_params": {"n_clusters": 100},
+        "estimator_params": {"n_clusters": 100, **_KMEANS_PARAMS},
         "bench": KMEANS_BENCH,
     }
     # n_samples/n_clusters ~= 100 (10000/100).
     yield {
         "estimator": "KMeans",
-        "estimator_params": {"n_clusters": 1000},
+        "estimator_params": {"n_clusters": 1000, **_KMEANS_PARAMS},
         "split_kwargs": {"train_size": 100000, "test_size": 1000},
         "bench": KMEANS_BENCH,
     }
+    # DBSCAN on embeddings, brute force: ~3s/fit.
+    yield {
+        "estimator": "DBSCAN",
+        "estimator_params": {"eps": 250.0, **_DBSCAN_PARAMS},
+        "split_kwargs": {"train_size": 50000, "test_size": 1000},
+        "bench": KMEANS_BENCH,
+    }
+    if implem["library"] in HDBSCAN_LIBRARIES:
+        # HDBSCAN on embeddings: ~8s/fit.
+        yield {
+            "estimator": "HDBSCAN",
+            "estimator_params": {},
+            "split_kwargs": {"train_size": 10000, "test_size": 1000},
+        }
 
 
 @real_case_dataset("nytimes_256", "clustering", "fast")
@@ -630,13 +715,13 @@ def nytimes_256(implem: dict):
     # KMeans, full dataset, few clusters: ~2s/fit.
     yield {
         "estimator": "KMeans",
-        "estimator_params": {"n_clusters": 10},
+        "estimator_params": {"n_clusters": 10, **_KMEANS_PARAMS},
         "bench": KMEANS_BENCH,
     }
     # KMeans, full dataset, many clusters: ~15s/fit.
     yield {
         "estimator": "KMeans",
-        "estimator_params": {"n_clusters": 100},
+        "estimator_params": {"n_clusters": 100, **_KMEANS_PARAMS},
         "tier": "normal",
         "bench": KMEANS_BENCH,
     }
@@ -649,7 +734,7 @@ def fashion_mnist_784(implem: dict):
     # default. KMeans, full dataset, many clusters: ~7.5s/fit.
     yield {
         "estimator": "KMeans",
-        "estimator_params": {"n_clusters": 100},
+        "estimator_params": {"n_clusters": 100, **_KMEANS_PARAMS},
         "bench": KMEANS_BENCH,
     }
 
@@ -665,16 +750,45 @@ def road_network_points(implem: dict):
     # KMeans, full dataset, few clusters: ~0.2s/fit.
     yield {
         "estimator": "KMeans",
-        "estimator_params": {"n_clusters": 10},
+        "estimator_params": {"n_clusters": 10, **_KMEANS_PARAMS},
         "bench": KMEANS_BENCH,
     }
     # KMeans, full dataset, many clusters: ~14s/fit.
     yield {
         "estimator": "KMeans",
-        "estimator_params": {"n_clusters": 1000},
+        "estimator_params": {"n_clusters": 1000, **_KMEANS_PARAMS},
         "tier": "normal",
         "bench": KMEANS_BENCH,
     }
+    # DBSCAN, KD-tree: ~0.2s/fit.
+    yield {
+        "estimator": "DBSCAN",
+        "estimator_params": {"eps": 0.081, **_DBSCAN_PARAMS},
+        "dtype": "float32",
+        "split_kwargs": {"train_size": 80000, "test_size": 1000},
+    }
+    # DBSCAN, KD-tree, full dataset in float64: ~0.7s/fit, but ~13s with
+    # sklearnex and ~38s with cuML on an L4, whose brute force is quadratic in
+    # n_samples.
+    yield {
+        "estimator": "DBSCAN",
+        "estimator_params": {"eps": 0.042, **_DBSCAN_PARAMS},
+        "tier": "normal",
+    }
+    if implem["library"] in HDBSCAN_LIBRARIES:
+        # HDBSCAN: ~1s/fit.
+        yield {
+            "estimator": "HDBSCAN",
+            "estimator_params": {},
+            "split_kwargs": {"train_size": 20000, "test_size": 1000},
+        }
+        # HDBSCAN: ~18s/fit.
+        yield {
+            "estimator": "HDBSCAN",
+            "estimator_params": {},
+            "split_kwargs": {"train_size": 80000, "test_size": 1000},
+            "tier": "normal",
+        }
 
 
 def generate_cases(implem: dict | None = None, max_tier: str = "normal") -> list[dict]:

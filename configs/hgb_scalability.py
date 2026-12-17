@@ -145,7 +145,6 @@ def _with_thread_count(case: dict, thread_count: int) -> dict:
             # But OMP_PROC_BIND=true is also very beneficial on a big box like the GNR
             # when you use all the available cores (and maybe even a bit on hybrid cores)
         },
-        "py_spy_profiling": False,
     }
 
     if not has_hybrid_cores() and sys.platform != "darwin":
@@ -218,10 +217,14 @@ def generate_xs_cases() -> list[dict]:
 
 
 def generate_cases() -> list[dict]:
-    return [
+    cases = [
         _case(workload, task, columns_kind, thread_count)
         for workload in WORKLOADS
         for task in TASKS
         for columns_kind in COLUMNS_KINDS
         for thread_count in get_n_cores_list()
     ] + _real_dataset_cases()
+    # The breakdown dashboard plots the phases of `fit`.
+    return [
+        {**case, "algorithm": {**case["algorithm"], "phase_timings": True}} for case in cases
+    ]
