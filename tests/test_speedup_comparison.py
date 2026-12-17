@@ -296,14 +296,22 @@ def test_neighbors_are_compared_on_predict(results):
     results.add(LAPTOP, SKLEARN, fit=[1], predict=[100], estimator=estimator, metrics=scores)
     results.add(LAPTOP, SKLEARNEX, fit=[4], predict=[50], estimator=estimator, metrics=scores)
     results.add(LAPTOP, MKL, fit=[1], predict=[25], estimator=estimator, metrics=worse)
+    # In the same plot, but compared on fit.
+    results.add(LAPTOP, SKLEARN, fit=[100], predict=[1], estimator="PCA")
+    results.add(LAPTOP, SKLEARNEX, fit=[10], predict=[1], estimator="PCA")
 
     rendered = on_machine(LAPTOP, softwareGroups=["non-pypi", "other-packages"])
     assert not points(rendered, "linear")
-    by_candidate_time = by_time(points(rendered, "neighbors"), 100)
+    by_candidate_time = by_time(points(rendered, "others"), 100)
     assert by_candidate_time[50].symbol == "circle"
     assert by_candidate_time[25].symbol == "diamond-open"
-    assert {"fit_time", "predict_time", "predict_speedup"} <= table_fields(rendered, "neighbors")
-    row = next(row for row in table(rendered, "neighbors") if row["variant"] == "sklearnex-cpu")
+    assert by_candidate_time[10].symbol == "circle"
+    assert {"fit_time", "predict_time", "predict_speedup"} <= table_fields(rendered, "others")
+    rows = [row for row in table(rendered, "others") if row["variant"] == "sklearnex-cpu"]
+    pca_row = only([row for row in rows if row["estimator"] == "PCA"])
+    assert pca_row["fit_speedup"] == pytest.approx(10)
+    assert pca_row.get("predict_time") is None
+    row = only([row for row in rows if row["estimator"] == estimator])
     assert row["n_samples"] == N_SAMPLES
     assert (row["fit_time"], row["predict_time"]) == (pytest.approx(4), pytest.approx(50))
     assert (row["fit_speedup"], row["predict_speedup"]) == (pytest.approx(0.25), pytest.approx(2))

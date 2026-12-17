@@ -74,8 +74,8 @@ ABOUT_HTML = f"""<section class="panel">
       softwares. The baseline defaults to stock scikit-learn from <dfn>PyPI</dfn>, and its
       selector changes it.</p>
       <p>There's one plot per estimator category (linear, tree-based, clustering,
-      neighbors), each comparing <code><dfn>fit</dfn></code> times. <b>PCA</b> is with the
-      linear models. <b>KNeighborsClassifier</b> is compared on <code>predict</code>
+      others), comparing <code><dfn>fit</dfn></code> times. The last one has <b>PCA</b>
+      and <b>KNeighborsClassifier</b>, which is compared on <code>predict</code>
       instead, as its <code>fit</code> does little. In each plot:</p>
       <ul>
         <li>the x-axis lists the estimators, with one color per software. A software

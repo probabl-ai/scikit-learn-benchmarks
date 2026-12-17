@@ -91,10 +91,10 @@ def _method_block(result: MethodResult) -> dict:
     }
 
 
-def _exported_methods(category: str) -> tuple[str, ...]:
-    """The methods whose times are on the page. Predict times are only for the
-    neighbors estimators, whose plot shows them."""
-    return ("fit", "predict") if category == "neighbors" else ("fit",)
+def _exported_methods(estimator: str) -> tuple[str, ...]:
+    """The methods whose times are on the page. An estimator with predict times
+    is plotted on them instead of fit: fitting a neighbors estimator does little."""
+    return ("fit", "predict") if estimator.startswith("KNeighbors") else ("fit",)
 
 
 def _result_entries(results: list[MethodResult], variant_key: str, case_id) -> list[dict]:
@@ -111,13 +111,14 @@ def _result_entries(results: list[MethodResult], variant_key: str, case_id) -> l
         entry_id = case_id(first)
         cpu_fallback = []
         append_cpu_fallback_warning(first, cpu_fallback)
+        estimator = first.case.get("algorithm", {}).get("estimator", "unknown")
         estimator_params = first.case.get("algorithm", {}).get("estimator_params", {})
         entry = {
             "id": entry_id,
             "variant": variant_key,
             "path": first.record.record_path.as_posix(),
             "timestamp": first.timestamp_recorded.timestamp(),
-            "estimator": first.case.get("algorithm", {}).get("estimator", "unknown"),
+            "estimator": estimator,
             "category": first.category,
             "library": first.implementation.library,
             "real": is_real_dataset(first),
@@ -133,7 +134,7 @@ def _result_entries(results: list[MethodResult], variant_key: str, case_id) -> l
             "metrics": Match.comparable_metrics(first.metrics),
             "methods": {
                 method: _method_block(by_method[method])
-                for method in _exported_methods(first.category)
+                for method in _exported_methods(estimator)
                 if method in by_method
             },
             "row": export_result_row(first, entry_id),

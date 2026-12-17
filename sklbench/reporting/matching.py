@@ -55,8 +55,8 @@ def _category_of(case: dict) -> str:
         return "tree-based"
     elif algo == "KMeans" or algo.endswith("DBSCAN"):
         return "clustering"
-    elif algo.startswith("KNeighbors"):
-        return "neighbors"
+    elif algo == "PCA" or algo.startswith("KNeighbors"):
+        return "others"
     else:
         return "linear"
 

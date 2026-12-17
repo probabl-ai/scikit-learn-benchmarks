@@ -1,9 +1,9 @@
 // Pairs results and builds plot and table data for the comparison page, without
 // touching the page. tests/test_speedup_comparison.py runs it in Node.
 window.sklbenchSpeedupCore = function (config) {
-  const CATEGORIES = ["linear", "tree-based", "clustering", "neighbors"];
-  // Fitting a neighbors estimator does little: its work is in predict.
-  const plottedMethod = (category) => (category === "neighbors" ? "predict" : "fit");
+  const CATEGORIES = ["linear", "tree-based", "clustering", "others"];
+  // Predict times are only exported for the estimators to compare on them.
+  const plottedMethod = (entry) => (entry.methods.predict ? "predict" : "fit");
   const HEADER_FILTER = {clearable: true, sort: "asc", valuesLookup: true};
   const FAILED_MARKER_GAP = 0.4;
   const OFFSET_STEP = 0.14;
@@ -65,16 +65,19 @@ window.sklbenchSpeedupCore = function (config) {
     return times;
   };
 
-  function methodResults(entries, method, preprocessing) {
+  function plottedResults(entries, preprocessing) {
     return entries
-      .filter((entry) => entry.methods[method])
-      .map((entry) => ({
-        entry,
-        method,
-        times: entryTimes(entry, method, preprocessing),
-        hover: entry.methods[method].hover,
-        binned: entry.methods[method].binned,
-      }));
+      .filter((entry) => entry.methods[plottedMethod(entry)])
+      .map((entry) => {
+        const method = plottedMethod(entry);
+        return {
+          entry,
+          method,
+          times: entryTimes(entry, method, preprocessing),
+          hover: entry.methods[method].hover,
+          binned: entry.methods[method].binned,
+        };
+      });
   }
 
   function appendIterationsWarning(base, candidate, warnings) {
@@ -359,6 +362,12 @@ window.sklbenchSpeedupCore = function (config) {
     const hgbFirst = (estimator) => (estimator.startsWith("HistGradientBoosting") ? 0 : 1);
     const estimators = unique(allItems.map((item) => item.estimator))
       .sort((a, b) => hgbFirst(a) - hgbFirst(b) || compareStrings(a, b));
+    const methodOf = new Map(matches.map((match) => [match.candidate.entry.estimator, match.candidate.method]));
+    const mixesMethods = unique([...methodOf.values()]).length > 1;
+    const tickLabel = (estimator) => {
+      const name = config.estimatorAbbreviations.reduce((text, [full, short]) => text.replace(full, short), estimator);
+      return mixesMethods && methodOf.has(estimator) ? `${name}<br>(${methodOf.get(estimator)})` : name;
+    };
     const positions = new Map(estimators.map((estimator, index) => [estimator, index]));
     const columns = sortVariants(unique(allItems.map((item) => item.column)));
     const center = (columns.length - 1) / 2;
@@ -425,9 +434,7 @@ window.sklbenchSpeedupCore = function (config) {
       xaxis: {
         tickmode: "array",
         tickvals: estimators.map((_, index) => index),
-        ticktext: estimators.map((estimator) =>
-          config.estimatorAbbreviations.reduce((name, [full, short]) => name.replace(full, short), estimator)
-        ),
+        ticktext: estimators.map(tickLabel),
         range: [-0.5, estimators.length - 0.5],
       },
       yaxis: {
@@ -700,8 +707,8 @@ window.sklbenchSpeedupCore = function (config) {
 
   // --- Grid of plots. ---
 
-  const cellTitle = (category, method, count) =>
-    `${category} - ${method} time - ${count} ${count === 1 ? "case" : "cases"}`;
+  const cellTitle = (category, methods, count) =>
+    `${category} - ${methods.join(" / ")} time - ${count} ${count === 1 ? "case" : "cases"}`;
 
   function computeGrid(view, preprocessing) {
     const keep = (entry) => !preprocessing || entry.real;
@@ -717,16 +724,15 @@ window.sklbenchSpeedupCore = function (config) {
     );
 
     const rows = CATEGORIES.map((category) => {
-      const inCategory = (result) => result.entry.category === category;
-      const categoryFailed = failed.filter((entry) => entry.category === category);
-      const plotFailed = failedCandidates.filter((entry) => entry.category === category);
+      const inCategory = (entry) => entry.category === category;
+      const categoryFailed = failed.filter(inCategory);
+      const plotFailed = failedCandidates.filter(inCategory);
       const allMatches = [];
-      const method = plottedMethod(category);
-      const baseResults = methodResults(baseEntries, method, preprocessing).filter(inCategory);
-      const candidateResults = methodResults(candidateEntries, method, preprocessing).filter(inCategory);
+      const baseResults = plottedResults(baseEntries.filter(inCategory), preprocessing);
+      const candidateResults = plottedResults(candidateEntries.filter(inCategory), preprocessing);
       const computeCell = () => {
         if (!baseResults.length) {
-          return {method, empty: true};
+          return {empty: true};
         }
         const matches = findMatches(baseResults, candidateResults);
         matches.forEach((match) => {
@@ -738,7 +744,9 @@ window.sklbenchSpeedupCore = function (config) {
         allMatches.push(...matches);
         const caseCount = new Set([...matches.map((m) => m.base.entry.id), ...plotFailed.map((e) => e.id)]).size;
         const plot = matches.length || plotFailed.length ? buildPlot(view, matches, plotFailed) : null;
-        return {method, title: cellTitle(category, method, caseCount), plot};
+        const plotted = matches.length ? matches.map((match) => match.base) : baseResults;
+        const methods = unique(plotted.map((result) => result.method)).sort();
+        return {title: cellTitle(category, methods, caseCount), plot};
       };
       const cells = [computeCell()];
 
