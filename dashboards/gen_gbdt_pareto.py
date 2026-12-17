@@ -122,28 +122,34 @@ ABOUT_HTML = """<section class="panel">
   </details>
   <details class="about-section">
     <summary>Findings</summary>
-    <p>On the benchmarked cases, on the 64-core Graviton4 server, comparing
-    fit times at the same setting (geometric mean over the 8 settings of a
-    dataset):</p>
+    <p>On the benchmarked cases, comparing fit times at the same setting
+    (geometric mean over the 8 settings of a dataset):</p>
     <ul>
       <li>The accuracy is close across libraries: the best test scores are
       within ~0.015 of each other on every dataset, except for <b>XGBoost</b>
       on amazon_employee_access and kddcup09_churn (~0.04 lower) and
       <b>CatBoost</b> on covtype (~0.02 lower).</li>
-      <li><b>LightGBM</b> is ~1.1x to 1.8x faster than
-      <b>HistGradientBoosting</b> on 10 of the 13 datasets. It is as fast on
-      abalone, and ~1.1x to 1.2x slower on letters and fraud.</li>
-      <li><b>XGBoost</b> is ~1.3x to 1.7x faster than
-      <b>HistGradientBoosting</b> on covtype, susy and
-      medical_charges_nominal, and within ~1.4x of it either way on the other
-      datasets. It does better with small trees: it is ~1.5x faster on the
-      stumps, and ~1.2x slower on the 500 trees of 63 leaves.</li>
-      <li><b>CatBoost</b> is ~2x to 9x slower than
-      <b>HistGradientBoosting</b>, except on letters, where it is ~3x faster.
-      The gap is largest in absolute time on susy: the slowest setting takes
-      88 s, vs 16 s for <b>HistGradientBoosting</b>. It has the best test
-      scores on amazon_employee_access, kick and fraud, by ~0.005 to
-      0.006.</li>
+      <li>Without <dfn>active wait</dfn> (the default on the desktop),
+      <b>HistGradientBoosting</b> is the fastest of the OpenMP libraries:
+      <b>LightGBM</b> is ~1.4x to 10x slower on 10 of the 13 datasets, and
+      <b>XGBoost</b> ~1.3x to 14x slower on all of them. On covtype, the 8
+      settings take 95 s for <b>HistGradientBoosting</b>, 215 s for
+      <b>LightGBM</b> and 691 s for <b>XGBoost</b>.</li>
+      <li>Forcing active wait on the desktop makes <b>LightGBM</b> ~5.5x to 10x
+      faster on 11 of the 13 datasets, and <b>XGBoost</b> ~3x to 11x.
+      <b>HistGradientBoosting</b> gains less, up to ~2.3x: since scikit-learn
+      1.10, it depends much less on the wait policy.</li>
+      <li>With active wait (the default on the Graviton server, forced on the
+      desktop), <b>LightGBM</b> is ~1.1x to 2x faster than
+      <b>HistGradientBoosting</b> on 10 of the 13 datasets on both machines. It is
+      ~1.7x slower on susy on the desktop. <b>XGBoost</b> is within ~1.4x of
+      <b>HistGradientBoosting</b> either way on most datasets, faster with
+      small trees and slower with wide ones.</li>
+      <li><b>CatBoost</b> doesn't use OpenMP. It is ~2x to 9x slower than
+      <b>HistGradientBoosting</b> with active wait, and ~1.2x to 3x slower
+      without it, except on letters, where it is ~3x to 5x faster. It has the
+      best test scores on amazon_employee_access, kick and fraud, by ~0.005
+      to 0.006.</li>
     </ul>
   </details>
   <details class="about-section">
