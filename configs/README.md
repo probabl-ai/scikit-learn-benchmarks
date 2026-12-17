@@ -53,8 +53,7 @@ A few configs inspect the machine to size or filter their matrix:
 - `hptuning.py` sizes its outer `n_jobs` sweep from the physical core count,
   with one CV split per outer worker. Each fit stays the same on every
   machine. `hptuning_taskset.py` turns that sweep into a CPU affinity sweep,
-  with `n_jobs=-1`. `hptuning_strong_scaling.py` does the same with a fixed
-  number of fits.
+  with `n_jobs=-1`.
 - `hptuning_all_models.py` doesn't probe the machine: its searches are the
   same everywhere. Each one has a number of threads per fit, set so that a fit
   needs at most 1 GiB per thread, and its script runs
