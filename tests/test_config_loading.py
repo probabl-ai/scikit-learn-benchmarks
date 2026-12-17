@@ -256,6 +256,8 @@ def test_all_models_filters_cuml_and_keeps_the_sklearn_suite(monkeypatch):
         "KMeans",
         "DBSCAN",
         "HDBSCAN",
+        "PCA",
+        "KNeighborsClassifier",
     }
     synthetic_lr_solvers = {
         case.algorithm.estimator_params.get("solver")
@@ -286,6 +288,8 @@ def test_all_models_cuml_only_matches_sklearn_and_cuml(monkeypatch):
             "KMeans",
             "DBSCAN",
             "HDBSCAN",
+            "PCA",
+            "KNeighborsClassifier",
         }
         identities[pixi_env] = {_case_identity(case) for case in cases}
 

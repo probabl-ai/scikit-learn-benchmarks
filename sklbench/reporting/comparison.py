@@ -70,7 +70,8 @@ CUML_TREE_NOTE = (
 )
 
 
-# What many-core machines cap KMeans's threads with, in the scikit-learn environments
+# What many-core machines cap the threads of KMeans and of brute-force neighbor
+# searches with, in the scikit-learn environments
 # on OpenBLAS only (`KMEANS_BENCH` in `_real_datasets.py`). Not part of a case on the
 # comparison pages, whose configs don't sweep threads.
 THREAD_CAPS = {"OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"}
@@ -88,6 +89,12 @@ def _method_block(result: MethodResult) -> dict:
         "samples": result.data_desc.get("samples"),
         "features": result.data_desc.get("features"),
     }
+
+
+def _exported_methods(category: str) -> tuple[str, ...]:
+    """The methods whose times are on the page. Predict times are only for the
+    neighbors estimators, whose plot shows them."""
+    return ("fit", "predict") if category == "neighbors" else ("fit",)
 
 
 def _result_entries(results: list[MethodResult], variant_key: str, case_id) -> list[dict]:
@@ -124,7 +131,11 @@ def _result_entries(results: list[MethodResult], variant_key: str, case_id) -> l
             "nIter": first.attributes.get("n_iter", []),
             "nIterMedian": n_iter_median(first),
             "metrics": Match.comparable_metrics(first.metrics),
-            "methods": {"fit": _method_block(by_method["fit"])} if "fit" in by_method else {},
+            "methods": {
+                method: _method_block(by_method[method])
+                for method in _exported_methods(first.category)
+                if method in by_method
+            },
             "row": export_result_row(first, entry_id),
         }
         if "preprocessing" in by_method:

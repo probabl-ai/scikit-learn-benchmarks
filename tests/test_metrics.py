@@ -77,3 +77,21 @@ def test_clustering_metrics_without_predict():
     metrics = get_subset_metrics_of_estimator("clustering", "training", LabelsOnly(), (X[:8], np.zeros(8)))
     assert metrics == {"n_clusters": 3, "noise ratio": 0.25}
     assert get_subset_metrics_of_estimator("clustering", "inference", LabelsOnly(), (X[:8], np.zeros(8))) == {}
+
+
+def test_pca_metrics_are_the_kept_variance():
+    class Decomposition:
+        explained_variance_ratio_ = np.array([0.5, 0.25])
+
+    metrics = get_subset_metrics_of_estimator("decomposition", "training", Decomposition(), (X, np.zeros(200)))
+    assert list(metrics.values()) == [0.75]
+
+
+def test_neighbors_are_not_scored_on_their_training_set():
+    class KNeighborsClassifier(Classifier):
+        pass
+
+    y = np.arange(200) % 2
+    model = KNeighborsClassifier(np.eye(2)[y])
+    assert get_subset_metrics_of_estimator("classification", "training", model, (X, y)) == {}
+    assert get_subset_metrics_of_estimator("classification", "inference", model, (X, y))["ROC AUC"] == 1

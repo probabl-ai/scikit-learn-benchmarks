@@ -171,6 +171,8 @@ _CUML_ESTIMATORS = {
     "KMeans",
     "DBSCAN",
     "HDBSCAN",
+    "PCA",
+    "KNeighborsClassifier",
 }
 
 # The synthetic LogisticRegression cases are generated once per solver name (lbfgs,

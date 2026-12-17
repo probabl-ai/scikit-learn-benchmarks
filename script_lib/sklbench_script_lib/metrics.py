@@ -25,6 +25,11 @@ def get_subset_metrics_of_estimator(
     x, y = data
     x_compat = convert_to_numpy(x)
     y_compat = convert_to_numpy(y)
+    is_neighbors = type(estimator_instance).__name__.startswith("KNeighbors")
+    if stage == "training" and is_neighbors:
+        # Each training sample is its own nearest neighbor: the scores would mean
+        # little, and take much longer than the benchmark.
+        return metrics
     if task == "classification":
         if not hasattr(estimator_instance, "predict_proba"):
             raise NotImplementedError()
@@ -47,6 +52,10 @@ def get_subset_metrics_of_estimator(
                 "logloss": float(log_loss(y_compat, y_pred_proba)),
             }
         )
+        if is_neighbors:
+            # Many probabilities are exactly 0, and the log loss mostly depends on how
+            # they are clipped, which differs between float32 and float64.
+            del metrics["logloss"]
     elif task == "regression":
         y_pred = convert_to_numpy(estimator_instance.predict(x))
         metrics.update(
@@ -56,21 +65,10 @@ def get_subset_metrics_of_estimator(
             }
         )
     elif task == "decomposition":
-        if "PCA" in str(estimator_instance):
-            if hasattr(estimator_instance, "score"):
-                metrics.update(
-                    {"average log-likelihood": float(estimator_instance.score(x))}
-                )
-            if stage == "training" and hasattr(
-                estimator_instance, "explained_variance_ratio_"
-            ):
-                metrics.update(
-                    {
-                        "1st component variance ratio": float(
-                            estimator_instance.explained_variance_ratio_[0]
-                        )
-                    }
-                )
+        # Not the log-likelihood of `score`, which the PCA of cuML doesn't have.
+        if stage == "training" and hasattr(estimator_instance, "explained_variance_ratio_"):
+            ratios = convert_to_numpy(estimator_instance.explained_variance_ratio_)
+            metrics["explained variance ratio"] = float(ratios.sum())
     elif task == "clustering":
         if hasattr(estimator_instance, "inertia_"):
             # Distances to the nearest center from KMeans.transform.
