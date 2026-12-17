@@ -129,27 +129,40 @@ ABOUT_HTML = """<section class="panel">
       within ~0.015 of each other on every dataset, except for <b>XGBoost</b>
       on amazon_employee_access and kddcup09_churn (~0.04 lower) and
       <b>CatBoost</b> on covtype (~0.02 lower).</li>
-      <li>Without <dfn>active wait</dfn> (the default on the desktop),
-      <b>HistGradientBoosting</b> is the fastest of the OpenMP libraries:
-      <b>LightGBM</b> is ~1.4x to 10x slower on 10 of the 13 datasets, and
-      <b>XGBoost</b> ~1.3x to 14x slower on all of them. On covtype, the 8
-      settings take 95 s for <b>HistGradientBoosting</b>, 215 s for
-      <b>LightGBM</b> and 691 s for <b>XGBoost</b>.</li>
-      <li>Forcing active wait on the desktop makes <b>LightGBM</b> ~5.5x to 10x
-      faster on 11 of the 13 datasets, and <b>XGBoost</b> ~3x to 11x.
-      <b>HistGradientBoosting</b> gains less, up to ~2.3x: since scikit-learn
-      1.10, it depends much less on the wait policy.</li>
-      <li>With active wait (the default on the Graviton server, forced on the
-      desktop), <b>LightGBM</b> is ~1.1x to 2x faster than
-      <b>HistGradientBoosting</b> on 10 of the 13 datasets on both machines. It is
-      ~1.7x slower on susy on the desktop. <b>XGBoost</b> is within ~1.4x of
-      <b>HistGradientBoosting</b> either way on most datasets, faster with
-      small trees and slower with wide ones.</li>
-      <li><b>CatBoost</b> doesn't use OpenMP. It is ~2x to 9x slower than
-      <b>HistGradientBoosting</b> with active wait, and ~1.2x to 3x slower
-      without it, except on letters, where it is ~3x to 5x faster. It has the
-      best test scores on amazon_employee_access, kick and fraud, by ~0.005
-      to 0.006.</li>
+      <li>Without <dfn>active wait</dfn> (the default on the laptops and the
+      desktop), <b>HistGradientBoosting</b> is the fastest of the OpenMP
+      libraries on the Intel machines: <b>LightGBM</b> is ~1.2x to 10x slower
+      on 10 to 12 of the 13 datasets, and <b>XGBoost</b> ~1.1x to 14x slower
+      on all of them. On letters on the Intel laptop, the 8 settings take
+      54 s for <b>HistGradientBoosting</b>, 336 s for <b>LightGBM</b> and
+      544 s for <b>XGBoost</b>. On the Apple M2, <b>LightGBM</b> is up to
+      ~2x faster on the 7 largest datasets, and ~1.2x to 3.6x slower on the 6
+      others.</li>
+      <li>Forcing active wait makes <b>XGBoost</b> and <b>LightGBM</b> up to
+      ~11x faster, mostly on the smaller datasets and letters, but
+      <b>HistGradientBoosting</b> at most ~2.3x: since scikit-learn 1.10, it
+      depends much less on the wait policy.</li>
+      <li>With active wait, <b>LightGBM</b> is ~1.1x to 2.6x faster than
+      <b>HistGradientBoosting</b> on at least 10 of the 13 datasets on the
+      desktop, the Apple M2 and the Graviton server. On the Intel laptop, it
+      is ~1.1x to 1.5x faster on 6 datasets and ~1.3x to 2.5x slower on 5. On
+      the 172-core Xeon server, <b>HistGradientBoosting</b> is the fastest on
+      12 of the 13 datasets: <b>LightGBM</b> is ~1.3x to 4.6x slower and
+      <b>XGBoost</b> ~1.4x to 9x slower. Only susy is faster with both.</li>
+      <li>On a single <dfn>thread</dfn> (the "1 thread" tab),
+      <b>LightGBM</b> is ~1.1x to 3x faster than
+      <b>HistGradientBoosting</b> on 10 of the 13 datasets, and ~1.3x
+      slower on fraud and year_prediction_msd. <b>XGBoost</b> is within
+      ~1.5x of <b>HistGradientBoosting</b> either way. Using all 172 cores of the
+      Xeon server instead makes <b>XGBoost</b> and <b>LightGBM</b> ~4.5x to
+      25x slower on the 6 datasets under 50k samples, and
+      <b>HistGradientBoosting</b> up to ~2.5x slower. The largest datasets,
+      susy and year_prediction_msd, get ~4x to 8x faster.</li>
+      <li><b>CatBoost</b> doesn't use OpenMP. It is ~1.2x to 9x slower than
+      <b>HistGradientBoosting</b> on every machine, except on letters, where
+      it is up to ~4.5x faster (as fast on a single thread). It has the best
+      test scores on amazon_employee_access, kick and fraud, by ~0.005 to
+      0.006.</li>
     </ul>
   </details>
   <details class="about-section">

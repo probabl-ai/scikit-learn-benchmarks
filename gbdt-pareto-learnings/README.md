@@ -34,27 +34,27 @@ rerun of 10-10, which was under `benchlock all`.
 
 ## Software
 
-- `gbdt` pixi env: Python 3.14, conda-forge scikit-learn 1.9.1, xgboost 3.4.2 and lightgbm
-  4.7.0 (`cpu_*` builds, so they link the env's libgomp, like sklearn), catboost 1.2.10 from
-  PyPI (no Python 3.14 build on conda-forge). CatBoost uses its own thread pool, not OpenMP.
-- "HGB (PR)": scikit-learn#34935, `sklearn-dev@cakedev0:hgb/active_wait` at `fdf91f5ef7`,
-  built from source in the `sklearn-dev` env.
-- Software hashes seen in records: `859bfd` (`gbdt` env on the GNR), `d1ae7c` (PR on the GNR),
-  `721e3b` (PR on the GNR, single-thread clone build), `3a7d42` (PR on intel-laptop), `116ae1`
-  (`main` on intel-laptop, back-to-back check only, not committed).
+- `gbdt` pixi env: Python 3.14, conda-forge scikit-learn 1.10.0 (includes scikit-learn#34935),
+  xgboost 3.4.2 and lightgbm 4.7.0 (`cpu_*` builds, so they link the env's libgomp, like
+  sklearn), catboost 1.2.10 from PyPI (no Python 3.14 build on conda-forge). CatBoost uses its
+  own thread pool, not OpenMP. Also solved for linux-aarch64 (Graviton).
+- 2026-12-17: every result was rerun on 1.10.0 and the older ones (1.9.1, "HGB (PR)" built from
+  `sklearn-dev@cakedev0:hgb/active_wait` at `fdf91f5ef7`, the Apple M4) were removed. Machines:
+  intel-laptop, intel-gamer-gpu and mac-m2 (both wait policies), graviton-big and the GNR
+  (default, i.e. active wait), and the GNR single thread.
 - Hardware hashes: `534824` (GNR), `7e7d2b` (GNR seen by a process pinned to 1 core, aliased
   to `534824` in `HARDWARE_HASH_ALIASES`).
 
 ## What is in the repo (PR #141)
 
-- `configs/gbdt_pareto.py` (5 classification and 4 regression datasets), its
+- `configs/gbdt_pareto.py` (8 classification and 5 regression datasets), its
   `_force_active_wait` variant, and `configs/gbdt_pareto_single_thread.py` (sharded with
   `GBDT_PARETO_SHARD=i/n`). The regression datasets used to be in separate
   `gbdt_pareto_regression*.py` configs, so scripts written before the merge loaded both.
 - 8 hyperparameter settings matched across libraries, from 10 stumps to 500 trees of 63 leaves,
   255 bins, lossguide growth, 20 samples per leaf, L2 = 0.1, no early stopping.
 - Preprocessing kinds `hgb_target` (HGB, XGBoost, LightGBM) and `catboost`, in
-  `sklbench/runners/datasets/preprocessing.py`.
+  `script_lib/sklbench_script_lib/encoders.py` and `sklbench/codegen/data.py`.
 - `dashboards/gen_gbdt_pareto.py`, with "How to read", "Findings" and "The kddcup09_churn case".
 
 ## Scripts
