@@ -1,8 +1,9 @@
 // Pairs results and builds plot and table data for the comparison page, without
 // touching the page. tests/test_speedup_comparison.py runs it in Node.
 window.sklbenchSpeedupCore = function (config) {
-  const CATEGORIES = ["linear", "tree-based", "clustering"];
-  const METHODS = ["fit"];
+  const CATEGORIES = ["linear", "tree-based", "clustering", "others"];
+  // Predict times are only exported for the estimators to compare on them.
+  const plottedMethod = (entry) => (entry.methods.predict ? "predict" : "fit");
   const HEADER_FILTER = {clearable: true, sort: "asc", valuesLookup: true};
   const FAILED_MARKER_GAP = 0.4;
   const OFFSET_STEP = 0.14;
@@ -64,16 +65,19 @@ window.sklbenchSpeedupCore = function (config) {
     return times;
   };
 
-  function methodResults(entries, method, preprocessing) {
+  function plottedResults(entries, preprocessing) {
     return entries
-      .filter((entry) => entry.methods[method])
-      .map((entry) => ({
-        entry,
-        method,
-        times: entryTimes(entry, method, preprocessing),
-        hover: entry.methods[method].hover,
-        binned: entry.methods[method].binned,
-      }));
+      .filter((entry) => entry.methods[plottedMethod(entry)])
+      .map((entry) => {
+        const method = plottedMethod(entry);
+        return {
+          entry,
+          method,
+          times: entryTimes(entry, method, preprocessing),
+          hover: entry.methods[method].hover,
+          binned: entry.methods[method].binned,
+        };
+      });
   }
 
   function appendIterationsWarning(base, candidate, warnings) {
@@ -161,7 +165,7 @@ window.sklbenchSpeedupCore = function (config) {
   // Match.metrics_differences. A bigger forest scores differently, so metrics
   // aren't compared across forest sizes.
   function metricsDifferences(base, candidate) {
-    if (base.method !== "fit" || base.entry.nEstimators !== candidate.entry.nEstimators) {
+    if (base.entry.nEstimators !== candidate.entry.nEstimators) {
       return [];
     }
     const differences = [];
@@ -358,6 +362,12 @@ window.sklbenchSpeedupCore = function (config) {
     const hgbFirst = (estimator) => (estimator.startsWith("HistGradientBoosting") ? 0 : 1);
     const estimators = unique(allItems.map((item) => item.estimator))
       .sort((a, b) => hgbFirst(a) - hgbFirst(b) || compareStrings(a, b));
+    const methodOf = new Map(matches.map((match) => [match.candidate.entry.estimator, match.candidate.method]));
+    const mixesMethods = unique([...methodOf.values()]).length > 1;
+    const tickLabel = (estimator) => {
+      const name = config.estimatorAbbreviations.reduce((text, [full, short]) => text.replace(full, short), estimator);
+      return mixesMethods && methodOf.has(estimator) ? `${name}<br>(${methodOf.get(estimator)})` : name;
+    };
     const positions = new Map(estimators.map((estimator, index) => [estimator, index]));
     const columns = sortVariants(unique(allItems.map((item) => item.column)));
     const center = (columns.length - 1) / 2;
@@ -424,9 +434,7 @@ window.sklbenchSpeedupCore = function (config) {
       xaxis: {
         tickmode: "array",
         tickvals: estimators.map((_, index) => index),
-        ticktext: estimators.map((estimator) =>
-          config.estimatorAbbreviations.reduce((name, [full, short]) => name.replace(full, short), estimator)
-        ),
+        ticktext: estimators.map(tickLabel),
         range: [-0.5, estimators.length - 0.5],
       },
       yaxis: {
@@ -504,22 +512,29 @@ window.sklbenchSpeedupCore = function (config) {
       row.is_baseline = true;
     }
     addScores(row, result.entry, base ? base.entry : null);
-    const method = result.method;
-    if (method === "fit") {
-      row.n_samples = result.entry.methods.fit.samples;
-      row.n_features = result.entry.methods.fit.features;
+    const entryMethods = result.entry.methods;
+    if (entryMethods.fit) {
+      row.n_samples = entryMethods.fit.samples;
+      row.n_features = entryMethods.fit.features;
       const nIter = formatNIter(result.entry, base ? base.entry : null);
       if (nIter !== undefined) {
         row.n_iter = nIter;
       }
     }
-    row[`${method}_time`] = median(result.times);
-    row[`${method}_speedup`] = base ? median(base.times) / median(result.times) : null;
-    const interval = base && base !== result ? speedupInterval(base, result) : null;
-    if (interval) {
-      row[`${method}_speedup_low`] = interval[0];
-      row[`${method}_speedup_high`] = interval[1];
-    }
+    // The plotted method, and the others the entry has.
+    const timesOf = (side, method) =>
+      method === side.method ? side.times : (side.entry.methods[method] || {}).times;
+    Object.keys(entryMethods).forEach((method) => {
+      const times = timesOf(result, method);
+      const baseTimes = base ? timesOf(base, method) : undefined;
+      row[`${method}_time`] = median(times);
+      row[`${method}_speedup`] = baseTimes ? median(baseTimes) / median(times) : null;
+      const interval = baseTimes && base !== result ? speedupInterval({times: baseTimes}, {times}) : null;
+      if (interval) {
+        row[`${method}_speedup_low`] = interval[0];
+        row[`${method}_speedup_high`] = interval[1];
+      }
+    });
   }
 
   function addGroupRanks(rows) {
@@ -692,8 +707,8 @@ window.sklbenchSpeedupCore = function (config) {
 
   // --- Grid of plots. ---
 
-  const cellTitle = (category, method, count) =>
-    `${category} - ${method} time - ${count} ${count === 1 ? "case" : "cases"}`;
+  const cellTitle = (category, methods, count) =>
+    `${category} - ${methods.join(" / ")} time - ${count} ${count === 1 ? "case" : "cases"}`;
 
   function computeGrid(view, preprocessing) {
     const keep = (entry) => !preprocessing || entry.real;
@@ -703,24 +718,23 @@ window.sklbenchSpeedupCore = function (config) {
     if (!baseEntries.length) {
       return {emptyMessage: `No ${view.baselineLabel} baseline results for ${view.emptyScope}.`};
     }
-    const baseByMethod = Object.fromEntries(METHODS.map((m) => [m, methodResults(baseEntries, m, preprocessing)]));
-    const candidateByMethod = Object.fromEntries(METHODS.map((m) => [m, methodResults(candidateEntries, m, preprocessing)]));
     const baseIsCuml = baseEntries.some((entry) => entry.cumlRf);
     const failedCandidates = failed.filter(
       (entry) => !view.isBaseline(entry) && !(baseIsCuml && entry.sklearnexTree && !entry.binned)
     );
 
     const rows = CATEGORIES.map((category) => {
-      const inCategory = (result) => result.entry.category === category;
-      const categoryFailed = failed.filter((entry) => entry.category === category);
-      const plotFailed = failedCandidates.filter((entry) => entry.category === category);
+      const inCategory = (entry) => entry.category === category;
+      const categoryFailed = failed.filter(inCategory);
+      const plotFailed = failedCandidates.filter(inCategory);
       const allMatches = [];
-      const cells = METHODS.map((method) => {
-        const base = baseByMethod[method].filter(inCategory);
-        if (!base.length) {
-          return {method, empty: true};
+      const baseResults = plottedResults(baseEntries.filter(inCategory), preprocessing);
+      const candidateResults = plottedResults(candidateEntries.filter(inCategory), preprocessing);
+      const computeCell = () => {
+        if (!baseResults.length) {
+          return {empty: true};
         }
-        const matches = findMatches(base, candidateByMethod[method].filter(inCategory));
+        const matches = findMatches(baseResults, candidateResults);
         matches.forEach((match) => {
           // Two libraries that both bin raise no warning, but the points are still binned.
           const bothBinned =
@@ -730,12 +744,13 @@ window.sklbenchSpeedupCore = function (config) {
         allMatches.push(...matches);
         const caseCount = new Set([...matches.map((m) => m.base.entry.id), ...plotFailed.map((e) => e.id)]).size;
         const plot = matches.length || plotFailed.length ? buildPlot(view, matches, plotFailed) : null;
-        return {method, title: cellTitle(category, method, caseCount), plot};
-      });
+        const plotted = matches.length ? matches.map((match) => match.base) : baseResults;
+        const methods = unique(plotted.map((result) => result.method)).sort();
+        return {title: cellTitle(category, methods, caseCount), plot};
+      };
+      const cells = [computeCell()];
 
       // Without this the side that succeeded would vanish along with its failed counterpart.
-      const baseResults = METHODS.flatMap((m) => baseByMethod[m].filter(inCategory));
-      const candidateResults = METHODS.flatMap((m) => candidateByMethod[m].filter(inCategory));
       const unmatchedBase = [];
       const unmatchedCandidate = [];
       categoryFailed.forEach((entry) => {

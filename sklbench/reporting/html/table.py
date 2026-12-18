@@ -676,9 +676,13 @@ def export_columns() -> list[dict]:
     for spec in COLUMNS:
         if isinstance(spec, ColumnGroupSpec):
             columns.append({"group": spec.field_prefix, "allowedKeys": spec.allowed_keys})
-        elif not spec.field.startswith("predict_"):
+        else:
+            # Only the neighbors estimators have predict times on the page.
+            visibility = (
+                ColumnVisibility.IF_ANY if spec.field.startswith("predict_") else spec.visibility
+            )
             columns.append({
-                "visibility": "custom" if spec.custom_show else spec.visibility.value,
+                "visibility": "custom" if spec.custom_show else visibility.value,
                 "column": _spec_column_dict(spec, title=spec.title),
             })
     return columns

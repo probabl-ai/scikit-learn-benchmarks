@@ -73,8 +73,10 @@ ABOUT_HTML = f"""<section class="panel">
       and <dfn>OpenMP</dfn> libraries), and the tabs under "Compared to" describe the other
       softwares. The baseline defaults to stock scikit-learn from <dfn>PyPI</dfn>, and its
       selector changes it.</p>
-      <p>There's one plot per estimator category (linear, tree-based, clustering),
-      each comparing <code><dfn>fit</dfn></code> times. In each plot:</p>
+      <p>There's one plot per estimator category (linear, tree-based, clustering,
+      others), comparing <code><dfn>fit</dfn></code> times. The last one has <b>PCA</b>
+      and <b>KNeighborsClassifier</b>, which is compared on <code>predict</code>
+      instead, as its <code>fit</code> does little. In each plot:</p>
       <ul>
         <li>the x-axis lists the estimators, with one color per software. A software
         keeps its color on every machine and for every baseline;</li>
@@ -214,7 +216,8 @@ ABOUT_HTML = f"""<section class="panel">
       <code>sklearn-torch-cpu</code> and <code>sklearn-torch-gpu</code>.</p>
       <p><b>Random forests</b> and <b>extra trees</b> often have a different forest
       size on each machine: their times are rescaled to the same size, and their
-      metrics aren't compared when the sizes differ. <b>KMeans</b> is capped at 64
+      metrics aren't compared when the sizes differ. <b>KMeans</b>, and <b>DBSCAN</b>
+      and <b>KNeighborsClassifier</b> with brute force, are capped at 64
       threads on machines with more than 64 CPUs, to avoid an
       <a href="https://github.com/OpenMathLib/OpenBLAS/issues/5958">OpenBLAS crash</a>.</p>
     </details>
