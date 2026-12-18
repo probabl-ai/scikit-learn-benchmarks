@@ -1,10 +1,10 @@
 """Fit time vs test score (ROC AUC or R2) Pareto fronts of gradient boosting
-libraries, from `configs/gbdt_pareto.py` and its forced active wait and
-single-thread variants.
+libraries, from `configs/gbdt_pareto.py` and its single-thread variant.
 
-One tab per (machine, OpenMP wait policy), one plot per dataset, one series
-per library. A HistGradientBoosting run from another env than `gbdt` (e.g. a
-`sklearn-dev` branch) is its own series.
+One tab per (machine, build: PyPI or conda-forge), one plot per dataset, one
+series per library. A HistGradientBoosting run from another env than the
+`gbdt*` ones (e.g. a `sklearn-dev` branch) is its own series, shown in every
+tab of its machine.
 """
 from html import escape
 from pathlib import Path
@@ -12,8 +12,7 @@ from statistics import mean, median
 
 from dashboards import HARDWARE_NAMES
 from sklbench.reporting.envs import (
-    active_wait_label_suffix, has_active_wait, read_env, software_build_name,
-    summarize_software_env,
+    read_env, software_build_name, summarize_software_env,
 )
 from sklbench.reporting.html import (
     BASE_TEMPLATE,
@@ -33,12 +32,10 @@ from sklbench.reporting.matching import (
 TITLE = "Gradient boosting libraries: fit time vs accuracy"
 SOURCE_CONFIGS = [
     "configs/gbdt_pareto.py",
-    "configs/gbdt_pareto_force_active_wait.py",
     "configs/gbdt_pareto_single_thread.py",
 ]
-SOURCE_ENVS = ["gbdt"]
-
-GBDT_ENV = "gbdt"
+SOURCE_ENVS = ["gbdt", "gbdt-cf"]
+GBDT_ENVS = set(SOURCE_ENVS)
 LIBRARY_LABELS = {
     "sklearn": "HistGradientBoosting",
     "xgboost": "XGBoost",
@@ -61,9 +58,6 @@ DATASET_ORDER = [
     "year_prediction_msd",
 ]
 METRICS = {"classification": "ROC AUC", "regression": "R2"}
-# Libraries whose threads don't depend on the OpenMP wait policy: their
-# points are shown in every wait policy tab of their machine.
-NO_OPENMP_LIBRARIES = {"catboost"}
 # Lowest score shown at first, below each plot's best point.
 Y_ZOOM = 0.06
 
@@ -228,24 +222,26 @@ def _case_env(record: BenchmarkRecord) -> dict:
     return record.case.get("env") or {}
 
 
-def _active_wait(record: BenchmarkRecord) -> bool:
-    return has_active_wait(_case_env(record), record.software_hash)
-
-
 def _single_thread(record: BenchmarkRecord) -> bool:
     return _case_env(record).get("OMP_NUM_THREADS") == "1"
 
 
-def _uses_openmp(record: BenchmarkRecord) -> bool:
-    return record.implementation.library not in NO_OPENMP_LIBRARIES
+def _is_gbdt_env(software_hash: str) -> bool:
+    return software_build_name(software_hash) in GBDT_ENVS
+
+
+def _conda_forge(software_hash: str) -> bool:
+    # By the package, not the env name: `gbdt` was the conda-forge env before
+    # it moved to `gbdt-cf`.
+    packages = read_env("software", software_hash).get("pixi_packages", {})
+    return packages.get("scikit-learn", {}).get("kind") == "conda"
 
 
 def _series_label(record: BenchmarkRecord) -> str:
     library = record.implementation.library
     label = LIBRARY_LABELS.get(library, library)
-    build = software_build_name(record.software_hash)
-    if build != GBDT_ENV:
-        label += f" ({build})"
+    if not _is_gbdt_env(record.software_hash):
+        label += f" ({software_build_name(record.software_hash)})"
     return label
 
 
@@ -271,7 +267,6 @@ def _dedup_latest(records: list[BenchmarkRecord]) -> list[BenchmarkRecord]:
             record.implementation.library,
             _dataset(record),
             _hp_setting(record),
-            _active_wait(record),
             _single_thread(record),
         )
         current = latest.get(key)
@@ -351,23 +346,20 @@ def _dataset_cell_html(dataset: str, records: list[BenchmarkRecord], colors: dic
 def _software_tabs_html(tab_records: list[BenchmarkRecord]) -> str:
     cards = []
     for software_hash in sorted({record.software_hash for record in tab_records}):
-        build = software_build_name(software_hash)
-        # The OpenMP summary shows this tab's wait policy override, if any.
         case_env = next(
-            (
-                _case_env(record) for record in tab_records
-                if record.software_hash == software_hash and _uses_openmp(record)
-            ),
-            None,
+            _case_env(record) for record in tab_records if record.software_hash == software_hash
         )
         summary = summarize_software_env(
             read_env("software", software_hash),
             Implementation(library="sklearn", device=None, data_library=None),
             software_hash=software_hash,
             case_env=case_env,
-            extra_packages=["xgboost", "lightgbm", "catboost"] if build == GBDT_ENV else (),
+            extra_packages=["xgboost", "lightgbm", "catboost"] if _is_gbdt_env(software_hash) else (),
         )
-        summary["name"] = build
+        summary["name"] = (
+            ("conda-forge" if _conda_forge(software_hash) else "PyPI")
+            if _is_gbdt_env(software_hash) else software_build_name(software_hash)
+        )
         cards.append(SOFTWARE_TEMPLATE.render(**summary))
     return render_software_tabs(cards)
 
@@ -443,25 +435,24 @@ def generate(output_dir: Path) -> None:
             if matches_source_configs(record.case, SOURCE_CONFIGS)
         ]
     )
-    # (machine, single thread, wait policy). The wait policy doesn't matter
-    # with a single thread.
+    # (machine, single thread, conda-forge build)
     def tab_key(record):
-        single = _single_thread(record)
-        return record.hardware_hash, single, None if single else _active_wait(record)
+        return record.hardware_hash, _single_thread(record), _conda_forge(record.software_hash)
 
     tabs: dict[tuple, list[BenchmarkRecord]] = {}
     for record in records:
-        if _uses_openmp(record):
+        if _is_gbdt_env(record.software_hash):
             tabs.setdefault(tab_key(record), []).append(record)
     for record in records:
-        if not _uses_openmp(record):
+        if not _is_gbdt_env(record.software_hash):
             hardware_hash, single, _ = tab_key(record)
             keys = [key for key in tabs if key[:2] == (hardware_hash, single)]
             for key in keys or [tab_key(record)]:
                 tabs.setdefault(key, []).append(record)
 
-    def tab_label(hardware_hash, single, active_wait):
-        suffix = " (1 thread)" if single else active_wait_label_suffix(active_wait)
+    def tab_label(hardware_hash, single, conda_forge):
+        details = [name for name, on in (("1 thread", single), ("conda-forge", conda_forge)) if on]
+        suffix = f" ({', '.join(details)})" if details else ""
         return HARDWARE_NAMES.get(hardware_hash, hardware_hash) + suffix
 
     colors = _series_colors({_series_label(record) for record in records})
@@ -469,7 +460,7 @@ def generate(output_dir: Path) -> None:
         (tab_label(*key), render_tab_page(tab_records, colors))
         for key, tab_records in sorted(
             tabs.items(),
-            key=lambda item: (_hardware_sort_index(item[0][0]), item[0][1], not item[0][2]),
+            key=lambda item: (_hardware_sort_index(item[0][0]), item[0][1], item[0][2]),
         )
     ]
     html = BASE_TEMPLATE.render(
