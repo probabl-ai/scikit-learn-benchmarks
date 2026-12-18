@@ -24,6 +24,9 @@ HARDWARE_HASH_ALIASES = {
     "4cfda5": "3b5e61",  # same drivers as 876fd3, GPUs listed in another order
     "005ed3": "332097",  # Intel Core Ultra desktop, GPUs listed in another order
     "51bec0": "d189c4",  # NVIDIA L4 VM, driver 595.91 -> 595.112
+    # Xeon server, captured by orchestrators pinned to one core
+    # (gbdt_pareto_single_thread.py), which see 1 physical core.
+    "7e7d2b": "534824",
 }
 METRIC_ABS_TOLERANCE_FLOOR = 0.01
 METRIC_REL_TOLERANCE_FLOOR = 0.01

@@ -8,6 +8,13 @@
   "n_classes": 20,
   "sparse": true
  },
+ "abalone": {
+  "default_split": {
+   "test_size": 0.2,
+   "random_state": 0
+  },
+  "categorical": true
+ },
  "amazon_employee_access": {
   "default_split": {
    "test_size": 0.2,

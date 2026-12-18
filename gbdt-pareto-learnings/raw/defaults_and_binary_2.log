@@ -1,0 +1,54 @@
+# 51 tasks left
+binary fraud seed=1 none test_logloss=0.01416 test_auc=0.81698 n_iter=11 max_abs_leaf=5690.687 fit=2s
+binary fraud seed=0 none test_logloss=0.04008 test_auc=0.75658 n_iter=11 max_abs_leaf=2009.015 fit=2s
+binary fraud seed=4 none test_logloss=0.01888 test_auc=0.84195 n_iter=10 max_abs_leaf=3071.562 fit=3s
+binary fraud seed=2 none test_logloss=0.02998 test_auc=0.70686 n_iter=11 max_abs_leaf=11436.381 fit=3s
+binary fraud seed=3 none test_logloss=0.03101 test_auc=0.73487 n_iter=10 max_abs_leaf=7341.609 fit=3s
+binary fraud seed=0 cap100 test_logloss=0.00359 test_auc=0.95449 n_iter=52 max_abs_leaf=10.000 fit=3s
+binary fraud seed=3 cap100 test_logloss=0.00438 test_auc=0.93197 n_iter=22 max_abs_leaf=10.000 fit=4s
+binary fraud seed=1 cap100 test_logloss=0.00324 test_auc=0.96222 n_iter=50 max_abs_leaf=10.000 fit=4s
+binary fraud seed=4 cap100 test_logloss=0.00439 test_auc=0.96780 n_iter=57 max_abs_leaf=10.000 fit=5s
+binary fraud seed=2 cap100 test_logloss=0.00340 test_auc=0.96166 n_iter=59 max_abs_leaf=10.000 fit=5s
+binary kddcup09_churn seed=0 none test_logloss=0.24910 test_auc=0.67238 n_iter=22 max_abs_leaf=1.106 fit=6s
+binary kddcup09_churn seed=0 cap100 test_logloss=0.24910 test_auc=0.67238 n_iter=22 max_abs_leaf=1.106 fit=4s
+binary kddcup09_churn seed=1 cap100 test_logloss=0.24916 test_auc=0.68499 n_iter=24 max_abs_leaf=0.853 fit=4s
+binary kddcup09_churn seed=1 none test_logloss=0.24916 test_auc=0.68499 n_iter=24 max_abs_leaf=0.853 fit=5s
+WARNING:openml.datasets.functions:Could not download file from https://data.openml.org/datasets/0000/1461/dataset_1461.pq: [Errno 2] No such file or directory: 'data_cache/raw/openml/org/openml/www/datasets/1461/dataset_1461.pq.874b8e0e5d38605db3190ef8534ac3d4.part.minio' -> 'data_cache/raw/openml/org/openml/www/datasets/1461/dataset_1461.pq'
+WARNING:openml.datasets.functions:Failed to download parquet, fallback on ARFF.
+binary kddcup09_churn seed=3 none test_logloss=0.25003 test_auc=0.68220 n_iter=25 max_abs_leaf=0.994 fit=5s
+binary kddcup09_churn seed=3 cap100 test_logloss=0.25003 test_auc=0.68220 n_iter=25 max_abs_leaf=0.994 fit=4s
+binary kddcup09_churn seed=2 none test_logloss=0.25217 test_auc=0.66626 n_iter=29 max_abs_leaf=1.068 fit=5s
+binary bank_marketing seed=2 none test_logloss=0.19076 test_auc=0.93826 n_iter=100 max_abs_leaf=1.836 fit=1s
+binary kddcup09_churn seed=2 cap100 test_logloss=0.25217 test_auc=0.66626 n_iter=29 max_abs_leaf=1.068 fit=5s
+binary kddcup09_churn seed=4 none test_logloss=0.25030 test_auc=0.67586 n_iter=28 max_abs_leaf=0.918 fit=5s
+binary bank_marketing seed=2 cap100 test_logloss=0.19076 test_auc=0.93826 n_iter=100 max_abs_leaf=1.836 fit=1s
+binary kddcup09_churn seed=4 cap100 test_logloss=0.25030 test_auc=0.67586 n_iter=28 max_abs_leaf=0.918 fit=4s
+binary bank_marketing seed=3 none test_logloss=0.19616 test_auc=0.93828 n_iter=80 max_abs_leaf=1.356 fit=1s
+binary bank_marketing seed=3 cap100 test_logloss=0.19616 test_auc=0.93828 n_iter=80 max_abs_leaf=1.356 fit=1s
+binary bank_marketing seed=0 cap100 test_logloss=0.20387 test_auc=0.92931 n_iter=74 max_abs_leaf=2.330 fit=3s
+binary bank_marketing seed=4 none test_logloss=0.19405 test_auc=0.93390 n_iter=72 max_abs_leaf=2.866 fit=1s
+binary bank_marketing seed=4 cap100 test_logloss=0.19405 test_auc=0.93390 n_iter=72 max_abs_leaf=2.866 fit=1s
+binary bank_marketing seed=1 none test_logloss=0.19534 test_auc=0.93508 n_iter=77 max_abs_leaf=2.400 fit=3s
+binary kick seed=0 none test_logloss=0.29499 test_auc=0.76584 n_iter=41 max_abs_leaf=0.766 fit=1s
+binary kick seed=1 none test_logloss=0.29004 test_auc=0.75733 n_iter=45 max_abs_leaf=0.770 fit=1s
+binary bank_marketing seed=1 cap100 test_logloss=0.19534 test_auc=0.93508 n_iter=77 max_abs_leaf=2.400 fit=3s
+binary kick seed=4 none test_logloss=0.29252 test_auc=0.77184 n_iter=43 max_abs_leaf=0.757 fit=1s
+binary kick seed=2 none test_logloss=0.29129 test_auc=0.77185 n_iter=44 max_abs_leaf=0.748 fit=2s
+binary kick seed=0 cap100 test_logloss=0.29499 test_auc=0.76584 n_iter=41 max_abs_leaf=0.766 fit=2s
+binary kick seed=1 cap100 test_logloss=0.29004 test_auc=0.75733 n_iter=45 max_abs_leaf=0.770 fit=2s
+binary amazon_employee_access seed=0 cap100 test_logloss=0.15598 test_auc=0.84682 n_iter=34 max_abs_leaf=1.330 fit=0s
+binary amazon_employee_access seed=0 none test_logloss=0.15598 test_auc=0.84682 n_iter=34 max_abs_leaf=1.330 fit=0s
+binary kick seed=2 cap100 test_logloss=0.29129 test_auc=0.77185 n_iter=44 max_abs_leaf=0.748 fit=2s
+binary kick seed=3 none test_logloss=0.28912 test_auc=0.77267 n_iter=51 max_abs_leaf=0.809 fit=2s
+binary amazon_employee_access seed=1 cap100 test_logloss=0.15097 test_auc=0.85521 n_iter=44 max_abs_leaf=1.428 fit=0s
+binary amazon_employee_access seed=1 none test_logloss=0.15097 test_auc=0.85521 n_iter=44 max_abs_leaf=1.428 fit=1s
+binary amazon_employee_access seed=2 none test_logloss=0.15735 test_auc=0.83576 n_iter=42 max_abs_leaf=1.152 fit=0s
+binary amazon_employee_access seed=2 cap100 test_logloss=0.15735 test_auc=0.83576 n_iter=42 max_abs_leaf=1.152 fit=0s
+binary amazon_employee_access seed=3 cap100 test_logloss=0.17318 test_auc=0.83094 n_iter=43 max_abs_leaf=1.123 fit=0s
+binary kick seed=3 cap100 test_logloss=0.28912 test_auc=0.77267 n_iter=51 max_abs_leaf=0.809 fit=2s
+binary amazon_employee_access seed=3 none test_logloss=0.17318 test_auc=0.83094 n_iter=43 max_abs_leaf=1.123 fit=0s
+binary amazon_employee_access seed=4 none test_logloss=0.15832 test_auc=0.84504 n_iter=45 max_abs_leaf=1.109 fit=0s
+binary amazon_employee_access seed=4 cap100 test_logloss=0.15832 test_auc=0.84504 n_iter=45 max_abs_leaf=1.109 fit=0s
+binary kick seed=4 cap100 test_logloss=0.29252 test_auc=0.77184 n_iter=43 max_abs_leaf=0.757 fit=1s
+shuttle seed=4 catboost test_logloss=0.00069 test_acc=0.99974  fit=18s
+binary bank_marketing seed=0 none test_logloss=0.20387 test_auc=0.92931 n_iter=74 max_abs_leaf=2.330 fit=13s

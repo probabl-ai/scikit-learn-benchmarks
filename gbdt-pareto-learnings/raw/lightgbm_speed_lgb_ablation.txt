@@ -1,0 +1,38 @@
+  kddcup09_churn: num_feature=241
+kddcup09_churn         small_slow default              total   1.48s dataset  0.40s train   1.08s
+kddcup09_churn         small_slow col_wise             total   2.14s dataset  0.45s train   1.69s
+kddcup09_churn         small_slow row_wise             total   1.51s dataset  0.41s train   1.11s
+kddcup09_churn         small_slow no_bundle            total   1.59s dataset  0.41s train   1.19s
+kddcup09_churn         small_slow no_sparse            total   1.54s dataset  0.42s train   1.12s
+kddcup09_churn         small_slow no_bundle_no_sparse  total   1.48s dataset  0.39s train   1.09s
+kddcup09_churn         small_slow plain                total   7.10s dataset  0.39s train   6.71s
+kddcup09_churn         small_slow plain_nofilter       total   7.14s dataset  0.39s train   6.75s
+  ames_housing: num_feature=122
+ames_housing           longer     default              total   0.53s dataset  0.01s train   0.51s
+ames_housing           longer     col_wise             total   0.62s dataset  0.01s train   0.61s
+ames_housing           longer     row_wise             total   0.52s dataset  0.01s train   0.51s
+ames_housing           longer     no_bundle            total   0.52s dataset  0.01s train   0.51s
+ames_housing           longer     no_sparse            total   0.52s dataset  0.01s train   0.50s
+ames_housing           longer     no_bundle_no_sparse  total   0.51s dataset  0.01s train   0.50s
+ames_housing           longer     plain                total   0.67s dataset  0.01s train   0.66s
+ames_housing           longer     plain_nofilter       total   0.70s dataset  0.01s train   0.68s
+  covtype: num_feature=26
+covtype                wide       default              total  11.51s dataset  0.52s train  11.00s
+covtype                wide       col_wise             total  18.04s dataset  0.56s train  17.48s
+covtype                wide       row_wise             total  11.90s dataset  0.53s train  11.37s
+covtype                wide       no_bundle            total  11.45s dataset  0.52s train  10.93s
+covtype                wide       no_sparse            total  11.48s dataset  0.52s train  10.96s
+covtype                wide       no_bundle_no_sparse  total  11.90s dataset  0.52s train  11.38s
+covtype                wide       plain                total  17.51s dataset  0.50s train  17.01s
+covtype                wide       plain_nofilter       total  17.51s dataset  0.52s train  16.99s
+  bank_marketing: num_feature=25
+bank_marketing         longer     default              total   1.08s dataset  0.05s train   1.03s
+bank_marketing         longer     col_wise             total   1.43s dataset  0.05s train   1.38s
+bank_marketing         longer     row_wise             total   1.09s dataset  0.05s train   1.04s
+bank_marketing         longer     no_bundle            total   1.08s dataset  0.04s train   1.04s
+bank_marketing         longer     no_sparse            total   1.03s dataset  0.05s train   0.98s
+bank_marketing         longer     no_bundle_no_sparse  total   1.08s dataset  0.04s train   1.04s
+bank_marketing         longer     plain                total   1.51s dataset  0.05s train   1.46s
+bank_marketing         longer     plain_nofilter       total   1.48s dataset  0.04s train   1.43s
+
+[exited with code 0]

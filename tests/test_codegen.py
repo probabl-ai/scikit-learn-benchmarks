@@ -54,14 +54,23 @@ def _model_keywords(script, estimator):
     }
 
 
-@pytest.mark.parametrize("pixi_env", ["sklearn-pypi", "intel", "skl-nvidia", "cuml"])
-def test_every_estimator_case_gets_a_script_with_its_own_parameters(monkeypatch, pixi_env):
+@pytest.mark.parametrize(
+    "config, pixi_env",
+    [
+        ("configs/all_models.py", "sklearn-pypi"),
+        ("configs/all_models.py", "intel"),
+        ("configs/all_models.py", "skl-nvidia"),
+        ("configs/all_models.py", "cuml"),
+        ("configs/gbdt_pareto.py", "gbdt"),
+    ],
+)
+def test_every_estimator_case_gets_a_script_with_its_own_parameters(monkeypatch, config, pixi_env):
     for name in ("_oneapi_gpu_available", "_nvidia_gpu_available", "_mps_gpu_available"):
         monkeypatch.setattr(f"sklbench.config.utils.{name}", lambda: True)
     monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", pixi_env)
     cases = [
         case
-        for case in load_cases_from_script("configs/all_models.py")
+        for case in load_cases_from_script(config)
         if isinstance(case, EstimatorCase)
     ]
     assert cases
