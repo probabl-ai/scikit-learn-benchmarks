@@ -31,9 +31,8 @@ ENV_SENSITIVE_CONFIGS = {
     Path("configs/hptuning.py"): GENERAL_ENVS,
     # scikit-learn only for now.
     Path("configs/hptuning_all_models.py"): SKLEARN_ENVS,
-    Path("configs/gbdt_pareto.py"): [*SKLEARN_ENVS, "gbdt"],
-    Path("configs/gbdt_pareto_force_active_wait.py"): [*SKLEARN_ENVS, "gbdt"],
-    Path("configs/gbdt_pareto_single_thread.py"): [*SKLEARN_ENVS, "gbdt"],
+    Path("configs/gbdt_pareto.py"): [*SKLEARN_ENVS, "gbdt", "gbdt-cf"],
+    Path("configs/gbdt_pareto_single_thread.py"): [*SKLEARN_ENVS, "gbdt", "gbdt-cf"],
 }
 
 

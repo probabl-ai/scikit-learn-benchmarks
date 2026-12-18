@@ -18,9 +18,10 @@ samples, and CatBoost keeps its default L2 regularization (its scale differs).
 Early stopping is off, so the cost of a setting doesn't depend on the
 library's stopping rule.
 
-In the `gbdt` env, every library runs. In the other scikit-learn envs
-(`sklearn-dev`, `sklearn-pypi`, ...), only HistGradientBoosting runs, to
-place a scikit-learn branch or build on the same fronts.
+In the `gbdt` (PyPI) and `gbdt-cf` (conda-forge) envs, every library runs.
+In the other scikit-learn envs (`sklearn-dev`, `sklearn-pypi`, ...), only
+HistGradientBoosting runs, to place a scikit-learn branch or build on the
+same fronts.
 
 Every library uses all physical cores (the default of scikit-learn and
 LightGBM, set by the runner's wrappers for XGBoost and CatBoost).
