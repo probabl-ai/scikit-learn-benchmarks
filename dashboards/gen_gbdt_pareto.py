@@ -71,7 +71,7 @@ ABOUT_HTML = """<section class="panel">
   resulting trade-off between fit time and accuracy.</p>
   <details class="about-section">
     <summary>How to read</summary>
-    <p>There is one tab per machine and <dfn>OpenMP</dfn> wait policy, and one
+    <p>There is one tab per machine and build (PyPI or conda-forge), and one
     plot per dataset. The x-axis is
     the median <code><dfn>fit</dfn></code> time over the repeats (log scale),
     the y-axis is the mean test score: <dfn>ROC AUC</dfn> for classification,
@@ -99,15 +99,27 @@ ABOUT_HTML = """<section class="panel">
     preprocessing, <b>XGBoost</b> is still less accurate on kddcup09_churn and
     amazon_employee_access: its native splits on the capped columns still
     overfit, and a larger minimum hessian sum per leaf doesn't fix it.</p>
-    <p>All libraries come from <dfn>conda-forge</dfn>, except CatBoost (from
-    <dfn>PyPI</dfn>). HistGradientBoosting, XGBoost and LightGBM share the
-    same <dfn>OpenMP runtime</dfn>. Whether it uses <dfn>active wait</dfn> by
-    default depends on the machine: not on the laptops and the desktop (the
-    tabs marked "no active wait"), but yes on the servers. The other tab of
-    these machines forces active wait with environment variables (<code>GOMP_SPINCOUNT=300000</code>,
-    <code>KMP_BLOCKTIME=200ms</code>). The OpenMP section of each tab shows the
-    setting. CatBoost uses its own thread pool, so its points are the same in
-    both of a machine's multithreaded tabs.</p>
+    <p>The default tabs use the <dfn>PyPI</dfn> wheels of every library, as
+    <code>pip install</code> gives them. The tabs marked "conda-forge" use the
+    <dfn>conda-forge</dfn> builds of scikit-learn, XGBoost and LightGBM
+    (CatBoost comes from PyPI in both). The builds differ mostly in their
+    <dfn>OpenMP runtime</dfn>, and in whether its idle threads keep spinning
+    between parallel regions (<dfn>active wait</dfn>) or sleep:</p>
+    <ul>
+      <li>The conda-forge libraries share one recent runtime. It spins on the
+      servers, but not on the CPUs with performance and efficiency cores: the
+      Intel laptop, the Intel desktop and the Apple M2.</li>
+      <li>The scikit-learn and XGBoost wheels each bundle their own runtime,
+      which spins on every machine. The LightGBM wheel uses the runtime it
+      finds, here the recent one of the environment, so it doesn't spin on the
+      CPUs with efficiency cores.</li>
+      <li>On macOS, the XGBoost and LightGBM wheels need an OpenMP runtime
+      installed separately (Homebrew's <code>libomp</code> in their install
+      guides). Here they use conda-forge's <code>llvm-openmp</code>, the same
+      runtime.</li>
+    </ul>
+    <p>The OpenMP section of each tab shows scikit-learn's runtime. CatBoost
+    uses its own thread pool.</p>
     <p>The tabs marked "1 thread" run every library on a single
     <dfn>thread</dfn>, to compare serial speed: a hyperparameter search
     parallelizes over its <dfn>candidates</dfn>, so each fit runs on one core.
@@ -123,38 +135,43 @@ ABOUT_HTML = """<section class="panel">
       within ~0.015 of each other on every dataset, except for <b>XGBoost</b>
       on amazon_employee_access and kddcup09_churn (~0.04 lower) and
       <b>CatBoost</b> on covtype (~0.02 lower).</li>
-      <li>Without <dfn>active wait</dfn> (the default on the laptops and the
-      desktop), <b>HistGradientBoosting</b> is the fastest of the OpenMP
-      libraries on the Intel machines: <b>LightGBM</b> is ~1.2x to 10x slower
-      on 10 to 12 of the 13 datasets, and <b>XGBoost</b> ~1.1x to 14x slower
-      on all of them. On letters on the Intel laptop, the 8 settings take
-      54 s for <b>HistGradientBoosting</b>, 336 s for <b>LightGBM</b> and
-      544 s for <b>XGBoost</b>. On the Apple M2, <b>LightGBM</b> is up to
-      ~2x faster on the 7 largest datasets, and ~1.2x to 3.6x slower on the 6
-      others.</li>
-      <li>Forcing active wait makes <b>XGBoost</b> and <b>LightGBM</b> up to
-      ~11x faster, mostly on the smaller datasets and letters, but
-      <b>HistGradientBoosting</b> at most ~2.3x: since scikit-learn 1.10, it
-      depends much less on the wait policy.</li>
-      <li>With active wait, <b>LightGBM</b> is ~1.1x to 2.6x faster than
-      <b>HistGradientBoosting</b> on at least 10 of the 13 datasets on the
-      desktop, the Apple M2 and the Graviton server. On the Intel laptop, it
-      is ~1.1x to 1.5x faster on 6 datasets and ~1.3x to 2.5x slower on 5. On
-      the 172-core Xeon server, <b>HistGradientBoosting</b> is the fastest on
-      12 of the 13 datasets: <b>LightGBM</b> is ~1.3x to 4.6x slower and
-      <b>XGBoost</b> ~1.4x to 9x slower. Only susy is faster with both.</li>
+      <li>On the Intel laptop and desktop, <b>XGBoost</b> is within ~0.7x to
+      2x of <b>HistGradientBoosting</b>, while <b>LightGBM</b> is ~1.4x to 8x
+      slower on 12 or 13 of the 13 datasets: its wheel's runtime doesn't spin
+      there. On letters on the Intel laptop, the 8 settings take 41 s for
+      <b>HistGradientBoosting</b>, 49 s for <b>XGBoost</b> and 340 s for
+      <b>LightGBM</b>.</li>
+      <li>On the Graviton server, <b>LightGBM</b> is ~1.05x to 1.9x faster
+      than <b>HistGradientBoosting</b> on all 13 datasets. <b>XGBoost</b> is
+      ~1.7x to 14x slower on 12 of them, because of the runtime bundled in its
+      Linux ARM wheel: its conda-forge build is ~1.6x to 11x faster.</li>
+      <li>On the Apple M2, <b>LightGBM</b> is up to ~1.9x faster than
+      <b>HistGradientBoosting</b> on the 7 largest datasets, and as fast to ~3x
+      slower on the 6 others.</li>
+      <li>On the 172-core Xeon server, <b>HistGradientBoosting</b> is the
+      fastest on 12 of the 13 datasets: <b>LightGBM</b> is ~1.1x to 4.7x
+      slower and <b>XGBoost</b> ~1.2x to 8x slower. Only susy is faster with
+      both.</li>
+      <li>From conda-forge instead of PyPI, <b>HistGradientBoosting</b> is
+      ~1.2x to 2.2x slower on most datasets on the Intel laptop and desktop,
+      where its runtime no longer spins, and <b>XGBoost</b> ~2x to 10x slower.
+      On the Apple M2, it's the opposite for <b>HistGradientBoosting</b>: the
+      wheel's runtime spins and makes it up to ~2x slower than the
+      conda-forge build (letters, california_housing,
+      amazon_employee_access). <b>LightGBM</b> and <b>CatBoost</b> stay
+      within ~20%.</li>
       <li>On a single <dfn>thread</dfn> (the "1 thread" tab),
-      <b>LightGBM</b> is ~1.1x to 3x faster than
-      <b>HistGradientBoosting</b> on 10 of the 13 datasets, and ~1.3x
+      <b>LightGBM</b> is ~1.1x to 2.8x faster than
+      <b>HistGradientBoosting</b> on 10 of the 13 datasets, and ~1.1x to 1.2x
       slower on fraud and year_prediction_msd. <b>XGBoost</b> is within
-      ~1.5x of <b>HistGradientBoosting</b> either way. Using all 172 cores of the
-      Xeon server instead makes <b>XGBoost</b> and <b>LightGBM</b> ~4.5x to
-      25x slower on the 6 datasets under 50k samples, and
-      <b>HistGradientBoosting</b> up to ~2.5x slower. The largest datasets,
-      susy and year_prediction_msd, get ~4x to 8x faster.</li>
-      <li><b>CatBoost</b> doesn't use OpenMP. It is ~1.2x to 9x slower than
+      ~1.6x of <b>HistGradientBoosting</b> either way. Using all 172 cores of
+      the Xeon server instead makes <b>XGBoost</b> and <b>LightGBM</b> ~4.5x to
+      27x slower on the 6 datasets with fewer than 40k training samples, and
+      <b>HistGradientBoosting</b> up to ~2x slower. The largest datasets,
+      susy and year_prediction_msd, get ~4x to 7x faster.</li>
+      <li><b>CatBoost</b> is ~1.2x to 10x slower than
       <b>HistGradientBoosting</b> on every machine, except on letters, where
-      it is up to ~4.5x faster (as fast on a single thread). It has the best
+      it is ~1.5x to 4.5x faster (as fast on a single thread). It has the best
       test scores on amazon_employee_access, kick and fraud, by ~0.005 to
       0.006.</li>
     </ul>
@@ -233,8 +250,10 @@ def _is_gbdt_env(software_hash: str) -> bool:
 def _conda_forge(software_hash: str) -> bool:
     # By the package, not the env name: `gbdt` was the conda-forge env before
     # it moved to `gbdt-cf`.
+    # PyPI packages are keyed by their normalized wheel name.
     packages = read_env("software", software_hash).get("pixi_packages", {})
-    return packages.get("scikit-learn", {}).get("kind") == "conda"
+    sklearn = packages.get("scikit-learn") or packages.get("scikit_learn") or {}
+    return sklearn.get("kind") == "conda"
 
 
 def _series_label(record: BenchmarkRecord) -> str:

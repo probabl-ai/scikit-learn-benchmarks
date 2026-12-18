@@ -34,21 +34,32 @@ rerun of 10-10, which was under `benchlock all`.
 
 ## Software
 
-- `gbdt` pixi env: Python 3.14, conda-forge scikit-learn 1.10.0 (includes scikit-learn#34935),
-  xgboost 3.4.2 and lightgbm 4.7.0 (`cpu_*` builds, so they link the env's libgomp, like
-  sklearn), catboost 1.2.10 from PyPI (no Python 3.14 build on conda-forge). CatBoost uses its
-  own thread pool, not OpenMP. Also solved for linux-aarch64 (Graviton).
-- 2026-12-17: every result was rerun on 1.10.0 and the older ones (1.9.1, "HGB (PR)" built from
-  `sklearn-dev@cakedev0:hgb/active_wait` at `fdf91f5ef7`, the Apple M4) were removed. Machines:
-  intel-laptop, intel-gamer-gpu and mac-m2 (both wait policies), graviton-big and the GNR
-  (default, i.e. active wait), and the GNR single thread.
+- `gbdt` pixi env (default since 2026-12-18): Python 3.14 and PyPI wheels only, scikit-learn
+  1.10.0 (includes scikit-learn#34935), xgboost 3.4.1, lightgbm 4.7.0, catboost 1.2.10. The
+  sklearn and xgboost Linux wheels bundle an old libgomp that always spins; the lightgbm wheel
+  loads the env's libgomp 16 (passive on hybrid CPUs). On macOS, the xgboost and lightgbm wheels
+  need Homebrew's libomp, which mac-m2 can't install (Homebrew belongs to another account): the
+  env adds conda-forge `llvm-openmp` on osx-arm64, which they find through Python's rpath.
+- `gbdt-cf` pixi env: the same with conda-forge scikit-learn, xgboost 3.4.2 and lightgbm 4.7.0
+  (`cpu_*` builds, sharing the env's libgomp/libomp), catboost from PyPI. Its results were run
+  under the env's previous name, `gbdt`, so the dashboard tells the builds apart by the
+  scikit-learn package kind, not the env name. CatBoost uses its own thread pool, not OpenMP.
+- 2026-12-17: every conda-forge result was rerun on 1.10.0 and the older ones (1.9.1, "HGB (PR)",
+  the Apple M4) were removed. 2026-12-18: the PyPI runs on the 5 machines and the GNR single
+  thread; the forced active wait and conda-forge single-thread results were removed. The M2 ran
+  part of the PyPI CatBoost cases on battery (Low Power Mode off), ~3-8% slower than conda-forge.
+- Wheel runtimes measured on 2026-12-18 (probes, not in the repo): on graviton-big, the libgomp
+  bundled in the xgboost aarch64 wheel makes small fits ~12x slower (1.4 s vs 0.11 s for 100
+  trees on 4000 x 8); copying conda-forge's libgomp over it gives 0.13 s. On mac-m2, the libomp
+  bundled in the sklearn wheel spins (KMP_BLOCKTIME 200 ms) and HGB on 16k x 16 with 26 classes
+  takes 4.4-4.7 s, vs 2.5 s with KMP_BLOCKTIME=0 or with conda-forge's llvm-openmp 23.
 - Hardware hashes: `534824` (GNR), `7e7d2b` (GNR seen by a process pinned to 1 core, aliased
   to `534824` in `HARDWARE_HASH_ALIASES`).
 
 ## What is in the repo (PR #141)
 
-- `configs/gbdt_pareto.py` (8 classification and 5 regression datasets), its
-  `_force_active_wait` variant, and `configs/gbdt_pareto_single_thread.py` (sharded with
+- `configs/gbdt_pareto.py` (8 classification and 5 regression datasets) and
+  `configs/gbdt_pareto_single_thread.py` (sharded with
   `GBDT_PARETO_SHARD=i/n`). The regression datasets used to be in separate
   `gbdt_pareto_regression*.py` configs, so scripts written before the merge loaded both.
 - 8 hyperparameter settings matched across libraries, from 10 stumps to 500 trees of 63 leaves,
