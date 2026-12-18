@@ -332,6 +332,11 @@ xgboost = "*"
 lightgbm = "*"
 catboost = "*"
 
+[feature.gbdt.target.osx-arm64.dependencies]
+# Stands in for Homebrew's libomp (not installable on mac-m2): the XGBoost and
+# LightGBM wheels also look for libomp.dylib in the env's lib/.
+llvm-openmp = "*"
+
 [feature.gbdt-cf]
 platforms = ["linux-64", "linux-aarch64", "osx-arm64", "win-64"]
 
