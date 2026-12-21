@@ -266,7 +266,9 @@ platforms = ["linux-64-cuda-12-9"]
 
 [feature.cuml.dependencies]
 cuda-version = "12.9.*"
-cuml = "*"
+# KMeans.transform returns squared distances before 26.10, which would break our
+# inertia metric.
+cuml = ">=26.10"
 
 [feature.skl-intel]
 # The XPU torch/triton builds and dpnp's oneAPI stack are Linux-only.

@@ -71,17 +71,9 @@ def get_subset_metrics_of_estimator(
             metrics["explained variance ratio"] = float(ratios.sum())
     elif task == "clustering":
         if hasattr(estimator_instance, "inertia_"):
-            # Distances to the nearest center from KMeans.transform.
-            # cuML returns squared distances (cuVS L2Expanded); sklearn returns
-            # Euclidean distances, which we square to match inertia_.
+            # cuML's transform returns squared distances before 26.10.
             nearest = convert_to_numpy(estimator_instance.transform(x)).min(axis=1)
-            cuml = any(
-                cls.__module__.split(".", 1)[0] == "cuml"
-                for cls in type(estimator_instance).mro()
-            )
-            metrics.update(
-                {"inertia": float(nearest.sum() if cuml else np.square(nearest).sum())}
-            )
+            metrics["inertia"] = float(np.square(nearest).sum())
         if hasattr(estimator_instance, "predict"):
             y_pred = convert_to_numpy(estimator_instance.predict(x))
             metrics.update(
