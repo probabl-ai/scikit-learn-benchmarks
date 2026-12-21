@@ -259,6 +259,21 @@ def _encoded_features(monkeypatch, tmp_path, kind, preprocessing_kwargs, search)
     return _subsets(monkeypatch, tmp_path, case, **_dataset_facts(case.data))[0]
 
 
+def test_standard_preprocessing_scales_with_the_training_set(monkeypatch, tmp_path):
+    x = pd.DataFrame(np.random.default_rng(0).normal(size=(300, 2)) * [1, 1000] + [5, 0], columns=["a", "b"])
+    split = {"test_size": 0.25, "shuffle": False}
+    _register_dataset(monkeypatch, tmp_path, "numbers", x, np.zeros(300), default_split=split)
+    case = _case()
+    case.data = Data(dataset="numbers", preprocessing_kind="standard", dtype="float32")
+    x_train, x_test, _ = _subsets(monkeypatch, tmp_path, case, **_dataset_facts(case.data))
+
+    raw_train, raw_test = x.to_numpy()[:225], x.to_numpy()[225:]
+    assert x_train.dtype == x_test.dtype == np.float32
+    np.testing.assert_allclose(x_train.mean(axis=0), 0, atol=1e-5)
+    np.testing.assert_allclose(x_train.std(axis=0), 1, rtol=1e-5)
+    np.testing.assert_allclose(x_test, (raw_test - raw_train.mean(axis=0)) / raw_train.std(axis=0), rtol=1e-4, atol=1e-5)
+
+
 @pytest.mark.parametrize("search", [False, True])
 def test_trees_and_linear_encoders_give_numbers(monkeypatch, tmp_path, mixed_dataset, search):
     trees = _encoded_features(monkeypatch, tmp_path, "trees", None, search)
