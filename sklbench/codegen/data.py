@@ -184,6 +184,14 @@ def _inlined(conversions: dict[str, Conversion]) -> list[str]:
     return [*comments, *statements]
 
 
+def _wait_for_copies(implementation) -> list[str]:
+    """`cupy.array` returns before the data is on the GPU: without this, the end of
+    the copy would count in the fit time."""
+    if implementation.data_library == "cupy":
+        return ["cupy.cuda.get_current_stream().synchronize()"]
+    return []
+
+
 def _describe_kwargs(n_classes, x: Conversion) -> dict:
     kwargs = {} if n_classes is None else {"n_classes": n_classes}
     return kwargs | x.describe_kwargs
@@ -212,7 +220,8 @@ def synthetic_data_code(data, implementation, facts) -> DataCode:
     )
     return DataCode(
         functions=[],
-        preprocess=_inlined({"X_train": x, "X_test": x, "y_train": y, "y_test": y}),
+        preprocess=_inlined({"X_train": x, "X_test": x, "y_train": y, "y_test": y})
+        + _wait_for_copies(implementation),
         imports={},
         modules=x.modules | y.modules,
         describe_kwargs=_describe_kwargs(n_classes, x),
@@ -459,7 +468,7 @@ def real_data_code(data, implementation, task: str, facts: dict) -> DataCode:
             modules.add("numpy as np")
     else:
         body += nystroem + convert_x
-    body += _inlined({"y_train": y, "y_test": y})
+    body += _inlined({"y_train": y, "y_test": y}) + _wait_for_copies(implementation)
     if body:
         body, returns = [f"{subsets} = {split}", *body], subsets
     else:
