@@ -69,11 +69,6 @@ def filter_unsupported_cases(cases):
             supported_solvers = ('auto',) if is_sklearnex else ('auto', 'svd')
             if solver not in supported_solvers:
                 continue
-            if case.data.order == "F" and is_sklearnex:
-                # supported but way too slow:
-                # https://github.com/uxlfoundation/scikit-learn-intelex/issues/3235
-                # TODO: remove this if once the fix is released
-                continue
         else:
             continue
 
