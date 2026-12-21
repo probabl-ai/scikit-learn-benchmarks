@@ -4,7 +4,7 @@ two implementations are flagged as not equivalent on the dashboards."""
 import numpy as np
 import pytest
 
-from sklbench_script_lib.metrics import get_subset_metrics_of_estimator
+from sklbench_script_lib.metrics import get_subset_metrics_of_estimator, sampled_labels
 
 
 class Classifier:
@@ -60,14 +60,15 @@ def test_regression_metrics():
 
 
 def test_clustering_metrics():
-    y = np.arange(200) % 2
-
-    perfect = get_subset_metrics_of_estimator("clustering", "inference", Clusterer(1 - y), (X, y))
+    clusters = np.arange(200) % 2
+    separated = X + 100 * clusters[:, None]
     independent = np.arange(200) % 4 // 2
-    useless = get_subset_metrics_of_estimator("clustering", "inference", Clusterer(independent), (X, y))
 
-    assert perfect["homogeneity"] == pytest.approx(1)
-    assert useless["homogeneity"] < 0.01
+    perfect = get_subset_metrics_of_estimator("clustering", "inference", Clusterer(clusters), (separated, clusters))
+    useless = get_subset_metrics_of_estimator("clustering", "inference", Clusterer(independent), (separated, clusters))
+
+    # Lower is better.
+    assert perfect["Davies-Bouldin score"] < 0.1 < useless["Davies-Bouldin score"]
 
 
 def test_clustering_metrics_without_predict():
@@ -77,6 +78,28 @@ def test_clustering_metrics_without_predict():
     metrics = get_subset_metrics_of_estimator("clustering", "training", LabelsOnly(), (X[:8], np.zeros(8)))
     assert metrics == {"n_clusters": 3, "noise ratio": 0.25}
     assert get_subset_metrics_of_estimator("clustering", "inference", LabelsOnly(), (X[:8], np.zeros(8))) == {}
+
+
+def test_sampled_labels_are_those_of_the_same_rows():
+    class LabelsOnly:
+        def __init__(self, labels):
+            self.labels_ = labels
+
+    labels = np.random.default_rng(0).integers(-1, 50, size=10_000)
+    sample = np.array(sampled_labels(LabelsOnly(labels)).split(), dtype=int)
+    # Another implementation finds the same clusters, numbered differently.
+    renumbered = np.array(sampled_labels(LabelsOnly(labels + 100)).split(), dtype=int)
+
+    assert 1000 <= len(sample) < len(labels)
+    assert set(sample) == set(labels)
+    np.testing.assert_array_equal(renumbered, sample + 100)
+
+
+def test_kmeans_labels_are_not_sampled():
+    class KMeans(Clusterer):
+        labels_ = np.array([0, 1])
+
+    assert sampled_labels(KMeans(None)) is None
 
 
 def test_pca_metrics_are_the_kept_variance():

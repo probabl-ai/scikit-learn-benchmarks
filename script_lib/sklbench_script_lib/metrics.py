@@ -2,14 +2,14 @@ import numpy as np
 import scipy.sparse as sp
 from sklearn.metrics import (
     brier_score_loss,
-    completeness_score,
     davies_bouldin_score,
-    homogeneity_score,
     log_loss,
     mean_squared_error,
     r2_score,
     roc_auc_score,
 )
+
+N_SAMPLED_LABELS = 2000
 
 
 def get_subset_metrics_of_estimator(
@@ -75,19 +75,13 @@ def get_subset_metrics_of_estimator(
             nearest = convert_to_numpy(estimator_instance.transform(x)).min(axis=1)
             metrics["inertia"] = float(np.square(nearest).sum())
         if hasattr(estimator_instance, "predict"):
-            y_pred = convert_to_numpy(estimator_instance.predict(x))
-            metrics.update(
-                {
-                    "homogeneity": float(homogeneity_score(y_compat, y_pred)),
-                    "completeness": float(completeness_score(y_compat, y_pred)),
-                }
-            )
             # Davies-Bouldin needs dense X, too big to build for sparse text data.
             if not sp.issparse(x_compat):
+                y_pred = convert_to_numpy(estimator_instance.predict(x))
                 metrics["Davies-Bouldin score"] = float(davies_bouldin_score(x_compat, y_pred))
         elif stage == "training" and hasattr(estimator_instance, "labels_"):
-            # No predict (DBSCAN, HDBSCAN): describe the labels of the training set, to
-            # check that two implementations found a similar clustering.
+            # No predict (DBSCAN, HDBSCAN): describe the labels of the training set. The
+            # dashboards also compare them between implementations, see `sampled_labels`.
             labels = convert_to_numpy(estimator_instance.labels_)
             metrics.update(
                 {
@@ -130,6 +124,22 @@ def get_subset_metrics_of_estimator(
     ):
         metrics.update({"support vectors": len(estimator_instance.support_vectors_)})
     return metrics
+
+
+def sampled_labels(estimator) -> str | None:
+    """Space-separated labels of a fixed random sample of the training set, for the
+    dashboards to compute the adjusted Rand index between two implementations: a
+    given repeat fits the same rows in all of them.
+
+    `None` for the estimators with a `predict`, like KMeans: two seeds find clusters
+    that differ a lot with the same inertia, so their labels say little."""
+    if hasattr(estimator, "predict") or not hasattr(estimator, "labels_"):
+        return None
+    labels = convert_to_numpy(estimator.labels_)
+    if len(labels) > N_SAMPLED_LABELS:
+        # The stream of `RandomState` is the same in all numpy versions.
+        labels = labels[np.random.RandomState(0).choice(len(labels), N_SAMPLED_LABELS, replace=False)]
+    return " ".join(str(int(label)) for label in labels)
 
 
 def convert_to_numpy(a, dp_compat=False) -> np.ndarray:

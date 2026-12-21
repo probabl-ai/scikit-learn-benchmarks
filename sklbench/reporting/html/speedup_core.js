@@ -162,6 +162,35 @@ window.sklbenchSpeedupCore = function (config) {
     return null;
   }
 
+  // Same as scikit-learn's adjusted_rand_score, on space-separated labels.
+  function adjustedRandIndex(baseText, text) {
+    const baseLabels = baseText.split(" ");
+    const labels = text.split(" ");
+    const pairs = (keys) => {
+      const counts = new Map();
+      keys.forEach((key) => counts.set(key, (counts.get(key) || 0) + 1));
+      return Array.from(counts.values()).reduce((total, count) => total + (count * (count - 1)) / 2, 0);
+    };
+    const inBoth = pairs(labels.map((label, index) => `${baseLabels[index]} ${label}`));
+    const inBase = pairs(baseLabels);
+    const inOther = pairs(labels);
+    const expected = (inBase * inOther) / ((labels.length * (labels.length - 1)) / 2);
+    const highest = (inBase + inOther) / 2;
+    // Both have a single cluster, or only clusters of one sample.
+    return highest === expected ? 1 : (inBoth - expected) / (highest - expected);
+  }
+
+  // mean_ari in matching.py: undefined when either side has no labels.
+  function meanAri(baseEntry, entry) {
+    const baseSamples = baseEntry.sampledLabels || [];
+    const samples = entry.sampledLabels || [];
+    const count = Math.min(baseSamples.length, samples.length);
+    if (!count) {
+      return undefined;
+    }
+    return mean(samples.slice(0, count).map((labels, index) => adjustedRandIndex(baseSamples[index], labels)));
+  }
+
   // Match.metrics_differences. A bigger forest scores differently, so metrics
   // aren't compared across forest sizes.
   function metricsDifferences(base, candidate) {
@@ -193,6 +222,10 @@ window.sklbenchSpeedupCore = function (config) {
         });
       }
     });
+    const ari = meanAri(base.entry, candidate.entry);
+    if (ari < config.minAri[candidate.entry.estimator]) {
+      differences.push({method: "fit", name: "ARI", base: "1", target: shortMetric(ari)});
+    }
     return differences;
   }
 
@@ -500,6 +533,15 @@ window.sklbenchSpeedupCore = function (config) {
         row[`${field}_cmp`] = difference > 0 ? "better" : "worse";
       }
     });
+    if (baseEntry && baseEntry !== entry) {
+      const ari = meanAri(baseEntry, entry);
+      if (ari !== undefined) {
+        row.ari = ari;
+        if (ari < config.minAri[entry.estimator]) {
+          row.ari_cmp = "worse";
+        }
+      }
+    }
   }
 
   function addResultMethod(rows, result, base, variant, isBaseline) {
