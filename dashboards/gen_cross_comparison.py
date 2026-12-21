@@ -128,11 +128,11 @@ ABOUT_HTML = f"""<section class="panel">
         scikit-learn.</li>
         <li><b><dfn>Array API</dfn></b> backends are mixed. Only <b>LogisticRegression</b>,
         <b>Ridge</b> and <b>PCA</b> are benchmarked for now (PCA only on the
-        Intel Core Ultra desktop and the NVIDIA L4 VM):
+        machines with an Intel or NVIDIA GPU):
           <ul>
             <li>PCA is ~2.5x to 24x faster on GPU, except on
             <code>fashion_mnist_784</code> with <b><dfn>PyTorch</dfn></b> on
-            the Arc B580. There, PyTorch runs the eigendecomposition of the covariance
+            the Intel GPUs. There, PyTorch runs the eigendecomposition of the covariance
             matrix on the CPU, which is slow and noisy with 784 features.</li>
             <li>LogisticRegression on GPU is fairly fast.</li>
             <li>Ridge uses the <dfn>SVD</dfn> solver instead of <dfn>Cholesky</dfn> under Array API,
