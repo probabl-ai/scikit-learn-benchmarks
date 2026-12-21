@@ -74,6 +74,11 @@ def filter_unsupported_cases(cases):
                 # https://github.com/uxlfoundation/scikit-learn-intelex/issues/3235
                 # TODO: remove this if once the fix is released
                 continue
+        elif estimator == "PCA" and not is_sklearnex:
+            # The other solvers need non-default parameters, or don't support it.
+            solver = case.algorithm.estimator_params.get('svd_solver', 'auto')
+            if solver not in ('auto', 'full', 'covariance_eigh'):
+                continue
         else:
             continue
 
