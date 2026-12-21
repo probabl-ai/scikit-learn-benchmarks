@@ -69,6 +69,10 @@ def filter_unsupported_cases(cases):
             supported_solvers = ('auto',) if is_sklearnex else ('auto', 'svd')
             if solver not in supported_solvers:
                 continue
+            if case.data.order == "F" and is_sklearnex:
+                # `predict` takes seconds on F-ordered data, milliseconds on
+                # C-ordered data. uxlfoundation/oneDAL#3665 only fixed `fit`.
+                continue
         else:
             continue
 
