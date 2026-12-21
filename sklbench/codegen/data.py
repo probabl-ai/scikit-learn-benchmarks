@@ -417,6 +417,10 @@ def encoder_code(data, task: str, facts: dict, imports: dict, modules: set) -> E
     if kind == "linear":
         lines, nystroem = _linear_encoder(options, task, facts, imports)
         return Encoder(lines, nystroem, uses_y=True, x_kind="ndarray", x_dtype="float64")
+    if kind == "standard":
+        _options("standard", options, {})
+        imports.setdefault("sklearn.preprocessing", []).append("StandardScaler")
+        return Encoder([call("encoder", "StandardScaler", [], {})], x_kind="ndarray", x_dtype="float64")
     if kind == "hgb":
         _options("hgb", options, {})
         if not dataset.get("categorical"):

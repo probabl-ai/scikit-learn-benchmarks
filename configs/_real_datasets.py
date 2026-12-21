@@ -30,23 +30,26 @@ and a fixed number of iterations (`tol=1e-9`, `max_iter=100`):
 unlike the linear/tree cases above, the interesting axis here is
 n_samples/n_clusters, not per-model hyperparameter tuning.
 
-HDBSCAN runs at its defaults on subsamples: scikit-learn's implementation
-is single-threaded and its fit time grows quadratically with n_samples,
+HDBSCAN runs on subsamples, at its defaults except on `fraud`: scikit-learn's
+implementation is single-threaded and its fit time grows quadratically with n_samples,
 even on 3 features (1s for 20,000 points, 28s for 100,000, 7min 30s for
 348,000 on a laptop). Most cases use low-dimensional spatial data, what
 density-based clustering is mostly used for. In high dimension its default
 KD-tree is slow (32s for 5,000 x 784 pixels) and most points end up as
-noise, so embeddings only get one small case. `susy` adds a tabular case
-with 18 features.
+noise, so embeddings only get one small case. `fraud` adds a tabular case
+with 30 features. `susy` isn't used for clustering: it has no groups, and
+nearly all the points outside of the noise end up in a single cluster. cuML is
+expected to find other clusters than scikit-learn (ARI of 0.7 to 0.85), except on
+`sift`.
 
 DBSCAN runs on the same datasets, on more samples since it is much faster.
 Its default `eps=0.5` means nothing on most data, so each case sets `eps` to
 about the median distance to the 5th neighbor (`min_samples=5` is the
-default): around 30% of noise, and several clusters. Update `eps` when
+default): 30 to 45% of noise, and several clusters. Update `eps` when
 changing the number of samples. With `algorithm="auto"`, scikit-learn uses a
 KD-tree up to 15 features and brute force above. sklearnex only has brute
 force, and it is the default of cuML. The cases run in float32, as most GPUs
-are much slower in float64 (`susy` with cuML on an L4: 1.3s instead of 24s).
+are much slower in float64 (`fraud` with cuML on an L4: 1.5s instead of 24s).
 The full `road_network_points` stays in float64: with its small `eps`,
 sklearnex is not precise enough in float32 and finds other clusters.
 
@@ -704,25 +707,29 @@ def mnist(implem: dict):
     }
 
 
-@real_case_dataset("susy", "clustering", "normal")
-def susy_clustering(implem: dict):
-    # Same already standardized features, without the target: 18 features,
-    # between the spatial and the embedding cases below.
+@real_case_dataset("fraud", "clustering", "normal")
+def fraud_clustering(implem: dict):
+    # Card transactions, 30 features: between the spatial and the embedding cases
+    # below. Standardized, or the amount and the time of day would dominate the
+    # distances. Shuffled, as the rows are in chronological order.
 
-    # DBSCAN, brute force: ~14s/fit.
+    # DBSCAN, brute force: ~19s/fit.
     yield {
         "estimator": "DBSCAN",
-        "estimator_params": {"eps": 0.83, **_DBSCAN_PARAMS},
+        "estimator_params": {"eps": 1.4, **_DBSCAN_PARAMS},
+        "preprocessing_kind": "standard",
         "dtype": "float32",
-        "split_kwargs": {"train_size": 200000, "test_size": 1000},
+        "split_kwargs": {"train_size": 200000, "test_size": 1000, "shuffle": True},
         "bench": KMEANS_BENCH,
     }
-    # HDBSCAN: ~9s/fit.
+    # HDBSCAN: ~6s/fit. With the default `min_cluster_size=5`, some of the splits
+    # end up with a single cluster of 99% of the points.
     if implem["library"] in HDBSCAN_LIBRARIES:
         yield {
             "estimator": "HDBSCAN",
-            "estimator_params": {},
-            "split_kwargs": {"train_size": 40000, "test_size": 1000},
+            "estimator_params": {"min_cluster_size": 50, "min_samples": 5},
+            "preprocessing_kind": "standard",
+            "split_kwargs": {"train_size": 20000, "test_size": 1000, "shuffle": True},
         }
 
 

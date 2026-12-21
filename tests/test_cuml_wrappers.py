@@ -4,6 +4,7 @@ import pytest
 
 from sklbench_script_lib.wrappers.cuml_estimators import (
     map_dbscan_params,
+    map_hdbscan_params,
     map_kmeans_params,
     map_logistic_regression_params,
     map_random_forest_params,
@@ -87,6 +88,12 @@ def test_dbscan_drops_the_cpu_only_parameters():
     assert mapped == {"eps": 0.1, "min_samples": 5, "output_type": "numpy"}
 
 
+def test_hdbscan_min_samples_does_not_count_the_point_itself():
+    assert map_hdbscan_params({"min_cluster_size": 5, "min_samples": 10})["min_samples"] == 9
+    # scikit-learn's default is `min_cluster_size`.
+    assert map_hdbscan_params({"min_cluster_size": 5, "min_samples": None})["min_samples"] == 4
+
+
 def test_parameter_adapters_register_cuml():
     from sklbench.codegen.estimators import parameter_adapters
 
@@ -97,5 +104,6 @@ def test_parameter_adapters_register_cuml():
         "RandomForestRegressor",
         "KMeans",
         "DBSCAN",
+        "HDBSCAN",
     ):
         assert ("cuml", name) in parameter_adapters
