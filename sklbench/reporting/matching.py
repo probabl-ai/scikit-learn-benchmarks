@@ -10,6 +10,8 @@ import re
 from statistics import mean, median, stdev
 from typing import Any, Sequence
 
+from sklearn.metrics import adjusted_rand_score
+
 from .provenance import summarize_sources
 from .utils import stable_json, without_keys
 
@@ -31,6 +33,11 @@ METRIC_STD_TOLERANCE_FACTOR = 3  # TODO: should be based on number of runs:
 # 3 std tol over the mean of e.g. 7 runs is quite a lot
 # 2 should be enough for 7 runs; 2.5 for1.959963984540 3 runs; 3 for 2 runs
 # this risks hiding bad matches
+
+# Adjusted Rand index with the baseline under which two clusterings are reported as
+# different. HDBSCAN breaks ties between equal distances arbitrarily: two runs of
+# scikit-learn on shuffled rows get ~0.95.
+MIN_ARI = {"DBSCAN": 0.98, "HDBSCAN": 0.9}
 
 
 @dataclass
@@ -169,6 +176,8 @@ class MethodResult:
     attributes: dict = field(default_factory=dict)
     logs: dict = field(default_factory=dict)
     record: BenchmarkRecord | None = None
+    # One string per repeat, see `sklbench_script_lib.metrics.sampled_labels`.
+    sampled_labels: list[str] = field(default_factory=list)
 
     @property
     def implementation(self) -> Implementation:
@@ -274,6 +283,16 @@ def significant_metric_difference(base_values: list[Any], values: list[Any]) -> 
     return difference if abs(difference) > _metric_tolerance(numeric_base) else 0.0
 
 
+def mean_ari(base_result: MethodResult, result: MethodResult) -> float | None:
+    """Mean over repeats of the adjusted Rand index between the clusters of two
+    results. `None` when either has no labels (other estimators, old records)."""
+    scores = [
+        adjusted_rand_score(base_labels.split(), labels.split())
+        for base_labels, labels in zip(base_result.sampled_labels, result.sampled_labels)
+    ]
+    return mean(scores) if scores else None
+
+
 def _short_metric_value(value: float) -> str:
     return f"{value:.3g}"
 
@@ -295,8 +314,12 @@ def _runs_to_values(runs: list[dict]) -> dict:
         "data_desc": {},
         "metrics": {},
         "attributes": {},
+        "sampled_labels": [],
     }
     for run in runs:
+        if "sampled_labels" in run:
+            values["sampled_labels"].append(run["sampled_labels"])
+
         for method, time_ms in run.get("time_ms", {}).items():
             values["time_ms"].setdefault(method, []).append(float(time_ms))
 
@@ -431,6 +454,7 @@ def method_results_from_records(records: list[BenchmarkRecord]) -> list[MethodRe
                     attributes=values["attributes"],
                     logs=logs,
                     record=record,
+                    sampled_labels=values["sampled_labels"],
                 )
             )
     return results
@@ -489,6 +513,9 @@ class Match:
         for method_metrics in metrics.values():
             if "R2" in method_metrics and "RMSE" in method_metrics:
                 method_metrics.pop("RMSE")
+            # Only in old records.
+            method_metrics.pop("homogeneity", None)
+            method_metrics.pop("completeness", None)
         return metrics
 
     def _metric_difference(
@@ -570,6 +597,11 @@ class Match:
                 )
                 if difference is not None:
                     differences.append(difference)
+
+        ari = mean_ari(self.base_result, self.matched_result)
+        estimator = self.base_result.case["algorithm"]["estimator"]
+        if ari is not None and ari < MIN_ARI[estimator]:
+            differences.append(MetricDifference("fit", "ARI", "1", _short_metric_value(ari)))
         return differences
 
     @property

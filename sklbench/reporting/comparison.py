@@ -30,6 +30,7 @@ from .matching import (
     METRIC_ABS_TOLERANCE_FLOOR,
     METRIC_REL_TOLERANCE_FLOOR,
     METRIC_STD_TOLERANCE_FACTOR,
+    MIN_ARI,
     SKLEARNEX_BINS_WARNING,
     BenchmarkRecord,
     Match,
@@ -132,6 +133,7 @@ def _result_entries(results: list[MethodResult], variant_key: str, case_id) -> l
             "nIter": first.attributes.get("n_iter", []),
             "nIterMedian": n_iter_median(first),
             "metrics": Match.comparable_metrics(first.metrics),
+            "sampledLabels": first.sampled_labels or None,
             "methods": {
                 method: _method_block(by_method[method])
                 for method in _exported_methods(estimator)
@@ -268,6 +270,7 @@ def page_rows(page_config: dict) -> list[str]:
             "absFloor": METRIC_ABS_TOLERANCE_FLOOR,
             "relFloor": METRIC_REL_TOLERANCE_FLOOR,
         },
+        "minAri": MIN_ARI,
         "scoreMetrics": SCORE_METRICS,
         "datasetKindFilters": DATASET_KIND_FILTERS,
         "columns": export_columns(),

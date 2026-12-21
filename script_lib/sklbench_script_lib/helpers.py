@@ -18,7 +18,7 @@ from sklearn.base import clone
 from sklearn.metrics import silhouette_score
 
 from .datasets import load_raw_data, measure_dtype, measure_order, shape_desc
-from .metrics import get_subset_metrics_of_estimator
+from .metrics import get_subset_metrics_of_estimator, sampled_labels
 
 
 # Emitted by sklearnex's own dispatcher (`sklearnex._utils.PatchingConditionsChain
@@ -419,6 +419,9 @@ class Recorder:
             "random_state": seeds,
             "detected_cores": self._detected_cores,
         }
+        labels = sampled_labels(model)
+        if labels is not None:
+            row["sampled_labels"] = labels
         if self._output is None:
             print({step: round(ms, 3) for step, ms in row["time_ms"].items()})
             return
