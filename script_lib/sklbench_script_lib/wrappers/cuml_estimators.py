@@ -20,11 +20,13 @@ __all__ = [
     "RandomForestRegressor",
     "KMeans",
     "DBSCAN",
+    "HDBSCAN",
     "map_logistic_regression_params",
     "map_ridge_params",
     "map_random_forest_params",
     "map_kmeans_params",
     "map_dbscan_params",
+    "map_hdbscan_params",
 ]
 
 
@@ -218,6 +220,18 @@ def map_kmeans_params(params: dict[str, Any]) -> dict[str, Any]:
 def map_dbscan_params(params: dict[str, Any]) -> dict[str, Any]:
     """Map sklearn-like DBSCAN kwargs to cuML's constructor."""
     out = {key: value for key, value in params.items() if key not in _DBSCAN_DROP_KEYS}
+    out.setdefault("output_type", "numpy")
+    return out
+
+
+def map_hdbscan_params(params: dict[str, Any]) -> dict[str, Any]:
+    """Map sklearn-like HDBSCAN kwargs to cuML's constructor."""
+    out = dict(params)
+    min_samples = out.get("min_samples")
+    if min_samples is None:
+        min_samples = out["min_cluster_size"]
+    # scikit-learn counts the point itself in `min_samples`, cuML doesn't.
+    out["min_samples"] = min_samples - 1
     out.setdefault("output_type", "numpy")
     return out
 
@@ -504,6 +518,41 @@ def _build_dbscan():
     return DBSCAN
 
 
+def _build_hdbscan():
+    from cuml.cluster import HDBSCAN as _CumlHDBSCAN
+
+    class HDBSCAN(_CumlHDBSCAN):
+        def __init__(
+            self,
+            *,
+            min_cluster_size=5,
+            min_samples=None,
+            cluster_selection_epsilon=0.0,
+            metric="euclidean",
+            alpha=1.0,
+            cluster_selection_method="eom",
+            allow_single_cluster=False,
+            verbose=False,
+            output_type="numpy",
+        ):
+            mapped = map_hdbscan_params(
+                {
+                    "min_cluster_size": min_cluster_size,
+                    "min_samples": min_samples,
+                    "cluster_selection_epsilon": cluster_selection_epsilon,
+                    "metric": metric,
+                    "alpha": alpha,
+                    "cluster_selection_method": cluster_selection_method,
+                    "allow_single_cluster": allow_single_cluster,
+                    "verbose": verbose,
+                    "output_type": output_type,
+                }
+            )
+            super().__init__(**mapped)
+
+    return HDBSCAN
+
+
 _BUILDERS = {
     "LogisticRegression": _build_logistic_regression,
     "Ridge": _build_ridge,
@@ -511,6 +560,7 @@ _BUILDERS = {
     "RandomForestRegressor": _build_random_forest_regressor,
     "KMeans": _build_kmeans,
     "DBSCAN": _build_dbscan,
+    "HDBSCAN": _build_hdbscan,
 }
 
 _CACHE: dict[str, type] = {}
