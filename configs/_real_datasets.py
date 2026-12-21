@@ -685,11 +685,6 @@ def susy_regression(implem: dict):
 @real_case_dataset("susy", "decomposition", "normal")
 def susy_pca(implem: dict):
     # PCA on many rows and few features: 91% of the variance, ~0.1s/fit.
-    if implem.get("data_library") == "dpnp":
-        # The mean of each column is wrong above 2**22 rows on the Arc B580 with
-        # dpnp 0.20, and so are the components.
-        # TODO: remove this once skl-intel has dpnp 0.21, which gives the right mean.
-        return
     yield {
         "estimator": "PCA",
         "estimator_params": {"n_components": 8},
