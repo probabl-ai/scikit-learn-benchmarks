@@ -130,12 +130,10 @@ ABOUT_HTML = f"""<section class="panel">
         <b>Ridge</b> and <b>PCA</b> are benchmarked for now (PCA only on the
         Intel Core Ultra desktop and the NVIDIA L4 VM):
           <ul>
-            <li>PCA is ~3x to 24x faster on GPU with <b><dfn>PyTorch</dfn></b> or
-            <b><dfn>dpnp</dfn></b>, except on <code>fashion_mnist_784</code> with PyTorch on
+            <li>PCA is ~2.5x to 24x faster on GPU, except on
+            <code>fashion_mnist_784</code> with <b><dfn>PyTorch</dfn></b> on
             the Arc B580. There, PyTorch runs the eigendecomposition of the covariance
             matrix on the CPU, which is slow and noisy with 784 features.</li>
-            <li>The fit times of <b><dfn>CuPy</dfn></b> include the end of the copy of the
-            data to the GPU: 11 to 36 ms of the 33 to 64 ms of the PCA fits.</li>
             <li>LogisticRegression on GPU is fairly fast.</li>
             <li>Ridge uses the <dfn>SVD</dfn> solver instead of <dfn>Cholesky</dfn> under Array API,
             which makes it slower
