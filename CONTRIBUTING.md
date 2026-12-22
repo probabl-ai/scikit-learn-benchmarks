@@ -193,8 +193,11 @@ benchlock status --all-hosts
 ```
 
 Slot `all` is the whole machine. On intel-xeon, `s0` and `s1` are one socket
-each, with the command bound to that socket's CPUs and memory by `numactl`.
-They are meant for quick A/B tests only: don't publish results from them.
+each, with the command bound to that socket's CPUs and memory by `numactl`:
+`joblib.cpu_count()` returns the socket's 172 CPUs there. Their results carry
+the hardware hash of the whole server, so a dashboard tells them apart only by
+the thread count of their software environment (see
+`dashboards/gen_hptuning_all_models.py`).
 `run-benchmarks.yml` and `pr-comparison.yml` hold `all` for the whole
 benchmark, setup included, so they wait for local runs and the other way
 around. Install or update `benchlock` on every machine with
