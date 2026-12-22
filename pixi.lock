@@ -3895,19 +3895,16 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.0-pyh5ded981_1.conda
       - pypi: ./
       - pypi: ./script_lib
-      - pypi: https://download-r2.pytorch.org/whl/triton_xpu-3.9.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
-      - pypi: https://download-r2.pytorch.org/whl/xpu/torch-2.15.0%2Bxpu-cp314-cp314-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/0b/2d/94c431fe41bcc56d9834af652f844721798a139c9f0a7b999e6338aebd0a/intel_cmplr_lib_rt-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/0c/ee/9058fe036b82bc742adb6280574502da2a8c70364a945829579fd3dd8084/onemkl_sycl_lapack-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/0e/88/a4f4392dcf96a33e53348584f0935f800292e96d093da298fcb8088ae9dd/impi_rt-2021.18.1-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://download-r2.pytorch.org/whl/triton_xpu-3.9.1-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+      - pypi: https://download-r2.pytorch.org/whl/xpu/torch-2.16.0%2Bxpu-cp314-cp314-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/0f/f5/8098acf84118e929ba84346bfc5976bd39ed6a784ddca164bb5095fbb34c/scikit_learn-1.10.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/18/53/84099323c2ec4be98d935f63c033ac4151ee83836ca1050ede3b3aadf155/joblib-1.6.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/1b/d2/c1833090bc2598fd907bd30ead74d40460542232e4962a416590880262ca/fonttools-4.69.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/1d/3d/895a1628ca64752a235a045a649609d6e3b3f42b1588312225bf2fd7dd48/intel_opencl_rt-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/1d/f2/1371707ce438ba9a43f9d24089828494ec6f9396e28cd7903aa704dd6306/pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/25/0c/0266c71e3fa50a71db5ce8a1d0807863df3215c5f7b5fe7c98b257561138/tbb-2023.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/27/5d/8cae7c2c43d61b0434adc4d68ac56955c3ebd5443c77842fce6abe3ac357/intel_cmplr_lic_rt-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/29/5e/52f56f93d5b20815ee0ae352f7a38eff25580edb180b4fa7df87cfeba68f/matplotlib-3.11.2-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/2d/28/c11373a7c993a08736629fb6790ba87a23a2cb44a825133c7b2eac860992/intel_pti-1.2.1-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/2d/e4/d00d83c95510bbf3837f956d1ad61245a5ca533bd1a84b176b789cb1e558/intel_sycl_rt-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/30/a0/47fe81b9b4313c899caecde1bae36f46ca78f88c02b73d1d7f3338acf168/onemkl_sycl_rng-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/38/bb/d215ee7c73b61497b28a5503f9f53523f294fcc936762b7caf90e0c1c2b5/pyparsing-3.3.3-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/3e/9a/b697530a882588a84db616580f2ba5d1d515c815e11c30d219145afeec87/minio-7.2.20-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/43/a2/2b19983a63aa647966b50dcd16a963ab1721a53f79f40f3324130b8bfeaa/pandas-3.1.2-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
@@ -3915,49 +3912,51 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/44/ba/8a0631253bf37ddfa3b5723bc1d8f955e77b31ed62ed92698137cc0325ac/narwhals-2.30.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/46/2a/f9697576603dae937727827505a6126a066affb227034e77e6f9068910da/pyelftools-0.33-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/4a/f3/462c16d9e80177d22a036abd3df0f114bf311e566ff906adbb3d82790c20/openml-0.15.1-py3-none-any.whl
-      - pypi: https://files.pythonhosted.org/packages/4d/26/c11a16abab7389b74dd706a8cab39328f1f1a44ce06dd7d6accd76b40491/dpnp-0.20.0-0-cp314-cp314-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/4f/d3/a8b22fa575b297cd6e3e3b0155c7e25db170edf1c74783d6a31a2490b8d9/argon2_cffi-25.1.0-py3-none-any.whl
-      - pypi: https://files.pythonhosted.org/packages/50/f4/20101038952589a6193552fe7efd95ed0c37105f3ed2a9baedd618440d2c/dpctl-0.22.1-0-cp314-cp314-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/53/a1/1681dfa1c904d4e3e72e51b55a0ff012d50b766843ef832d584abe2113c6/nvidia_ml_py-13.615.71-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/54/1b/831f2de4840a25db1dd7b1afea433ccafe6bb10aca07e13264f2079462d0/threadpoolctl-3.8.0-py3-none-any.whl
-      - pypi: https://files.pythonhosted.org/packages/56/31/c0b03d6ed8cda5ad9a4de065e9e5da0eb1e8e5b5fa1b23a10d6f3a6ebed4/oneccl-2022.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/60/24/aa409bb20703acc70cf4d3bc620a55c789639c2995b2667fb44ae7236ec9/tcmlib-1.5.0-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/61/da/4921e17b1f455f7fed30d5cc0964f3289eee6a6cb03cdf7d5e20c14bd025/mkl-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/59/fd/8ca476c7b2513b1e64e08d3f5404c8ed19b34d0213000b5e23b3a91676c2/tbb-2023.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/5e/4c/ea7fc29ac0e94bf7a7c903802af2ad0e073795c03789334e732ef26a74db/onemkl_sycl_sparse-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/67/48/7e1e82c5e8f8d8c26c1c0be4e4ea47e546ea473ac56c7b69cf61b0495bd8/py_spy-0.4.4-py2.py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/6b/89/2a844506d49651e9aa1af6ef95b6bd8031cb1d5a4375edec6155037e04cf/scipy-1.18.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/6c/c0/a98505f18594f1bce828bb159cec0fcf9860562f1a2c85913409fc8f3d9e/fsspec-2026.9.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/6e/43/73944aa5ad2b3185c0f0ba0ee6f73277f2eb51782ca6ccf3e6793caf209a/liac-arff-2.5.0.tar.gz
-      - pypi: https://files.pythonhosted.org/packages/71/60/80d4fa8e4e100f290572cf99856e067195fb9d22a7f462b8e0993833c526/onemkl_sycl_dft-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/72/44/e50f5a481f695d144beacc82542ae243f311407185115ffa5a943b2277a3/fastparquet-2026.11.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/72/d6/58dcf2e05d7978d6786d61581ff85ff2559965a53dbc9f847223678b944d/intel_cmplr_lic_rt-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/78/20/766982a976378649a85972a451970898de584523c7f6a933f08d1e07d8cb/oneccl_devel-2022.2.1-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/79/fd/8c80ef4b540e62761bb62b6bde10c17339218f6a25e27aedac816ac5c4c1/intel_openmp-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/7a/60/c9232e85f37a7f9e40d800679341b27eae240e4992221b861e0f3882d109/intel_cmplr_lib_rt-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/7a/82/a9226c27133c26c7892ebc7b174304f81774a78c5b1e97a96e3c15b2cba8/argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/7e/cd/fe58041e9011f307c490e3e17dd48cc516448f7c698a3f2d9d9d65d7e6a8/networkx-3.7-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/7f/7d/a74530a42baf534d774141062292abc6781c1ab93dc5bcabb0c8c977ab9a/pycryptodome-4.7.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/80/3c/f8ef51b3d21eb1b2e7d1b302877d3354bbe3a0e728c5a8c4f9b7ff080957/intel_sycl_rt-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/80/60/a94fd058dfed6c774ab376279a38c1e8822b9b7ab4a9c8e0f5b960f3a8e3/intel_pti-1.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/80/f0/b7e8305da2d2ea162599795886d03a809bf1554ec5079c59f147b506f277/intel_cmplr_lib_ur-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/83/af/416bc19b3488129975a9bd1dbdb8bbe9340a49a802c1e24db6728e233359/onemkl_sycl_sparse-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/8b/4d/27cb1284bee222fdd4f4280a651c264031bc1f8ebbdbd29cdfd0f906a466/intel_openmp-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/7f/d9/e18a72511338885b2a2a9345adfdaf527f8b3587687e1dd3ec1c41881956/onemkl_sycl_blas-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/7f/ef/a13b2e4f655794db13e4944d3a90a1a51d90366f160c9fc166091b5c5702/dpnp-0.21.0-0-cp314-cp314-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/90/02/0de7ce58492f6b4710ab518c6faa360dcb1c46fccb892f3d1ba148143906/dpctl-0.23.0-0-cp314-cp314-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/9a/01/cd024fe0e3263ac753ccfbd66c20710e4e53d092b9f7b846c640483d8404/oneccl-2022.2.1-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/a1/13/08188f0cafa3a800403e4ff62b9aad4e7a17f9c4c7e080dc8f18c64794cf/kiwisolver-1.5.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/a4/1f/fcdce1061fba2bfb2e9bfda01fbd8132d5f7522a4f7c8e2b2f629d54ee38/numpy-2.5.5-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/a4/42/3b121b42b114919ffc6195a81c1c7065a465f62f46477fbdb87a07699e51/cloudpickle-3.1.3-py3-none-any.whl
-      - pypi: https://files.pythonhosted.org/packages/b5/d7/c19db67c824c49f126b31b61bdd1f1cf9283e671daa254868b48987b6a43/dpcpp_cpp_rt-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/a4/95/d2616129c971d989c1f5ec2ea697a6885165570c69d9fa50bfbde8195d26/tcmlib-1.6.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/a8/d6/9f968b9dc40645b37049fca3324903bca3b747d5fd0dddbd1ccc759065b7/onemkl_sycl_vm-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/b9/ae/f011c86c610c631624d7caec75020d307080ddb0815d286b597b17e4e6e2/intel_opencl_rt-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/c3/a6/6c58f2115802dd3ef538d2bd5d4ec5559b6b4ffeab27d3b72ff1422ea3e1/cramjam-2.14.0-cp314-cp314-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/c4/47/9b98185e95cc80345075498294ea77b65f7650521e71448b5c538b7810a7/xmltodict-1.0.5-py3-none-any.whl
-      - pypi: https://files.pythonhosted.org/packages/c4/72/2e0182f4e6a727a15d0a8a99a82182a4f5bdec1a4f5767acfd2abdc72070/umf-1.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/ce/16/54dd0f2408c60536946535e7c450aa1797579baabc482272154eabb4840a/onemkl_sycl_vm-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/c8/37/4f16ceff75a3163fbed298ecd8d4a8ea16217f99f819cad1cc7fa1ca9f90/onemkl_sycl_dft-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/cf/8c/9677dad226e5aaac5b823d5b09d881ebc32ff1648af417597649841e516c/contourpy-1.4.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/d6/c5/94ce322721013c42578398846e57da4273d1f8e48ab1e49ad311a418d36e/onemkl_sycl_blas-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/d7/4f/6429bb372197194e65bb33885cd112c7008c2b9cf7496285874aa274e506/filelock-4.3.2-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/dc/51/3447e212ae3b09f3da7f0ae1b834aa452b8114cfffbb7a8f702715cb3706/mkl-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/dc/b4/ba5c7dfa03c3370b59de66a16dd45e112db401f57a7c304708be80aa5a86/onemkl_sycl_lapack-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/de/47/ff9c0efa790d3d58e776a43726db8118f26c80e91b191d29bb7091dca7d3/dpcpp_cpp_rt-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/e3/96/90c5794cb26d046b3c0958551117ab7305cac9b61140f096d2289066269e/pyzes-0.1.3-py3-none-any.whl
-      - pypi: https://files.pythonhosted.org/packages/e3/ef/8437c187319e779a76f4dbb468a1863d729297d79a1b5f44b10a58c96ec2/onemkl_license-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/e7/05/c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6/cycler-0.12.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/e9/02/4e7d553a7ac4b4238b38b3c1b80d486e9d4436f8d2acbf87a0997fe3f402/cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/e9/6b/df3454051871ad3e3ff5bd9e00bf3004d76480c49c3a554f5c004927727f/oneccl_devel-2022.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/f0/3c/4ee5d31e04539d1acd0a1acd3ddf722db570ac8c381d5bc2a9a197e31ca7/onemkl_sycl_rng-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/e9/98/4df9fdfac2af58f63652936c6f90c4dbf7c237f6aed2c4310c9583e177b0/umf-1.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/ef/a5/42422c5493b33c0513af3da759374ed4ee6a9bf1481809e20aad30050d24/modified_libfabric-2.6.13-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/f1/16/d905e7f53e661ce2c24686c38048d8e2b750ffc4350009d41c4e6c6c9826/h5py-3.16.0-cp314-cp314-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/f3/57/755a1b54d37c2a9e2c283d8bc648a50aa4ce57f977ce6a4b1d65eba29f51/pyarrow-26.0.1-cp314-cp314-manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/f3/5b/10acaa79feeae68db3ee7e1e712cb007c665b05000c71a7e7afdab1750e6/intel_cmplr_lib_ur-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
   skl-mps:
     channels:
     - url: https://conda.anaconda.org/conda-forge/
@@ -28729,12 +28728,12 @@ packages:
 - pypi: ./sklearn-src
   name: scikit-learn
   requires_dist:
-  - numpy>=1.24.1
-  - scipy>=1.10.0
+  - numpy>=1.26.3
+  - scipy>=1.12.0
   - joblib>=1.4.0
   - narwhals>=2.0.1
   - threadpoolctl>=3.5.0
-  requires_python: '>=3.11'
+  requires_python: '>=3.12'
 - pypi: https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp314-cp314-manylinux_2_28_aarch64.whl
   name: torch
   version: 2.15.0+cpu
@@ -28817,51 +28816,51 @@ packages:
   - opt-einsum>=3.3 ; extra == 'opt-einsum'
   - pyyaml ; extra == 'pyyaml'
   requires_python: '>=3.10'
-- pypi: https://download-r2.pytorch.org/whl/triton_xpu-3.9.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+- pypi: https://download-r2.pytorch.org/whl/triton_xpu-3.9.1-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
   name: triton-xpu
-  version: 3.9.0
-  sha256: 0a82fb54b0e899de3908e63521bd4beb9f8237a78e541739e0aa955d7e4b9aa6
+  version: 3.9.1
+  sha256: e0b3168cfe47cc8770bddc5be337cd5c4b1931799b874e1db524c4c5abd63853
   index: https://download.pytorch.org/whl/xpu
   requires_dist:
   - pyelftools
   - importlib-metadata ; python_full_version < '3.10'
-  requires_python: '>=3.10,<3.16'
-- pypi: https://download-r2.pytorch.org/whl/xpu/torch-2.15.0%2Bxpu-cp314-cp314-manylinux_2_28_x86_64.whl
+  requires_python: '>=3.11,<3.16'
+- pypi: https://download-r2.pytorch.org/whl/xpu/torch-2.16.0%2Bxpu-cp314-cp314-manylinux_2_28_x86_64.whl
   name: torch
-  version: 2.15.0+xpu
-  sha256: 20466bb3a6c9742d98d306c760c604834211f308e05a1fa1143318c1bcd596db
+  version: 2.16.0+xpu
+  sha256: 136e4737d803a40bb3e196705e8da0beedde0c50bee6f743e66891c3343f0549
   index: https://download.pytorch.org/whl/xpu
   requires_dist:
   - filelock
-  - typing-extensions>=4.13.0
+  - typing-extensions>=4.15.0
   - setuptools>=77.0.3
   - sympy>=1.13.3
   - networkx>=2.5.1
   - jinja2
   - fsspec>=0.8.5
-  - intel-cmplr-lib-rt==2026.1.2
-  - intel-cmplr-lib-ur==2026.1.2
-  - intel-cmplr-lic-rt==2026.1.2
-  - intel-sycl-rt==2026.1.2
-  - oneccl-devel==2022.1.2 ; platform_machine == 'x86_64' and sys_platform == 'linux'
-  - oneccl==2022.1.2 ; platform_machine == 'x86_64' and sys_platform == 'linux'
-  - impi-rt==2021.18.1 ; platform_machine == 'x86_64' and sys_platform == 'linux'
-  - onemkl-license==2026.1.0
-  - onemkl-sycl-blas==2026.1.0
-  - onemkl-sycl-dft==2026.1.0
-  - onemkl-sycl-lapack==2026.1.0
-  - onemkl-sycl-rng==2026.1.0
-  - onemkl-sycl-sparse==2026.1.0
-  - dpcpp-cpp-rt==2026.1.2
-  - intel-opencl-rt==2026.1.2
-  - mkl==2026.1.0
-  - intel-openmp==2026.1.2
-  - tbb==2023.1.0
-  - tcmlib==1.5.0
-  - umf==1.1.0
-  - intel-pti==1.1.0
+  - intel-cmplr-lib-rt==2026.2.0
+  - intel-cmplr-lib-ur==2026.2.0
+  - intel-cmplr-lic-rt==2026.2.0
+  - intel-sycl-rt==2026.2.0
+  - oneccl-devel==2022.2.1 ; platform_machine == 'x86_64' and sys_platform == 'linux'
+  - oneccl==2022.2.1 ; platform_machine == 'x86_64' and sys_platform == 'linux'
+  - modified-libfabric==2.6.13 ; platform_machine == 'x86_64' and sys_platform == 'linux'
+  - onemkl-license==2026.2.0 ; platform_machine == 'AMD64' and sys_platform == 'win32'
+  - onemkl-sycl-blas==2026.2.0
+  - onemkl-sycl-dft==2026.2.0
+  - onemkl-sycl-lapack==2026.2.0
+  - onemkl-sycl-rng==2026.2.0
+  - onemkl-sycl-sparse==2026.2.0
+  - dpcpp-cpp-rt==2026.2.0
+  - intel-opencl-rt==2026.2.0
+  - mkl==2026.2.0
+  - intel-openmp==2026.2.0
+  - tbb==2023.2.0
+  - tcmlib==1.6.0
+  - umf==1.2.0
+  - intel-pti==1.2.1
   - pyzes==0.1.3 ; platform_machine == 'x86_64' and sys_platform == 'linux'
-  - triton-xpu~=3.9.0 ; python_full_version < '3.16'
+  - triton-xpu~=3.9.1 ; python_full_version < '3.16'
   - optree>=0.13.0 ; extra == 'optree'
   - opt-einsum>=3.3 ; extra == 'opt-einsum'
   - pyyaml ; extra == 'pyyaml'
@@ -28914,10 +28913,6 @@ packages:
   - dpcpp-cpp-rt==2026.2.*
   - intel-opencl-rt==2026.*
   - mkl==2026.2.2
-- pypi: https://files.pythonhosted.org/packages/0b/2d/94c431fe41bcc56d9834af652f844721798a139c9f0a7b999e6338aebd0a/intel_cmplr_lib_rt-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: intel-cmplr-lib-rt
-  version: 2026.1.2
-  sha256: b4a975deeb97eee26c15e7038f63635c4dacc33151506f2e5c56cc5758cbe462
 - pypi: https://files.pythonhosted.org/packages/0b/56/030af62bea3cf878e0028515dff78c123b01633606a879b63f42d2db99cc/scipy-1.18.1-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl
   name: scipy
   version: 1.18.1
@@ -28964,15 +28959,6 @@ packages:
   - ruff>=0.12.0 ; extra == 'dev'
   - cython-lint>=0.12.2 ; extra == 'dev'
   requires_python: '>=3.12'
-- pypi: https://files.pythonhosted.org/packages/0c/ee/9058fe036b82bc742adb6280574502da2a8c70364a945829579fd3dd8084/onemkl_sycl_lapack-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: onemkl-sycl-lapack
-  version: 2026.1.0
-  sha256: 97ff3626f99463e50734a85034ed2ca765601b5c5d3b0560695da7aec0b4f629
-  requires_dist:
-  - dpcpp-cpp-rt==2026.*
-  - intel-opencl-rt==2026.*
-  - mkl==2026.1.0
-  - onemkl-sycl-blas==2026.1.0
 - pypi: https://files.pythonhosted.org/packages/0d/2e/4a57ed216d5bf877387cba4d44c02aa87abe51ad2e06404aa6b597c4da39/pillow-13.0.0-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
   name: pillow
   version: 13.0.0
@@ -29005,10 +28991,6 @@ packages:
   - trove-classifiers>=2024.10.12 ; extra == 'tests'
   - defusedxml ; extra == 'xmp'
   requires_python: '>=3.11'
-- pypi: https://files.pythonhosted.org/packages/0e/88/a4f4392dcf96a33e53348584f0935f800292e96d093da298fcb8088ae9dd/impi_rt-2021.18.1-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: impi-rt
-  version: 2021.18.1
-  sha256: 51ca89c1e64e60d86a7d40a7d6124312ba63aafc03fb6aacc140b3c66371d814
 - pypi: https://files.pythonhosted.org/packages/0f/f5/8098acf84118e929ba84346bfc5976bd39ed6a784ddca164bb5095fbb34c/scikit_learn-1.10.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
   name: scikit-learn
   version: 1.10.0
@@ -29196,13 +29178,6 @@ packages:
   requires_dist:
   - numpy>=1.21.2
   requires_python: '>=3.10'
-- pypi: https://files.pythonhosted.org/packages/1d/3d/895a1628ca64752a235a045a649609d6e3b3f42b1588312225bf2fd7dd48/intel_opencl_rt-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: intel-opencl-rt
-  version: 2026.1.2
-  sha256: b543a09209fc157a70eb40f72338862a35cf86ad1ef4808d4e89cf0078bf8947
-  requires_dist:
-  - tbb==2023.*
-  - intel-cmplr-lic-rt==2026.*
 - pypi: https://files.pythonhosted.org/packages/1d/f2/1371707ce438ba9a43f9d24089828494ec6f9396e28cd7903aa704dd6306/pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
   name: pillow
   version: 13.0.0
@@ -29276,12 +29251,6 @@ packages:
   - intel-opencl-rt==2026.*
   - mkl==2026.2.2
   - onemkl-sycl-blas==2026.2.2
-- pypi: https://files.pythonhosted.org/packages/25/0c/0266c71e3fa50a71db5ce8a1d0807863df3215c5f7b5fe7c98b257561138/tbb-2023.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: tbb
-  version: 2023.1.0
-  sha256: 64ad35241c736a595498f5343abec8eaaa203e9fe0dbdbf4b86d37c5a3ab1d9c
-  requires_dist:
-  - tcmlib==1.*
 - pypi: https://files.pythonhosted.org/packages/26/0d/8603382f61abd0db35841148ddc1ffd607bf3100b11c6e1dab6d2fc44e72/torch-2.11.0-cp314-cp314-macosx_11_0_arm64.whl
   name: torch
   version: 2.11.0
@@ -29319,10 +29288,6 @@ packages:
   - cffi>=2 ; python_full_version == '3.14.*'
   - cffi>=2.1.1 ; python_full_version >= '3.15'
   requires_python: '>=3.10'
-- pypi: https://files.pythonhosted.org/packages/27/5d/8cae7c2c43d61b0434adc4d68ac56955c3ebd5443c77842fce6abe3ac357/intel_cmplr_lic_rt-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: intel-cmplr-lic-rt
-  version: 2026.1.2
-  sha256: f4d8ec7bada4e21f1c16555b6a2be7ba1d28a11463dd7bbb57055e0c41c4a2fb
 - pypi: https://files.pythonhosted.org/packages/29/5e/52f56f93d5b20815ee0ae352f7a38eff25580edb180b4fa7df87cfeba68f/matplotlib-3.11.2-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
   name: matplotlib
   version: 3.11.2
@@ -29400,6 +29365,20 @@ packages:
   requires_dist:
   - pycparser ; implementation_name != 'PyPy'
   requires_python: '>=3.10'
+- pypi: https://files.pythonhosted.org/packages/2d/28/c11373a7c993a08736629fb6790ba87a23a2cb44a825133c7b2eac860992/intel_pti-1.2.1-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: intel-pti
+  version: 1.2.1
+  sha256: 2006e55bdffc0e37f0c9fb68fef8f3e4f86dd001796bce1eec68332d799c8dee
+  requires_dist:
+  - dpcpp-cpp-rt>=2025.1.1
+- pypi: https://files.pythonhosted.org/packages/2d/e4/d00d83c95510bbf3837f956d1ad61245a5ca533bd1a84b176b789cb1e558/intel_sycl_rt-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: intel-sycl-rt
+  version: 2026.2.0
+  sha256: ad920da1ffcb43edbc03422a7c85094997e6d578f9ab534743442af70bcbfaa1
+  requires_dist:
+  - intel-cmplr-lib-rt==2026.2.0
+  - intel-cmplr-lic-rt==2026.2.0
+  - intel-cmplr-lib-ur==2026.2.0
 - pypi: https://files.pythonhosted.org/packages/30/7d/7c8d45c3fdc5a450e9cc2ccd12e39ed5db30643115c43c90d8ceb558208b/onemkl_sycl_vm-2026.2.2-py2.py3-none-manylinux_2_28_x86_64.whl
   name: onemkl-sycl-vm
   version: 2026.2.2
@@ -29408,6 +29387,14 @@ packages:
   - dpcpp-cpp-rt==2026.2.*
   - intel-opencl-rt==2026.*
   - mkl==2026.2.2
+- pypi: https://files.pythonhosted.org/packages/30/a0/47fe81b9b4313c899caecde1bae36f46ca78f88c02b73d1d7f3338acf168/onemkl_sycl_rng-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: onemkl-sycl-rng
+  version: 2026.2.0
+  sha256: 90e0954cba620210733a4f7434ee6cf007c3592cd678bb07828a300451b1d5ba
+  requires_dist:
+  - dpcpp-cpp-rt==2026.*
+  - intel-opencl-rt==2026.*
+  - mkl==2026.2.0
 - pypi: https://files.pythonhosted.org/packages/30/ce/7fb0561998b2bef8badf72e3f5459e7a7e16566fc8a5547f185fd7120d03/fonttools-4.69.1-cp314-cp314t-macosx_10_15_universal2.whl
   name: fonttools
   version: 4.69.1
@@ -29842,20 +29829,6 @@ packages:
   - pyparsing>=3
   - python-dateutil>=2.7
   requires_python: '>=3.11'
-- pypi: https://files.pythonhosted.org/packages/4d/26/c11a16abab7389b74dd706a8cab39328f1f1a44ce06dd7d6accd76b40491/dpnp-0.20.0-0-cp314-cp314-manylinux_2_28_x86_64.whl
-  name: dpnp
-  version: 0.20.0
-  sha256: 0013d958e11279caa7e3579711ba50db5deb11b4917a49dd1f4403adf13bd87a
-  requires_dist:
-  - dpcpp-cpp-rt>=2026.0,<2027.0a0
-  - dpctl>=0.22.0
-  - numpy
-  - onemkl-sycl-blas>=2026.0,<2027.0a0
-  - onemkl-sycl-dft>=2026.0,<2027.0a0
-  - onemkl-sycl-lapack>=2026.0,<2027.0a0
-  - onemkl-sycl-rng>=2026.0,<2027.0a0
-  - onemkl-sycl-vm>=2026.0,<2027.0a0
-  requires_python: '>=3.10,<3.15'
 - pypi: https://files.pythonhosted.org/packages/4d/8e/cd56d206dffbff81dc285fc61c7db7e6667dbc6c3dd362143b057bc6cf01/pandas-3.1.2-cp314-cp314t-macosx_11_0_arm64.whl
   name: pandas
   version: 3.1.2
@@ -29954,15 +29927,6 @@ packages:
   - trove-classifiers>=2024.10.12 ; extra == 'tests'
   - defusedxml ; extra == 'xmp'
   requires_python: '>=3.11'
-- pypi: https://files.pythonhosted.org/packages/50/f4/20101038952589a6193552fe7efd95ed0c37105f3ed2a9baedd618440d2c/dpctl-0.22.1-0-cp314-cp314-manylinux_2_28_x86_64.whl
-  name: dpctl
-  version: 0.22.1
-  sha256: 14edbe66fd560cdd861c37704e7f28ab29d7faca6d010bda0fe8302857035dc0
-  requires_dist:
-  - intel-cmplr-lib-rt>=2026.0,<2027.0a0
-  - intel-sycl-rt>=2026.0,<2027.0a0
-  - numpy
-  requires_python: '>=3.10'
 - pypi: https://files.pythonhosted.org/packages/52/94/d73da0d28f16c45bb9b0a5691b91610b0275c5ef0eb5e43c87cf2dc1bf31/scipy-1.18.1-cp314-cp314-win_amd64.whl
   name: scipy
   version: 1.18.1
@@ -30018,13 +29982,6 @@ packages:
   version: 3.8.0
   sha256: f1b49c82704d50f13ffae019c727b0fa4f6791a58f48f06a09c45face1be66da
   requires_python: '>=3.10'
-- pypi: https://files.pythonhosted.org/packages/56/31/c0b03d6ed8cda5ad9a4de065e9e5da0eb1e8e5b5fa1b23a10d6f3a6ebed4/oneccl-2022.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: oneccl
-  version: 2022.1.2
-  sha256: c87c28fcce5435b03b8f01f3e669ab3ec59718f28f9ab537403b49efe83f4c16
-  requires_dist:
-  - impi-rt>=2021.18
-  - intel-sycl-rt>=2026.1
 - pypi: https://files.pythonhosted.org/packages/58/a5/4964bc0e91e86340c2bbda83420225b2f770dcf1eb8a39464871ad769436/h5py-3.16.0-cp314-cp314-manylinux_2_28_aarch64.whl
   name: h5py
   version: 3.16.0
@@ -30051,18 +30008,15 @@ packages:
   - hypothesis>=6.165.10 ; extra == 'dev'
   - cramjam-pure-rust==2.14.0 ; extra == 'pure-rust'
   requires_python: '>=3.11'
-- pypi: https://files.pythonhosted.org/packages/60/24/aa409bb20703acc70cf4d3bc620a55c789639c2995b2667fb44ae7236ec9/tcmlib-1.5.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: tcmlib
-  version: 1.5.0
-  sha256: 9d7c01cff35aae9bf5390b620680ebdf10a7d211c22d6488a27a029502e7d0aa
-- pypi: https://files.pythonhosted.org/packages/61/da/4921e17b1f455f7fed30d5cc0964f3289eee6a6cb03cdf7d5e20c14bd025/mkl-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: mkl
-  version: 2026.1.0
-  sha256: 4d5a26449818a8aebd4b2aaf6b291831e691f9cf74b152df49b99cf48bbd5360
+- pypi: https://files.pythonhosted.org/packages/5e/4c/ea7fc29ac0e94bf7a7c903802af2ad0e073795c03789334e732ef26a74db/onemkl_sycl_sparse-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: onemkl-sycl-sparse
+  version: 2026.2.0
+  sha256: b471c3d56b214295f320af52923a8c6b87769b2ad0d727e0a925890fdf95b9bb
   requires_dist:
-  - onemkl-license==2026.1.0
-  - intel-openmp>=2025,<2027
-  - tbb==2023.*
+  - dpcpp-cpp-rt==2026.*
+  - intel-opencl-rt==2026.*
+  - mkl==2026.2.0
+  - onemkl-sycl-blas==2026.2.0
 - pypi: https://files.pythonhosted.org/packages/67/48/7e1e82c5e8f8d8c26c1c0be4e4ea47e546ea473ac56c7b69cf61b0495bd8/py_spy-0.4.4-py2.py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl
   name: py-spy
   version: 0.4.4
@@ -30348,14 +30302,6 @@ packages:
   - skia-pathops>=0.5.0 ; extra == 'all'
   - uharfbuzz>=0.45.0 ; extra == 'all'
   requires_python: '>=3.11'
-- pypi: https://files.pythonhosted.org/packages/71/60/80d4fa8e4e100f290572cf99856e067195fb9d22a7f462b8e0993833c526/onemkl_sycl_dft-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: onemkl-sycl-dft
-  version: 2026.1.0
-  sha256: 71bd34f8c25b6869a440a01eadd2743151601bf2d011b01c11206ec81f6de80b
-  requires_dist:
-  - dpcpp-cpp-rt==2026.*
-  - intel-opencl-rt==2026.*
-  - mkl==2026.1.0
 - pypi: https://files.pythonhosted.org/packages/71/ea/7f6f3bb4153220e08f915be3356957edb7bdef43329a04e3b40ecbb90293/scikit_learn-1.10.0-cp314-cp314-win_amd64.whl
   name: scikit-learn
   version: 1.10.0
@@ -30379,6 +30325,10 @@ packages:
   - packaging
   - python-lzo ; extra == 'lzo'
   requires_python: '>=3.11'
+- pypi: https://files.pythonhosted.org/packages/72/d6/58dcf2e05d7978d6786d61581ff85ff2559965a53dbc9f847223678b944d/intel_cmplr_lic_rt-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: intel-cmplr-lic-rt
+  version: 2026.2.0
+  sha256: 402d9bc7fd418ab2df7a75b0545cf447bb52e02bedf4e3af0e7d5809b66d749d
 - pypi: https://files.pythonhosted.org/packages/73/b5/b576756829e1d28782e23486c42c1609add406a716daa4caff4b453efff6/pandas-3.1.2-cp314-cp314-win_amd64.whl
   name: pandas
   version: 3.1.2
@@ -30516,6 +30466,12 @@ packages:
   version: 12.9.1.4
   sha256: 453611eb21a7c1f2c2156ed9f3a45b691deda0440ec550860290dc901af5b4c2
   requires_python: '>=3'
+- pypi: https://files.pythonhosted.org/packages/78/20/766982a976378649a85972a451970898de584523c7f6a933f08d1e07d8cb/oneccl_devel-2022.2.1-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: oneccl-devel
+  version: 2022.2.1
+  sha256: 34ae39ae884fcdb274a38cfa5eea92056d1d241fba527b94008e058ab29b071a
+  requires_dist:
+  - oneccl>=2022.2
 - pypi: https://files.pythonhosted.org/packages/79/4f/670c46b382ee208e4a60cc46a8b0f90815d7650038be771e30ef6dbae99c/pycryptodome-4.7.0-cp39-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl
   name: pycryptodome
   version: 4.7.0
@@ -30537,6 +30493,16 @@ packages:
   sha256: a91503bfd625a8ebb304f02ebfe34dd8a5e9873043e6e39138d310840cec18cb
   requires_dist:
   - numpy ; extra == 'test'
+- pypi: https://files.pythonhosted.org/packages/79/fd/8c80ef4b540e62761bb62b6bde10c17339218f6a25e27aedac816ac5c4c1/intel_openmp-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: intel-openmp
+  version: 2026.2.0
+  sha256: 2308a1a3e74718a9cd8cccf218c34d8cd80b43d3b89dfbb01b38dee205c50980
+  requires_dist:
+  - intel-cmplr-lib-ur==2026.2.0
+- pypi: https://files.pythonhosted.org/packages/7a/60/c9232e85f37a7f9e40d800679341b27eae240e4992221b861e0f3882d109/intel_cmplr_lib_rt-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: intel-cmplr-lib-rt
+  version: 2026.2.0
+  sha256: 9f713083073a820d2496a6da8e8d4f3482aba6640f74521d25ea48dcebe72748
 - pypi: https://files.pythonhosted.org/packages/7a/82/a9226c27133c26c7892ebc7b174304f81774a78c5b1e97a96e3c15b2cba8/argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
   name: argon2-cffi-bindings
   version: 26.2.0
@@ -30666,6 +30632,14 @@ packages:
   - pytest ; extra == 'test'
   - pycryptodome-test-vectors ; extra == 'test'
   requires_python: '>=3.9'
+- pypi: https://files.pythonhosted.org/packages/7f/d9/e18a72511338885b2a2a9345adfdaf527f8b3587687e1dd3ec1c41881956/onemkl_sycl_blas-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: onemkl-sycl-blas
+  version: 2026.2.0
+  sha256: d4b2fd07f652f8000bdd4c0d57d7fe1f40fd115952eee8188235a9deb7949387
+  requires_dist:
+  - dpcpp-cpp-rt==2026.*
+  - intel-opencl-rt==2026.*
+  - mkl==2026.2.0
 - pypi: https://files.pythonhosted.org/packages/7f/ef/a13b2e4f655794db13e4944d3a90a1a51d90366f160c9fc166091b5c5702/dpnp-0.21.0-0-cp314-cp314-manylinux_2_28_x86_64.whl
   name: dpnp
   version: 0.21.0
@@ -30684,24 +30658,6 @@ packages:
   - onemkl-sycl-sparse>=2026.2,<2027.0a0
   - onemkl-sycl-vm>=2026.2,<2027.0a0
   requires_python: '>=3.10,<3.16'
-- pypi: https://files.pythonhosted.org/packages/80/3c/f8ef51b3d21eb1b2e7d1b302877d3354bbe3a0e728c5a8c4f9b7ff080957/intel_sycl_rt-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: intel-sycl-rt
-  version: 2026.1.2
-  sha256: 9f4c9aff11177a29ff81bcecffd47e43b1edf54b766f97ed1dac13a820b649e6
-  requires_dist:
-  - intel-cmplr-lib-rt==2026.1.2
-  - intel-cmplr-lic-rt==2026.1.2
-  - intel-cmplr-lib-ur==2026.1.2
-- pypi: https://files.pythonhosted.org/packages/80/60/a94fd058dfed6c774ab376279a38c1e8822b9b7ab4a9c8e0f5b960f3a8e3/intel_pti-1.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: intel-pti
-  version: 1.1.0
-  sha256: 62bb374068d5e43239db7a75d19e673e21be68603092de6238522cad4ea8c9ca
-- pypi: https://files.pythonhosted.org/packages/80/f0/b7e8305da2d2ea162599795886d03a809bf1554ec5079c59f147b506f277/intel_cmplr_lib_ur-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: intel-cmplr-lib-ur
-  version: 2026.1.2
-  sha256: b27207f3b42d12ce88cd53ca8b3b7a7e79755aa07a84eccf1c209fcbefe468bf
-  requires_dist:
-  - umf==1.1.*
 - pypi: https://files.pythonhosted.org/packages/83/16/b603274617b3e6728da3a0133d4fba1ea8d7fbe0c4ea5fef9cbffa398b8b/pillow-13.0.0-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl
   name: pillow
   version: 13.0.0
@@ -30734,15 +30690,6 @@ packages:
   - trove-classifiers>=2024.10.12 ; extra == 'tests'
   - defusedxml ; extra == 'xmp'
   requires_python: '>=3.11'
-- pypi: https://files.pythonhosted.org/packages/83/af/416bc19b3488129975a9bd1dbdb8bbe9340a49a802c1e24db6728e233359/onemkl_sycl_sparse-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: onemkl-sycl-sparse
-  version: 2026.1.0
-  sha256: 50e6fe2cd901090d473fc572001cfa5c0d000719036745e3a4c95ea74b32f9cc
-  requires_dist:
-  - dpcpp-cpp-rt==2026.*
-  - intel-opencl-rt==2026.*
-  - mkl==2026.1.0
-  - onemkl-sycl-blas==2026.1.0
 - pypi: https://files.pythonhosted.org/packages/86/07/29e5c11da760b59996a23fe909aee7c49e09590af1e550781af5d0833fd8/onemkl_sycl_datafitting-2026.2.2-py2.py3-none-manylinux_2_28_x86_64.whl
   name: onemkl-sycl-datafitting
   version: 2026.2.2
@@ -30812,12 +30759,6 @@ packages:
   version: 1.5.1
   sha256: 34ec467940442c9943016fb2d4c81d1ba84351eeca2f1a78f8bc87f1ba0d414c
   requires_python: '>=3.10'
-- pypi: https://files.pythonhosted.org/packages/8b/4d/27cb1284bee222fdd4f4280a651c264031bc1f8ebbdbd29cdfd0f906a466/intel_openmp-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: intel-openmp
-  version: 2026.1.2
-  sha256: 4612231a3605db891265c1d8cc4af49ee66009dc55f24012770a9faf3d8ac35e
-  requires_dist:
-  - intel-cmplr-lib-ur==2026.1.2
 - pypi: https://files.pythonhosted.org/packages/8b/76/1ad66cf678a8d8dfebaac2ba0bc45e53110bc5b874b5ce4ede876fc75b14/scikit_learn-1.10.0-cp314-cp314t-macosx_12_0_arm64.whl
   name: scikit-learn
   version: 1.10.0
@@ -30890,6 +30831,13 @@ packages:
   requires_dist:
   - nvidia-nvjitlink-cu12
   requires_python: '>=3'
+- pypi: https://files.pythonhosted.org/packages/9a/01/cd024fe0e3263ac753ccfbd66c20710e4e53d092b9f7b846c640483d8404/oneccl-2022.2.1-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: oneccl
+  version: 2022.2.1
+  sha256: 30e30d6c1486f12392e3833989a1cf98929b4f0b0cf52e5be6540c3a6404dc3e
+  requires_dist:
+  - modified-libfabric>=2.6
+  - intel-sycl-rt>=2026.2
 - pypi: https://files.pythonhosted.org/packages/9a/95/eff5f0cee78d2eabc7eebffec40d3fc1876b5f3c95582e018bb4b99601f2/cffi-2.1.1-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
   name: cffi
   version: 2.1.1
@@ -31043,6 +30991,14 @@ packages:
   - dpcpp-cpp-rt==2026.2.*
   - intel-opencl-rt==2026.*
   - mkl==2026.2.2
+- pypi: https://files.pythonhosted.org/packages/a8/d6/9f968b9dc40645b37049fca3324903bca3b747d5fd0dddbd1ccc759065b7/onemkl_sycl_vm-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: onemkl-sycl-vm
+  version: 2026.2.0
+  sha256: 0650a3c37df4b4879c6ee626b46e3c2b86c8020672474f89d95b98966704f1cd
+  requires_dist:
+  - dpcpp-cpp-rt==2026.*
+  - intel-opencl-rt==2026.*
+  - mkl==2026.2.0
 - pypi: https://files.pythonhosted.org/packages/aa/c0/546ed78f9e505a9ff323f17a480bb82be7224daf79bd9e45fc3c5707a821/pandas-3.1.2-cp314-cp314t-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl
   name: pandas
   version: 3.1.2
@@ -31187,14 +31143,6 @@ packages:
   version: 3.4.5
   sha256: 042f2500f24c021db8a06c5eec2539027d57460e1c1a762055a6554f72c369bd
   requires_python: '>=3'
-- pypi: https://files.pythonhosted.org/packages/b5/d7/c19db67c824c49f126b31b61bdd1f1cf9283e671daa254868b48987b6a43/dpcpp_cpp_rt-2026.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: dpcpp-cpp-rt
-  version: 2026.1.2
-  sha256: 77396a9e5e388bc9f778ec4c1131181966ea5e31fd68ed49b2613844e869dc1c
-  requires_dist:
-  - intel-opencl-rt==2026.1.2
-  - intel-openmp==2026.1.2
-  - intel-sycl-rt==2026.1.2
 - pypi: https://files.pythonhosted.org/packages/b5/f4/0bf6f1ac9ba7ee2ffe9914aeb410a1035a0c1a3c42f122388d7fc950bc4b/pillow-13.0.0-cp314-cp314-macosx_11_0_arm64.whl
   name: pillow
   version: 13.0.0
@@ -31249,6 +31197,13 @@ packages:
   sha256: d3d3acf5a0cfe7fa8f5b7101dc7d964832e6dc11b0e81877270a071b8ffd6ba0
   requires_dist:
   - numpy ; extra == 'test'
+- pypi: https://files.pythonhosted.org/packages/b9/ae/f011c86c610c631624d7caec75020d307080ddb0815d286b597b17e4e6e2/intel_opencl_rt-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: intel-opencl-rt
+  version: 2026.2.0
+  sha256: 6b6215a420598b4999ee01caca6d5cbe106aa4155c46c52377619c5aafce9f67
+  requires_dist:
+  - tbb==2023.*
+  - intel-cmplr-lic-rt==2026.*
 - pypi: https://files.pythonhosted.org/packages/bb/14/e46964290aa587cb9fb7df20efdc60528ddd00d291ccffec47617fb06ca3/nvidia_cusparselt_cu12-0.8.1-py3-none-manylinux2014_x86_64.whl
   name: nvidia-cusparselt-cu12
   version: 0.8.1
@@ -31379,12 +31334,6 @@ packages:
   - pytest ; extra == 'test'
   - pytest-cov ; extra == 'test'
   requires_python: '>=3.9'
-- pypi: https://files.pythonhosted.org/packages/c4/72/2e0182f4e6a727a15d0a8a99a82182a4f5bdec1a4f5767acfd2abdc72070/umf-1.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: umf
-  version: 1.1.0
-  sha256: 567152c5ee6b8e16cc56b29a8a9a6b918de1febf89877f71ea2e8247ef39fc32
-  requires_dist:
-  - tcmlib>=1.5
 - pypi: https://files.pythonhosted.org/packages/c4/d1/db0948da8ca57a80b36520ef0a768b967d99f3af65f4b6f1bf6362ad4dd4/scipy-1.18.1-cp314-cp314t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl
   name: scipy
   version: 1.18.1
@@ -31468,6 +31417,14 @@ packages:
   - pytest-xdist ; extra == 'test-no-images'
   - wurlitzer ; extra == 'test-no-images'
   requires_python: '>=3.12'
+- pypi: https://files.pythonhosted.org/packages/c8/37/4f16ceff75a3163fbed298ecd8d4a8ea16217f99f819cad1cc7fa1ca9f90/onemkl_sycl_dft-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: onemkl-sycl-dft
+  version: 2026.2.0
+  sha256: 2cb6760c7f3d2e6141e31b326a8cfa43c76c1feaf98cfc51570f92efbf61d03a
+  requires_dist:
+  - dpcpp-cpp-rt==2026.*
+  - intel-opencl-rt==2026.*
+  - mkl==2026.2.0
 - pypi: https://files.pythonhosted.org/packages/c9/52/43ded0ac08e77e39d17bd6d894162572201b5e8fdc4a022b14c55a1960a4/pillow-13.0.0-cp314-cp314t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl
   name: pillow
   version: 13.0.0
@@ -31507,14 +31464,6 @@ packages:
   requires_dist:
   - numpy>=1.21.2
   requires_python: '>=3.10'
-- pypi: https://files.pythonhosted.org/packages/ce/16/54dd0f2408c60536946535e7c450aa1797579baabc482272154eabb4840a/onemkl_sycl_vm-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: onemkl-sycl-vm
-  version: 2026.1.0
-  sha256: 2547d9998b8fb5f04d37688304341ece222b9a08f24ac8bed665f3a20d1254cb
-  requires_dist:
-  - dpcpp-cpp-rt==2026.*
-  - intel-opencl-rt==2026.*
-  - mkl==2026.1.0
 - pypi: https://files.pythonhosted.org/packages/cf/8c/9677dad226e5aaac5b823d5b09d881ebc32ff1648af417597649841e516c/contourpy-1.4.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
   name: contourpy
   version: 1.4.0
@@ -31568,14 +31517,6 @@ packages:
   - pyparsing>=3
   - python-dateutil>=2.7
   requires_python: '>=3.11'
-- pypi: https://files.pythonhosted.org/packages/d6/c5/94ce322721013c42578398846e57da4273d1f8e48ab1e49ad311a418d36e/onemkl_sycl_blas-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: onemkl-sycl-blas
-  version: 2026.1.0
-  sha256: 229dd19462b4a588c156ea73bce29feaf0e96434d797a9bae38a89694fc46493
-  requires_dist:
-  - dpcpp-cpp-rt==2026.*
-  - intel-opencl-rt==2026.*
-  - mkl==2026.1.0
 - pypi: https://files.pythonhosted.org/packages/d7/4f/6429bb372197194e65bb33885cd112c7008c2b9cf7496285874aa274e506/filelock-4.3.2-py3-none-any.whl
   name: filelock
   version: 4.3.2
@@ -31607,6 +31548,30 @@ packages:
   version: 26.0.1
   sha256: ec196b35270263eda71fc3f43bd31a89b778c6787f19872df5abb9d4264057ff
   requires_python: '>=3.11'
+- pypi: https://files.pythonhosted.org/packages/dc/51/3447e212ae3b09f3da7f0ae1b834aa452b8114cfffbb7a8f702715cb3706/mkl-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: mkl
+  version: 2026.2.0
+  sha256: eaab1875ce9f47ab3c66d5632cef06baf768c05781f2f28847bdbc4343500ed7
+  requires_dist:
+  - intel-openmp>=2025,<2027
+  - tbb==2023.*
+- pypi: https://files.pythonhosted.org/packages/dc/b4/ba5c7dfa03c3370b59de66a16dd45e112db401f57a7c304708be80aa5a86/onemkl_sycl_lapack-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: onemkl-sycl-lapack
+  version: 2026.2.0
+  sha256: 7f74f2d24f363b605358f1734dbe6cf48f4d631e31054c056b1811e5903b8803
+  requires_dist:
+  - dpcpp-cpp-rt==2026.*
+  - intel-opencl-rt==2026.*
+  - mkl==2026.2.0
+  - onemkl-sycl-blas==2026.2.0
+- pypi: https://files.pythonhosted.org/packages/de/47/ff9c0efa790d3d58e776a43726db8118f26c80e91b191d29bb7091dca7d3/dpcpp_cpp_rt-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: dpcpp-cpp-rt
+  version: 2026.2.0
+  sha256: aa614528b93506075eac5d5c0f1eae74e29559156d2633bf2b091059f766c812
+  requires_dist:
+  - intel-opencl-rt==2026.2.0
+  - intel-openmp==2026.2.0
+  - intel-sycl-rt==2026.2.0
 - pypi: https://files.pythonhosted.org/packages/de/48/999f6e30323e2e95a4439180b62f6308023970e4a37d31497080ea2a1a78/pyarrow-26.0.1-cp314-cp314-macosx_12_0_arm64.whl
   name: pyarrow
   version: 26.0.1
@@ -31707,10 +31672,6 @@ packages:
   version: 0.1.3
   sha256: 61e3f45d85f97e11de5a6714d29f1813fe9454cd650a10f600eb61de6dbdc518
   requires_python: '>=3.10'
-- pypi: https://files.pythonhosted.org/packages/e3/ef/8437c187319e779a76f4dbb468a1863d729297d79a1b5f44b10a58c96ec2/onemkl_license-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: onemkl-license
-  version: 2026.1.0
-  sha256: 39fd829648af92c9e03c22ba228f07174d829aaa2fe3c5f6cd7073b8eb8a9805
 - pypi: https://files.pythonhosted.org/packages/e4/ee/61544d87dc0218f368e6b2b0bf12ebf4a97578ad0aa5586ed042c383dda3/scikit_learn-1.10.0-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl
   name: scikit-learn
   version: 1.10.0
@@ -31742,12 +31703,6 @@ packages:
   requires_dist:
   - pycparser ; implementation_name != 'PyPy'
   requires_python: '>=3.10'
-- pypi: https://files.pythonhosted.org/packages/e9/6b/df3454051871ad3e3ff5bd9e00bf3004d76480c49c3a554f5c004927727f/oneccl_devel-2022.1.2-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: oneccl-devel
-  version: 2022.1.2
-  sha256: bdf97644da971fc112b6bd53d6e22e8ff032fb8f32442bb914e98727442c229d
-  requires_dist:
-  - oneccl>=2022.1
 - pypi: https://files.pythonhosted.org/packages/e9/6f/378a27c091c9554a23da87d1e862166b0cd92d7b20cf5309b7d7bfb1ab51/cramjam-2.14.0-cp314-cp314-manylinux_2_28_aarch64.whl
   name: cramjam
   version: 2.14.0
@@ -31908,14 +31863,10 @@ packages:
   - importlib-metadata>=7.0.2 ; python_full_version < '3.10' and extra == 'type'
   - jaraco-develop>=7.21 ; sys_platform != 'cygwin' and extra == 'type'
   requires_python: '>=3.10'
-- pypi: https://files.pythonhosted.org/packages/f0/3c/4ee5d31e04539d1acd0a1acd3ddf722db570ac8c381d5bc2a9a197e31ca7/onemkl_sycl_rng-2026.1.0-py2.py3-none-manylinux_2_28_x86_64.whl
-  name: onemkl-sycl-rng
-  version: 2026.1.0
-  sha256: 6d24ee79da2d7fe38b99dfdf3c36e39f2dc796be0ab5c477a3e6d1c244ed5ccd
-  requires_dist:
-  - dpcpp-cpp-rt==2026.*
-  - intel-opencl-rt==2026.*
-  - mkl==2026.1.0
+- pypi: https://files.pythonhosted.org/packages/ef/a5/42422c5493b33c0513af3da759374ed4ee6a9bf1481809e20aad30050d24/modified_libfabric-2.6.13-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: modified-libfabric
+  version: 2.6.13
+  sha256: 7d40b301de67864da2473635adf59ab3ab9b1b898daf90271686fcdc1d46ad9a
 - pypi: https://files.pythonhosted.org/packages/f0/68/802ec67f372d2be8445e64b9e370b37edd768805c477c145f64f49d8679c/scikit_learn-1.10.0-cp314-cp314-macosx_12_0_arm64.whl
   name: scikit-learn
   version: 1.10.0
@@ -31948,6 +31899,12 @@ packages:
   version: 26.0.1
   sha256: 7ae48ab53610b85e004b03bccff593fbdf22186d0ab48ed42c90797915dac814
   requires_python: '>=3.11'
+- pypi: https://files.pythonhosted.org/packages/f3/5b/10acaa79feeae68db3ee7e1e712cb007c665b05000c71a7e7afdab1750e6/intel_cmplr_lib_ur-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl
+  name: intel-cmplr-lib-ur
+  version: 2026.2.0
+  sha256: 0d0a5099aa2e1e38375b509c2a8182e719ed74aa656b2a800ddf6cfbd3384b80
+  requires_dist:
+  - umf==1.2.*
 - pypi: https://files.pythonhosted.org/packages/f4/6d/2926285c62e7d81b461cf137bed7e99805522aad1ad5c2a214e102e19441/mkl_dpcpp-2026.2.2-py2.py3-none-manylinux_2_28_x86_64.whl
   name: mkl-dpcpp
   version: 2026.2.2

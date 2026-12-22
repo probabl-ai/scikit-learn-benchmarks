@@ -73,6 +73,11 @@ def filter_unsupported_cases(cases):
                 # `predict` takes seconds on F-ordered data, milliseconds on
                 # C-ordered data. uxlfoundation/oneDAL#3665 only fixed `fit`.
                 continue
+        elif estimator == "PCA" and not is_sklearnex:
+            # The other solvers need non-default parameters, or don't support it.
+            solver = case.algorithm.estimator_params.get('svd_solver', 'auto')
+            if solver not in ('auto', 'full', 'covariance_eigh'):
+                continue
         else:
             continue
 
