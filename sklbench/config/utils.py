@@ -71,7 +71,8 @@ def filter_unsupported_cases(cases):
                 continue
             if case.data.order == "F" and is_sklearnex:
                 # `predict` takes seconds on F-ordered data, milliseconds on
-                # C-ordered data. uxlfoundation/oneDAL#3665 only fixed `fit`.
+                # C-ordered data. uxlfoundation/oneDAL#3665 only fixed `fit`:
+                # https://github.com/uxlfoundation/scikit-learn-intelex/issues/3636
                 continue
         elif estimator == "PCA" and not is_sklearnex:
             # The other solvers need non-default parameters, or don't support it.
