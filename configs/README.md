@@ -58,7 +58,7 @@ A few configs inspect the machine to size or filter their matrix:
   needs at most 1 GiB per thread, and its script runs
   `cpu_count() // threads_per_fit` fits at a time.
 - `_real_datasets.py` caps the `OMP_NUM_THREADS`/`OPENBLAS_NUM_THREADS` of KMeans
-  and of the brute-force DBSCAN cases on
+  and of the brute-force DBSCAN and KNeighborsClassifier cases on
   machines with very many cores, in the scikit-learn environments on OpenBLAS
   only (to avoid an OpenBLAS crash),
   and sizes `N_JOBS` from the physical core count.

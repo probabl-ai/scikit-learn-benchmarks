@@ -122,6 +122,15 @@ def test_all_models_configs_support_array_api_pixi_environments(monkeypatch):
     assert all(case.implementation.is_array_api() for case in non_scaling_cases)
 
 
+def test_array_api_environments_keep_the_pca_cases(monkeypatch):
+    def pca_cases(pixi_env):
+        monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", pixi_env)
+        cases = load_cases_from_script("configs/all_models.py")
+        return {_case_identity(case) for case in cases if case.algorithm.estimator == "PCA"}
+
+    assert pca_cases("skl-cpu") == pca_cases("sklearn-pypi") != set()
+
+
 def _gpu_and_cpu_cases():
     return [
         {
@@ -256,6 +265,8 @@ def test_all_models_filters_cuml_and_keeps_the_sklearn_suite(monkeypatch):
         "KMeans",
         "DBSCAN",
         "HDBSCAN",
+        "PCA",
+        "KNeighborsClassifier",
     }
     synthetic_lr_solvers = {
         case.algorithm.estimator_params.get("solver")
@@ -286,6 +297,8 @@ def test_all_models_cuml_only_matches_sklearn_and_cuml(monkeypatch):
             "KMeans",
             "DBSCAN",
             "HDBSCAN",
+            "PCA",
+            "KNeighborsClassifier",
         }
         identities[pixi_env] = {_case_identity(case) for case in cases}
 

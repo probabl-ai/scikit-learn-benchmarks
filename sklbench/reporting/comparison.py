@@ -30,6 +30,7 @@ from .matching import (
     METRIC_ABS_TOLERANCE_FLOOR,
     METRIC_REL_TOLERANCE_FLOOR,
     METRIC_STD_TOLERANCE_FACTOR,
+    MIN_ARI,
     SKLEARNEX_BINS_WARNING,
     BenchmarkRecord,
     Match,
@@ -70,7 +71,8 @@ CUML_TREE_NOTE = (
 )
 
 
-# What many-core machines cap KMeans's threads with, in the scikit-learn environments
+# What many-core machines cap the threads of KMeans and of brute-force neighbor
+# searches with, in the scikit-learn environments
 # on OpenBLAS only (`KMEANS_BENCH` in `_real_datasets.py`). Not part of a case on the
 # comparison pages, whose configs don't sweep threads.
 THREAD_CAPS = {"OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"}
@@ -90,6 +92,12 @@ def _method_block(result: MethodResult) -> dict:
     }
 
 
+def _exported_methods(estimator: str) -> tuple[str, ...]:
+    """The methods whose times are on the page. An estimator with predict times
+    is plotted on them instead of fit: fitting a neighbors estimator does little."""
+    return ("fit", "predict") if estimator.startswith("KNeighbors") else ("fit",)
+
+
 def _result_entries(results: list[MethodResult], variant_key: str, case_id) -> list[dict]:
     """One entry per benchmark record, with what `speedup_comparison.js` needs to
     pair it with another record and to display it."""
@@ -104,13 +112,14 @@ def _result_entries(results: list[MethodResult], variant_key: str, case_id) -> l
         entry_id = case_id(first)
         cpu_fallback = []
         append_cpu_fallback_warning(first, cpu_fallback)
+        estimator = first.case.get("algorithm", {}).get("estimator", "unknown")
         estimator_params = first.case.get("algorithm", {}).get("estimator_params", {})
         entry = {
             "id": entry_id,
             "variant": variant_key,
             "path": first.record.record_path.as_posix(),
             "timestamp": first.timestamp_recorded.timestamp(),
-            "estimator": first.case.get("algorithm", {}).get("estimator", "unknown"),
+            "estimator": estimator,
             "category": first.category,
             "library": first.implementation.library,
             "real": is_real_dataset(first),
@@ -124,7 +133,12 @@ def _result_entries(results: list[MethodResult], variant_key: str, case_id) -> l
             "nIter": first.attributes.get("n_iter", []),
             "nIterMedian": n_iter_median(first),
             "metrics": Match.comparable_metrics(first.metrics),
-            "methods": {"fit": _method_block(by_method["fit"])} if "fit" in by_method else {},
+            "sampledLabels": first.sampled_labels or None,
+            "methods": {
+                method: _method_block(by_method[method])
+                for method in _exported_methods(estimator)
+                if method in by_method
+            },
             "row": export_result_row(first, entry_id),
         }
         if "preprocessing" in by_method:
@@ -256,6 +270,7 @@ def page_rows(page_config: dict) -> list[str]:
             "absFloor": METRIC_ABS_TOLERANCE_FLOOR,
             "relFloor": METRIC_REL_TOLERANCE_FLOOR,
         },
+        "minAri": MIN_ARI,
         "scoreMetrics": SCORE_METRICS,
         "datasetKindFilters": DATASET_KIND_FILTERS,
         "columns": export_columns(),

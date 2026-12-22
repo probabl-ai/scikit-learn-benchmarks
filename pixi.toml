@@ -266,7 +266,9 @@ platforms = ["linux-64-cuda-12-9"]
 
 [feature.cuml.dependencies]
 cuda-version = "12.9.*"
-cuml = "*"
+# KMeans.transform returns squared distances before 26.10, which would break our
+# inertia metric.
+cuml = ">=26.10"
 
 [feature.skl-intel]
 # The XPU torch/triton builds and dpnp's oneAPI stack are Linux-only.
@@ -277,9 +279,11 @@ setuptools = "<82"
 
 [feature.skl-intel.pypi-dependencies]
 dpctl = "*"
-dpnp = "*"
+# The column means of dpnp 0.20 are wrong above 2**22 rows on the Arc B580.
+dpnp = ">=0.21"
 triton-xpu = { version = "*", index = "https://download.pytorch.org/whl/xpu" }
-torch = { version = ">=2.13.0", index = "https://download.pytorch.org/whl/xpu" }
+# Older versions pin a oneAPI runtime that dpnp 0.21 doesn't support.
+torch = { version = ">=2.16.0", index = "https://download.pytorch.org/whl/xpu" }
 
 [feature.skl-intel.activation.env]
 SCIPY_ARRAY_API = "1"

@@ -2,14 +2,14 @@ import numpy as np
 import scipy.sparse as sp
 from sklearn.metrics import (
     brier_score_loss,
-    completeness_score,
     davies_bouldin_score,
-    homogeneity_score,
     log_loss,
     mean_squared_error,
     r2_score,
     roc_auc_score,
 )
+
+N_SAMPLED_LABELS = 2000
 
 
 def get_subset_metrics_of_estimator(
@@ -25,6 +25,11 @@ def get_subset_metrics_of_estimator(
     x, y = data
     x_compat = convert_to_numpy(x)
     y_compat = convert_to_numpy(y)
+    is_neighbors = type(estimator_instance).__name__.startswith("KNeighbors")
+    if stage == "training" and is_neighbors:
+        # Each training sample is its own nearest neighbor: the scores would mean
+        # little, and take much longer than the benchmark.
+        return metrics
     if task == "classification":
         if not hasattr(estimator_instance, "predict_proba"):
             raise NotImplementedError()
@@ -47,6 +52,10 @@ def get_subset_metrics_of_estimator(
                 "logloss": float(log_loss(y_compat, y_pred_proba)),
             }
         )
+        if is_neighbors:
+            # Many probabilities are exactly 0, and the log loss mostly depends on how
+            # they are clipped, which differs between float32 and float64.
+            del metrics["logloss"]
     elif task == "regression":
         y_pred = convert_to_numpy(estimator_instance.predict(x))
         metrics.update(
@@ -56,48 +65,23 @@ def get_subset_metrics_of_estimator(
             }
         )
     elif task == "decomposition":
-        if "PCA" in str(estimator_instance):
-            if hasattr(estimator_instance, "score"):
-                metrics.update(
-                    {"average log-likelihood": float(estimator_instance.score(x))}
-                )
-            if stage == "training" and hasattr(
-                estimator_instance, "explained_variance_ratio_"
-            ):
-                metrics.update(
-                    {
-                        "1st component variance ratio": float(
-                            estimator_instance.explained_variance_ratio_[0]
-                        )
-                    }
-                )
+        # Not the log-likelihood of `score`, which the PCA of cuML doesn't have.
+        if stage == "training" and hasattr(estimator_instance, "explained_variance_ratio_"):
+            ratios = convert_to_numpy(estimator_instance.explained_variance_ratio_)
+            metrics["explained variance ratio"] = float(ratios.sum())
     elif task == "clustering":
         if hasattr(estimator_instance, "inertia_"):
-            # Distances to the nearest center from KMeans.transform.
-            # cuML returns squared distances (cuVS L2Expanded); sklearn returns
-            # Euclidean distances, which we square to match inertia_.
+            # cuML's transform returns squared distances before 26.10.
             nearest = convert_to_numpy(estimator_instance.transform(x)).min(axis=1)
-            cuml = any(
-                cls.__module__.split(".", 1)[0] == "cuml"
-                for cls in type(estimator_instance).mro()
-            )
-            metrics.update(
-                {"inertia": float(nearest.sum() if cuml else np.square(nearest).sum())}
-            )
+            metrics["inertia"] = float(np.square(nearest).sum())
         if hasattr(estimator_instance, "predict"):
-            y_pred = convert_to_numpy(estimator_instance.predict(x))
-            metrics.update(
-                {
-                    "homogeneity": float(homogeneity_score(y_compat, y_pred)),
-                    "completeness": float(completeness_score(y_compat, y_pred)),
-                }
-            )
             # Davies-Bouldin needs dense X, too big to build for sparse text data.
             if not sp.issparse(x_compat):
+                y_pred = convert_to_numpy(estimator_instance.predict(x))
                 metrics["Davies-Bouldin score"] = float(davies_bouldin_score(x_compat, y_pred))
         elif stage == "training" and hasattr(estimator_instance, "labels_"):
-            # No predict (DBSCAN, HDBSCAN): describe the labels of the training set, to
-            # check that two implementations found a similar clustering.
+            # No predict (DBSCAN, HDBSCAN): describe the labels of the training set. The
+            # dashboards also compare them between implementations, see `sampled_labels`.
             labels = convert_to_numpy(estimator_instance.labels_)
             metrics.update(
                 {
@@ -140,6 +124,22 @@ def get_subset_metrics_of_estimator(
     ):
         metrics.update({"support vectors": len(estimator_instance.support_vectors_)})
     return metrics
+
+
+def sampled_labels(estimator) -> str | None:
+    """Space-separated labels of a fixed random sample of the training set, for the
+    dashboards to compute the adjusted Rand index between two implementations: a
+    given repeat fits the same rows in all of them.
+
+    `None` for the estimators with a `predict`, like KMeans: two seeds find clusters
+    that differ a lot with the same inertia, so their labels say little."""
+    if hasattr(estimator, "predict") or not hasattr(estimator, "labels_"):
+        return None
+    labels = convert_to_numpy(estimator.labels_)
+    if len(labels) > N_SAMPLED_LABELS:
+        # The stream of `RandomState` is the same in all numpy versions.
+        labels = labels[np.random.RandomState(0).choice(len(labels), N_SAMPLED_LABELS, replace=False)]
+    return " ".join(str(int(label)) for label in labels)
 
 
 def convert_to_numpy(a, dp_compat=False) -> np.ndarray:

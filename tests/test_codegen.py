@@ -82,6 +82,22 @@ def test_every_estimator_case_gets_a_script_with_its_own_parameters(monkeypatch,
         assert keywords == case.algorithm.estimator_params, case.name()
 
 
+def test_cupy_scripts_wait_for_the_copies_before_timing_fit(monkeypatch):
+    monkeypatch.setattr("sklbench.config.utils._nvidia_gpu_available", lambda: True)
+    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "skl-nvidia")
+    cases = [
+        case
+        for case in load_cases_from_script("configs/all_models.py")
+        if case.implementation.data_library == "cupy"
+    ]
+    assert cases
+
+    for case in cases:
+        script = render_unformatted(case, _facts(case))
+        last_copy = script.rindex("cupy.array(")
+        assert last_copy < script.index(".synchronize()") < script.index("model.fit("), case.name()
+
+
 @pytest.mark.parametrize("pixi_env", ["sklearn-pypi", "intel"])
 def test_every_search_case_gets_a_script_with_its_own_candidates(monkeypatch, pixi_env):
     monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", pixi_env)

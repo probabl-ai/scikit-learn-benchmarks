@@ -73,8 +73,10 @@ ABOUT_HTML = f"""<section class="panel">
       and <dfn>OpenMP</dfn> libraries), and the tabs under "Compared to" describe the other
       softwares. The baseline defaults to stock scikit-learn from <dfn>PyPI</dfn>, and its
       selector changes it.</p>
-      <p>There's one plot per estimator category (linear, tree-based, clustering),
-      each comparing <code><dfn>fit</dfn></code> times. In each plot:</p>
+      <p>There's one plot per estimator category (linear, tree-based, clustering,
+      others), comparing <code><dfn>fit</dfn></code> times. The last one has <b>PCA</b>
+      and <b>KNeighborsClassifier</b>, which is compared on <code>predict</code>
+      instead, as its <code>fit</code> does little. In each plot:</p>
       <ul>
         <li>the x-axis lists the estimators, with one color per software. A software
         keeps its color on every machine and for every baseline;</li>
@@ -124,9 +126,14 @@ ABOUT_HTML = f"""<section class="panel">
         </li>
         <li><b>sklearnex KMeans</b> fits ~3x faster and is never slower than
         scikit-learn.</li>
-        <li><b><dfn>Array API</dfn></b> backends are mixed. Only <b>LogisticRegression</b> and
-        <b>Ridge</b> are benchmarked for now:
+        <li><b><dfn>Array API</dfn></b> backends are mixed. Only <b>LogisticRegression</b>,
+        <b>Ridge</b> and <b>PCA</b> are benchmarked for now (PCA only on the
+        machines with an Intel or NVIDIA GPU):
           <ul>
+            <li>PCA is ~2.5x to 24x faster on GPU, except on
+            <code>fashion_mnist_784</code> with <b><dfn>PyTorch</dfn></b> on
+            the Intel GPUs. There, PyTorch runs the eigendecomposition of the covariance
+            matrix on the CPU, which is slow and noisy with 784 features.</li>
             <li>LogisticRegression on GPU is fairly fast.</li>
             <li>Ridge uses the <dfn>SVD</dfn> solver instead of <dfn>Cholesky</dfn> under Array API,
             which makes it slower
@@ -214,7 +221,8 @@ ABOUT_HTML = f"""<section class="panel">
       <code>sklearn-torch-cpu</code> and <code>sklearn-torch-gpu</code>.</p>
       <p><b>Random forests</b> and <b>extra trees</b> often have a different forest
       size on each machine: their times are rescaled to the same size, and their
-      metrics aren't compared when the sizes differ. <b>KMeans</b> is capped at 64
+      metrics aren't compared when the sizes differ. <b>KMeans</b>, and <b>DBSCAN</b>
+      and <b>KNeighborsClassifier</b> with brute force, are capped at 64
       threads on machines with more than 64 CPUs, to avoid an
       <a href="https://github.com/OpenMathLib/OpenBLAS/issues/5958">OpenBLAS crash</a>.</p>
     </details>
@@ -618,8 +626,8 @@ def generate(output_dir: Path) -> None:
         "machineNames": {h: HARDWARE_NAMES[h] for h in hardware_hashes},
         "labelOrder": [*softwares, *HARDWARE_ORDER],
         "hardwareColors": hardware_colors(),
-        # The palette is shorter than the softwares: the ones shown together by default
-        # come first, so they get different colors.
+        # Colors repeat if there are more softwares than SERIES_COLORS: the ones shown
+        # together by default come first, so that they'd still get different colors.
         "softwareColors": variant_color_map(
             sorted(softwares, key=lambda software: _software_group(software) == "non-pypi")
         ),

@@ -30,25 +30,41 @@ and a fixed number of iterations (`tol=1e-9`, `max_iter=100`):
 unlike the linear/tree cases above, the interesting axis here is
 n_samples/n_clusters, not per-model hyperparameter tuning.
 
-HDBSCAN runs at its defaults on subsamples: scikit-learn's implementation
-is single-threaded and its fit time grows quadratically with n_samples,
+HDBSCAN runs on subsamples, at its defaults except on `fraud`: scikit-learn's
+implementation is single-threaded and its fit time grows quadratically with n_samples,
 even on 3 features (1s for 20,000 points, 28s for 100,000, 7min 30s for
 348,000 on a laptop). Most cases use low-dimensional spatial data, what
 density-based clustering is mostly used for. In high dimension its default
 KD-tree is slow (32s for 5,000 x 784 pixels) and most points end up as
-noise, so embeddings only get one small case. `susy` adds a tabular case
-with 18 features.
+noise, so embeddings only get one small case. `fraud` adds a tabular case
+with 30 features. `susy` isn't used for clustering: it has no groups, and
+nearly all the points outside of the noise end up in a single cluster. cuML is
+expected to find other clusters than scikit-learn (ARI of 0.7 to 0.85), except on
+`sift`.
 
 DBSCAN runs on the same datasets, on more samples since it is much faster.
 Its default `eps=0.5` means nothing on most data, so each case sets `eps` to
 about the median distance to the 5th neighbor (`min_samples=5` is the
-default): around 30% of noise, and several clusters. Update `eps` when
+default): 30 to 45% of noise, and several clusters. Update `eps` when
 changing the number of samples. With `algorithm="auto"`, scikit-learn uses a
 KD-tree up to 15 features and brute force above. sklearnex only has brute
 force, and it is the default of cuML. The cases run in float32, as most GPUs
-are much slower in float64 (`susy` with cuML on an L4: 1.3s instead of 24s).
+are much slower in float64 (`fraud` with cuML on an L4: 1.5s instead of 24s).
 The full `road_network_points` stays in float64: with its small `eps`,
 sklearnex is not precise enough in float32 and finds other clusters.
+
+PCA keeps a fixed number of components. With `svd_solver="auto"`, all the cases
+have enough samples per feature for scikit-learn to pick `covariance_eigh`. The
+randomized solver, its pick for wider data, isn't covered: sklearnex falls back
+to scikit-learn for it, and cuML doesn't have it.
+
+For KNeighborsClassifier, the time that matters is `predict`: `fit` only builds a
+KD-tree, or stores the data for brute force. `algorithm="auto"` picks a KD-tree
+up to 15 features and brute force above, in scikit-learn and sklearnex. cuML
+always runs brute force.
+
+PCA and KNeighborsClassifier run in float32 as well, but PCA on
+`year_prediction_msd`, whose features have very different scales.
 """
 from typing import Callable, Iterable
 
@@ -63,8 +79,8 @@ BENCH = {"n_runs": 5}
 # regions") on many-core machines with every OpenBLAS build: it calls gemm
 # concurrently from every OpenMP thread, which exhausts OpenBLAS's fixed pool of
 # memory buffers, see https://github.com/OpenMathLib/OpenBLAS/issues/5958.
-# MKL and sklearnex don't need the cap. The brute force of DBSCAN calls gemm the
-# same way, and crashes too.
+# MKL and sklearnex don't need the cap. The brute force of DBSCAN and
+# KNeighborsClassifier calls gemm the same way, and crashes too.
 _KMEANS_ENV = {}
 if cpu_count() > 64 and pixi_env_runs_sklearn_on_openblas():
     _KMEANS_ENV["OMP_NUM_THREADS"] = "64"
@@ -113,6 +129,8 @@ DEFAULT_PREPROCESSING_KIND = {
     "KMeans": None,
     "HDBSCAN": None,
     "DBSCAN": None,
+    "PCA": None,
+    "KNeighborsClassifier": None,
 }
 
 # TODO? use Ridge on some clf datasets
@@ -347,6 +365,14 @@ def covtype(implem: dict):
             "n_jobs": -1,
         },
     }
+    # KNeighborsClassifier, KD-tree on the 12 ordinal-encoded columns: accuracy
+    # 0.969, ~0.2s/predict of 116,000 rows, after a fit of ~0.4s.
+    yield {
+        "estimator": "KNeighborsClassifier",
+        "estimator_params": {"n_neighbors": 5, "n_jobs": -1},
+        "preprocessing_kind": "trees",
+        "dtype": "float32",
+    }
     if implem["library"] == "sklearn":
         # HistGradientBoostingClassifier, hgb/native-categorical: ROC AUC
         # (OVR, weighted) 0.995.
@@ -391,6 +417,15 @@ def susy(implem: dict):
             "n_jobs": -1,
         },
         "preprocessing_kind": None,
+    }
+    # KNeighborsClassifier, brute force: accuracy 0.785, ~1s/predict
+    # of 10,000 rows.
+    yield {
+        "estimator": "KNeighborsClassifier",
+        "estimator_params": {"n_neighbors": 50, "n_jobs": -1},
+        "dtype": "float32",
+        "split_kwargs": {"train_size": 200000, "test_size": 10000},
+        "bench": KMEANS_BENCH,
     }
     if implem["library"] == "sklearn":
         # HistGradientBoostingClassifier, hgb (no categorical columns, so
@@ -455,6 +490,15 @@ def year_prediction_msd(implem: dict):
                 "early_stopping": False,
             },
         }
+
+
+@real_case_dataset("year_prediction_msd", "decomposition", "normal")
+def year_prediction_msd_pca(implem: dict):
+    # PCA, 515345 x 90: 94% of the variance, ~0.15s/fit.
+    yield {
+        "estimator": "PCA",
+        "estimator_params": {"n_components": 20},
+    }
 
 
 @real_case_dataset("fraud", "classification", "normal")
@@ -641,25 +685,51 @@ def susy_regression(implem: dict):
     }
 
 
-@real_case_dataset("susy", "clustering", "normal")
-def susy_clustering(implem: dict):
-    # Same already standardized features, without the target: 18 features,
-    # between the spatial and the embedding cases below.
+@real_case_dataset("susy", "decomposition", "normal")
+def susy_pca(implem: dict):
+    # PCA on many rows and few features: 91% of the variance, ~0.1s/fit.
+    yield {
+        "estimator": "PCA",
+        "estimator_params": {"n_components": 8},
+        "dtype": "float32",
+    }
 
-    # DBSCAN, brute force: ~14s/fit.
+
+@real_case_dataset("mnist", "classification", "normal")
+def mnist(implem: dict):
+    # KNeighborsClassifier on raw pixels, 60000 x 784, brute force: accuracy
+    # 0.973, ~3s/predict of 10,000 rows. The quality metrics predict once more.
+    yield {
+        "estimator": "KNeighborsClassifier",
+        "estimator_params": {"n_neighbors": 5, "n_jobs": -1},
+        "dtype": "float32",
+        "bench": {**KMEANS_BENCH, "time_limit": 600},
+    }
+
+
+@real_case_dataset("fraud", "clustering", "normal")
+def fraud_clustering(implem: dict):
+    # Card transactions, 30 features: between the spatial and the embedding cases
+    # below. Standardized, or the amount and the time of day would dominate the
+    # distances. Shuffled, as the rows are in chronological order.
+
+    # DBSCAN, brute force: ~19s/fit.
     yield {
         "estimator": "DBSCAN",
-        "estimator_params": {"eps": 0.83, **_DBSCAN_PARAMS},
+        "estimator_params": {"eps": 1.4, **_DBSCAN_PARAMS},
+        "preprocessing_kind": "standard",
         "dtype": "float32",
-        "split_kwargs": {"train_size": 200000, "test_size": 1000},
+        "split_kwargs": {"train_size": 200000, "test_size": 1000, "shuffle": True},
         "bench": KMEANS_BENCH,
     }
-    # HDBSCAN: ~9s/fit.
+    # HDBSCAN: ~6s/fit. With the default `min_cluster_size=5`, some of the splits
+    # end up with a single cluster of 99% of the points.
     if implem["library"] in HDBSCAN_LIBRARIES:
         yield {
             "estimator": "HDBSCAN",
-            "estimator_params": {},
-            "split_kwargs": {"train_size": 40000, "test_size": 1000},
+            "estimator_params": {"min_cluster_size": 50, "min_samples": 5},
+            "preprocessing_kind": "standard",
+            "split_kwargs": {"train_size": 20000, "test_size": 1000, "shuffle": True},
         }
 
 
@@ -705,6 +775,15 @@ def sift(implem: dict):
         }
 
 
+@real_case_dataset("sift", "decomposition", "normal")
+def sift_pca(implem: dict):
+    # PCA, 1,000,000 x 128: 83% of the variance, ~0.15s/fit.
+    yield {
+        "estimator": "PCA",
+        "estimator_params": {"n_components": 32},
+    }
+
+
 @real_case_dataset("nytimes_256", "clustering", "fast")
 def nytimes_256(implem: dict):
     # ANN-benchmarks vertical: NYTimes bag-of-words document embeddings,
@@ -736,6 +815,16 @@ def fashion_mnist_784(implem: dict):
         "estimator": "KMeans",
         "estimator_params": {"n_clusters": 100, **_KMEANS_PARAMS},
         "bench": KMEANS_BENCH,
+    }
+
+
+@real_case_dataset("fashion_mnist_784", "decomposition", "normal")
+def fashion_mnist_784_pca(implem: dict):
+    # PCA on pixels, the case with the biggest covariance matrix: 86% of the
+    # variance, ~0.1s/fit.
+    yield {
+        "estimator": "PCA",
+        "estimator_params": {"n_components": 50},
     }
 
 

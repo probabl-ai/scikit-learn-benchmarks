@@ -163,6 +163,13 @@
   },
   "categorical": true
  },
+ "mnist": {
+  "default_split": {
+   "test_size": 10000,
+   "shuffle": false
+  },
+  "n_classes": 10
+ },
  "nytimes_256": {
   "default_split": {
    "train_size": 290000,

@@ -16,9 +16,12 @@ import re
 import shutil
 import subprocess
 
+import numpy as np
 import pytest
+from sklearn.metrics import adjusted_rand_score
 
 from dashboards import gen_cross_comparison
+from sklbench.reporting.matching import Match, read_all_results
 
 
 LAPTOP, XEON, DESKTOP, EPYC, L4 = "3b5e61", "534824", "332097", "96b480", "d189c4"
@@ -140,8 +143,9 @@ class Results:
         attributes=None,
         env=None,
         age=0,
+        labels=None,
     ):
-        """`fit`, `predict` and `preprocessing` are times in ms, one per repeat."""
+        """`labels` are the clusters found by each repeat. `fit`, `predict` and `preprocessing` are times in ms, one per repeat."""
         n_samples = data.get("generation_kwargs", {}).get("n_samples", 5000)
         desc = {"samples": n_samples, "features": 20}
         runs = []
@@ -155,6 +159,8 @@ class Results:
                 "metrics": metrics or {},
                 "attributes": attributes or {},
             })
+            if labels is not None:
+                runs[-1]["sampled_labels"] = " ".join(map(str, labels[index]))
         case = self._case(variant, estimator, params, data, env=env)
         self._write(hardware, variant["software"], case, runs, age)
 
@@ -228,6 +234,11 @@ def table(rendered: dict, category: str) -> list[dict]:
     return row["table"]["rows"] if row["table"] else []
 
 
+def table_fields(rendered: dict, category: str) -> set[str]:
+    row = next(row for row in rendered["grid"]["rows"] if row["category"] == category)
+    return {column["field"] for column in row["table"]["columns"]}
+
+
 def plot_points(plot: dict | None) -> list[Point]:
     points = []
     if plot is None:
@@ -277,11 +288,39 @@ def test_predict_times_are_left_out(results):
     results.add(LAPTOP, SKLEARN, fit=[100], predict=[10])
     results.add(LAPTOP, SKLEARNEX, fit=[50], predict=[40])
 
-    rendered, config = render([{"baseline": f"sklearn-pypi__{LAPTOP}", "target": f"hardware-{LAPTOP}"}])
-    assert only(points(rendered[0])).speedup == pytest.approx(2)
-    fields = [spec["column"]["field"] for spec in config["columns"] if "column" in spec]
+    rendered = on_machine(LAPTOP)
+    assert only(points(rendered)).speedup == pytest.approx(2)
+    fields = table_fields(rendered, "linear")
     assert "fit_time" in fields and not any(field.startswith("predict_") for field in fields)
-    assert all(row.get("predict_time") is None for row in table(rendered[0], "linear"))
+    assert all(row.get("predict_time") is None for row in table(rendered, "linear"))
+
+
+def test_neighbors_are_compared_on_predict(results):
+    estimator = "KNeighborsClassifier"
+    scores = {"fit": {}, "predict": {"ROC AUC": 0.9}}
+    worse = {"fit": {}, "predict": {"ROC AUC": 0.5}}
+    results.add(LAPTOP, SKLEARN, fit=[1], predict=[100], estimator=estimator, metrics=scores)
+    results.add(LAPTOP, SKLEARNEX, fit=[4], predict=[50], estimator=estimator, metrics=scores)
+    results.add(LAPTOP, MKL, fit=[1], predict=[25], estimator=estimator, metrics=worse)
+    # In the same plot, but compared on fit.
+    results.add(LAPTOP, SKLEARN, fit=[100], predict=[1], estimator="PCA")
+    results.add(LAPTOP, SKLEARNEX, fit=[10], predict=[1], estimator="PCA")
+
+    rendered = on_machine(LAPTOP, softwareGroups=["non-pypi", "other-packages"])
+    assert not points(rendered, "linear")
+    by_candidate_time = by_time(points(rendered, "others"), 100)
+    assert by_candidate_time[50].symbol == "circle"
+    assert by_candidate_time[25].symbol == "diamond-open"
+    assert by_candidate_time[10].symbol == "circle"
+    assert {"fit_time", "predict_time", "predict_speedup"} <= table_fields(rendered, "others")
+    rows = [row for row in table(rendered, "others") if row["variant"] == "sklearnex-cpu"]
+    pca_row = only([row for row in rows if row["estimator"] == "PCA"])
+    assert pca_row["fit_speedup"] == pytest.approx(10)
+    assert pca_row.get("predict_time") is None
+    row = only([row for row in rows if row["estimator"] == estimator])
+    assert row["n_samples"] == N_SAMPLES
+    assert (row["fit_time"], row["predict_time"]) == (pytest.approx(4), pytest.approx(50))
+    assert (row["fit_speedup"], row["predict_speedup"]) == (pytest.approx(0.25), pytest.approx(2))
 
 
 def test_speedup_uses_the_median_of_repeats(results):
@@ -542,6 +581,41 @@ def test_metric_difference_gives_a_diamond_within_tolerance_a_circle(results):
 
     symbols = sorted(point.symbol for point in points(on_machine(LAPTOP)))
     assert symbols == ["circle", "diamond-open"]
+
+
+def test_clusterings_are_compared_on_their_labels(results):
+    rng = np.random.default_rng(0)
+    labels = rng.integers(-1, 5, size=(2, 300))
+    # The same clusters, numbered differently.
+    renumbered = 4 - labels
+    # Closer to the baseline than chance, but too far from it.
+    changed = np.where(rng.random(labels.shape) < 0.2, rng.integers(-1, 5, size=labels.shape), labels)
+    old_metrics = {"fit": {"n_clusters": 5, "homogeneity": 1.0}}
+    metrics = {"fit": {"n_clusters": 5}}
+    case = {"estimator": "DBSCAN", "predict": [1, 1]}
+    results.add(LAPTOP, SKLEARN, fit=[100] * 2, labels=labels, metrics=metrics, **case)
+    results.add(LAPTOP, SKLEARNEX, fit=[50] * 2, labels=renumbered, metrics=metrics, **case)
+    results.add(LAPTOP, MKL, fit=[25] * 2, labels=changed, metrics=metrics, **case)
+    # Recorded before the labels were.
+    results.add(LAPTOP, CF_DEFAULT, fit=[10] * 2, metrics=old_metrics, **case)
+
+    rendered = on_machine(LAPTOP, softwareGroups=["non-pypi", "other-packages"])
+    symbols = {time: point.symbol for time, point in by_time(points(rendered, "clustering"), 100).items()}
+    assert symbols == {50: "circle", 25: "diamond-open", 10: "circle"}
+
+    expected = np.mean([adjusted_rand_score(*pair) for pair in zip(labels, changed)])
+    aris = {row["variant"]: row.get("ari") for row in table(rendered, "clustering")}
+    assert aris["sklearnex-cpu"] == pytest.approx(1)
+    assert aris["sklearn-cf-mkl"] == pytest.approx(expected)
+    assert aris["sklearn-cf-default"] is None
+
+    # The pull request comparison pages pair the results in Python.
+    fits = {result.software: result for result in read_all_results() if result.method == "fit"}
+    matching = {
+        software: Match(fits["pypi00"], fits[software], []).metrics_match
+        for software in ("intel0", "mkl000", "cfdef0")
+    }
+    assert matching == {"intel0": True, "mkl000": False, "cfdef0": True}
 
 
 @pytest.mark.parametrize(

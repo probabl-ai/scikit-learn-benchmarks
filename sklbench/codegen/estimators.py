@@ -82,6 +82,7 @@ parameter_adapters = {
     ("cuml", "RandomForestRegressor"): "cuml_estimators.RandomForestRegressor",
     ("cuml", "KMeans"): "cuml_estimators.KMeans",
     ("cuml", "DBSCAN"): "cuml_estimators.DBSCAN",
+    ("cuml", "HDBSCAN"): "cuml_estimators.HDBSCAN",
     ("xgboost", "XGBClassifier"): "gbdt_xgboost.XGBClassifier",
     ("xgboost", "XGBRegressor"): "gbdt_xgboost.XGBRegressor",
     ("catboost", "CatBoostClassifier"): "gbdt_catboost.CatBoostClassifier",

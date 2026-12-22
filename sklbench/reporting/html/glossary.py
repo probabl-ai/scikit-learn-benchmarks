@@ -157,7 +157,9 @@ TERMS = {
     ),
     "metrics": Term(
         "Scores of the fitted model on held-out data (ROC AUC, R2 score). They "
-        "check that the compared implementations learn equivalent models.",
+        "check that the compared implementations learn equivalent models. For DBSCAN "
+        "and HDBSCAN, the adjusted Rand index (ARI) tells how close the clusters are "
+        "to those of the baseline: 1 means the same clusters, 0 unrelated ones.",
         glossary="evaluation-metric",
     ),
     "solver": Term(

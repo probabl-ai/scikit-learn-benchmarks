@@ -18,8 +18,8 @@ from ..envs import (
     profile_viewer_url,
 )
 from ..matching import (
-    BenchmarkRecord, Match, MethodResult, fitted_solver, is_real_dataset,
-    significant_metric_difference,
+    MIN_ARI, BenchmarkRecord, Match, MethodResult, fitted_solver, is_real_dataset,
+    mean_ari, significant_metric_difference,
 )
 from ..scripts import script_url
 from ..utils import stable_json, without_keys
@@ -523,6 +523,15 @@ COLUMNS: list[ColumnSpec | ColumnGroupSpec] = [
         sorter="number",
         formatter_name="score",
     ),
+    # Adjusted Rand index with the clusters of the baseline.
+    ColumnSpec(
+        "ARI",
+        "ari",
+        visibility=ColumnVisibility.IF_ANY,
+        header_filter=False,
+        sorter="number",
+        formatter_name="score",
+    ),
     ColumnSpec(
         "profile link",
         "profile_url",
@@ -579,6 +588,7 @@ def _base_row(
         "predict_speedup": None,
         "roc_auc": None,
         "r2": None,
+        "ari": None,
         "is_baseline": False,
         "profile_url": profile_url,
         "profile_url_label": profile_url_label,
@@ -676,9 +686,13 @@ def export_columns() -> list[dict]:
     for spec in COLUMNS:
         if isinstance(spec, ColumnGroupSpec):
             columns.append({"group": spec.field_prefix, "allowedKeys": spec.allowed_keys})
-        elif not spec.field.startswith("predict_"):
+        else:
+            # Only the neighbors estimators have predict times on the page.
+            visibility = (
+                ColumnVisibility.IF_ANY if spec.field.startswith("predict_") else spec.visibility
+            )
             columns.append({
-                "visibility": "custom" if spec.custom_show else spec.visibility.value,
+                "visibility": "custom" if spec.custom_show else visibility.value,
                 "column": _spec_column_dict(spec, title=spec.title),
             })
     return columns
@@ -755,6 +769,12 @@ def _add_scores(
         difference = significant_metric_difference(base_test_metrics[metric_name], values)
         if difference:
             row[f"{field}_cmp"] = "better" if difference > 0 else "worse"
+    if base_result is not None and base_result is not result:
+        ari = mean_ari(base_result, result)
+        if ari is not None:
+            row["ari"] = ari
+            if ari < MIN_ARI[result.case["algorithm"]["estimator"]]:
+                row["ari_cmp"] = "worse"
 
 
 def _add_result_method(
