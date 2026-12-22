@@ -42,6 +42,12 @@ KMeans tunes its number of clusters, with two seeds each.
 A `space` maps a pipeline parameter to its list of values. An entry whose
 values are dicts sets several parameters at once (for example an encoding and
 the options that only apply to it).
+
+scikit-learn-intelex (the `intel` environment, on CPU) runs the same searches,
+except the HistGradientBoosting ones: it has no such estimator. Its forests
+don't support missing values (they would fall back to scikit-learn), so their
+preprocessing imputes them. They bin the features (`max_bins=256`, the
+default), scikit-learn's don't.
 """
 
 import math
@@ -360,12 +366,24 @@ def _threads_per_fit(fit_memory_gib: float) -> int:
     return 2 ** max(0, math.ceil(math.log2(fit_memory_gib)))
 
 
+def _is_supported(search: dict, implem: dict) -> bool:
+    # sklearnex would only re-export the estimator of scikit-learn.
+    return implem["library"] == "sklearn" or not search["estimator"].startswith("HistGradientBoosting")
+
+
+def _preprocessing_kwargs(search: dict, implem: dict) -> dict:
+    kwargs = search.get("preprocessing_kwargs", {})
+    if implem["library"] == "sklearnex" and search.get("preprocessing_kind") == "trees":
+        return {**kwargs, "remove_nans": True}
+    return kwargs
+
+
 def generate_cases() -> list[HPTuningCase]:
-    # scikit-learn on CPU only for now.
+    # On CPU only for now.
     implementations = [
         implem
         for implem in implementations_for_pixi_env()
-        if implem["library"] == "sklearn"
+        if implem["library"] in ("sklearn", "sklearnex")
         and implem.get("data_library") is None
         and implem.get("device") in (None, "cpu")
     ]
@@ -374,6 +392,8 @@ def generate_cases() -> list[HPTuningCase]:
     for search in SEARCHES:
         threads_per_fit = _threads_per_fit(search["fit_memory_gib"])
         for implem in implementations:
+            if not _is_supported(search, implem):
+                continue
             cases.append(HPTuningCase(
                 bench=BENCH,
                 algorithm=Algorithm(
@@ -386,7 +406,7 @@ def generate_cases() -> list[HPTuningCase]:
                 data=Data(
                     dataset=search["dataset"],
                     preprocessing_kind=search.get("preprocessing_kind"),
-                    preprocessing_kwargs=search.get("preprocessing_kwargs", {}),
+                    preprocessing_kwargs=_preprocessing_kwargs(search, implem),
                 ),
                 implementation=implem,
                 hptuning=HPTuning(
