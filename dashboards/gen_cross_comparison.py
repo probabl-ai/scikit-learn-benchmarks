@@ -626,8 +626,8 @@ def generate(output_dir: Path) -> None:
         "machineNames": {h: HARDWARE_NAMES[h] for h in hardware_hashes},
         "labelOrder": [*softwares, *HARDWARE_ORDER],
         "hardwareColors": hardware_colors(),
-        # The palette is shorter than the softwares: the ones shown together by default
-        # come first, so they get different colors.
+        # Colors repeat if there are more softwares than SERIES_COLORS: the ones shown
+        # together by default come first, so that they'd still get different colors.
         "softwareColors": variant_color_map(
             sorted(softwares, key=lambda software: _software_group(software) == "non-pypi")
         ),

@@ -23,6 +23,9 @@ SERIES_COLORS = [
     "#e377c2",
     "#9aa500",
     "#7ac5ec",
+    "#8b1e3f",
+    "#2a35a8",
+    "#0b5a1e",
 ]
 
 TEXT_COLOR = "#222832"
