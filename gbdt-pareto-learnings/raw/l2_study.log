@@ -1,0 +1,127 @@
+# 126 tasks
+covtype hgb seed=2 l2=1.0 auc_200=0.99237 auc_500=0.99671 max_abs_leaf=7.29 fit=157s
+covtype hgb seed=5 l2=1.0 auc_200=0.99280 auc_500=0.99673 max_abs_leaf=7.21 fit=186s
+covtype hgb seed=8 l2=1.0 auc_200=0.99221 auc_500=0.99667 max_abs_leaf=7.16 fit=226s
+covtype hgb seed=5 l2=0.1 auc_200=0.99279 auc_500=0.99689 max_abs_leaf=9.15 fit=228s
+covtype hgb seed=8 l2=0.1 auc_200=0.99251 auc_500=0.99665 max_abs_leaf=9.05 fit=232s
+covtype hgb seed=1 l2=1.0 auc_200=0.99234 auc_500=0.99659 max_abs_leaf=7.09 fit=236s
+covtype hgb seed=2 l2=0.1 auc_200=0.99258 auc_500=0.99673 max_abs_leaf=9.21 fit=244s
+covtype hgb seed=1 l2=0.1 auc_200=0.99263 auc_500=0.99659 max_abs_leaf=8.90 fit=247s
+covtype hgb_target seed=5 l2=0.1 auc_200=0.99263 auc_500=0.99677 max_abs_leaf=9.06 fit=311s
+covtype hgb seed=9 l2=0.1 auc_200=0.99304 auc_500=0.99696 max_abs_leaf=9.21 fit=168s
+covtype hgb_target seed=5 l2=1.0 auc_200=0.99252 auc_500=0.99672 max_abs_leaf=7.21 fit=363s
+covtype hgb_target seed=1 l2=0.1 auc_200=0.99263 auc_500=0.99660 max_abs_leaf=9.02 fit=376s
+covtype hgb seed=14 l2=0.1 auc_200=0.99252 auc_500=0.99669 max_abs_leaf=9.21 fit=160s
+covtype hgb seed=9 l2=1.0 auc_200=0.99253 auc_500=0.99673 max_abs_leaf=7.19 fit=208s
+covtype hgb_target seed=1 l2=1.0 auc_200=0.99238 auc_500=0.99661 max_abs_leaf=7.09 fit=412s
+shuttle shuttle seed=0 l2=0.1 test_logloss=0.00253 test_acc=0.99957 n_iter=53 max_abs_leaf=26.41 fit=1s
+shuttle shuttle seed=0 l2=1.0 test_logloss=0.00149 test_acc=0.99966 n_iter=98 max_abs_leaf=8.74 fit=2s
+shuttle shuttle seed=1 l2=0.1 test_logloss=0.00004 test_acc=1.00000 n_iter=100 max_abs_leaf=26.58 fit=2s
+shuttle shuttle seed=1 l2=1.0 test_logloss=0.00007 test_acc=1.00000 n_iter=100 max_abs_leaf=8.69 fit=2s
+shuttle shuttle seed=2 l2=0.1 test_logloss=0.00221 test_acc=0.99983 n_iter=50 max_abs_leaf=26.41 fit=1s
+shuttle shuttle seed=2 l2=1.0 test_logloss=0.00091 test_acc=0.99983 n_iter=96 max_abs_leaf=8.67 fit=2s
+shuttle shuttle seed=3 l2=0.1 test_logloss=0.00053 test_acc=0.99991 n_iter=100 max_abs_leaf=26.41 fit=2s
+shuttle shuttle seed=3 l2=1.0 test_logloss=0.00015 test_acc=1.00000 n_iter=100 max_abs_leaf=8.71 fit=2s
+shuttle shuttle seed=4 l2=0.1 test_logloss=0.00045 test_acc=0.99991 n_iter=100 max_abs_leaf=26.24 fit=2s
+shuttle shuttle seed=4 l2=1.0 test_logloss=0.00064 test_acc=0.99983 n_iter=100 max_abs_leaf=8.69 fit=2s
+binary fraud seed=0 l2=0.1 test_logloss=0.00608 test_auc=0.90268 n_iter=11 max_abs_leaf=129.12 fit=2s
+binary fraud seed=0 l2=1.0 test_logloss=0.00277 test_auc=0.98596 n_iter=50 max_abs_leaf=17.53 fit=5s
+binary fraud seed=1 l2=0.1 test_logloss=0.00506 test_auc=0.95542 n_iter=45 max_abs_leaf=90.14 fit=4s
+binary fraud seed=1 l2=1.0 test_logloss=0.00292 test_auc=0.97272 n_iter=38 max_abs_leaf=17.38 fit=4s
+binary fraud seed=2 l2=0.1 test_logloss=0.00483 test_auc=0.97876 n_iter=50 max_abs_leaf=40.42 fit=5s
+covtype hgb seed=14 l2=1.0 auc_200=0.99245 auc_500=0.99665 max_abs_leaf=6.77 fit=216s
+binary fraud seed=2 l2=1.0 test_logloss=0.00296 test_auc=0.97185 n_iter=66 max_abs_leaf=17.71 fit=6s
+binary fraud seed=3 l2=0.1 test_logloss=0.00639 test_auc=0.93408 n_iter=45 max_abs_leaf=40.21 fit=4s
+binary fraud seed=3 l2=1.0 test_logloss=0.00284 test_auc=0.98316 n_iter=45 max_abs_leaf=17.60 fit=4s
+binary fraud seed=4 l2=0.1 test_logloss=0.00413 test_auc=0.96327 n_iter=49 max_abs_leaf=41.14 fit=4s
+binary fraud seed=4 l2=1.0 test_logloss=0.00289 test_auc=0.98411 n_iter=58 max_abs_leaf=17.66 fit=5s
+binary kddcup09_churn seed=0 l2=0.1 test_logloss=0.24942 test_auc=0.67058 n_iter=20 max_abs_leaf=0.83 fit=5s
+binary kddcup09_churn seed=0 l2=1.0 test_logloss=0.24841 test_auc=0.67562 n_iter=20 max_abs_leaf=0.55 fit=5s
+binary kddcup09_churn seed=1 l2=0.1 test_logloss=0.24679 test_auc=0.69547 n_iter=23 max_abs_leaf=0.81 fit=6s
+binary kddcup09_churn seed=1 l2=1.0 test_logloss=0.24865 test_auc=0.68879 n_iter=27 max_abs_leaf=0.50 fit=6s
+binary kddcup09_churn seed=2 l2=0.1 test_logloss=0.25426 test_auc=0.66959 n_iter=36 max_abs_leaf=1.02 fit=7s
+covtype hgb seed=0 l2=0.1 auc_200=0.99256 auc_500=0.99673 max_abs_leaf=9.16 fit=172s
+binary kddcup09_churn seed=2 l2=1.0 test_logloss=0.25090 test_auc=0.67554 n_iter=30 max_abs_leaf=0.72 fit=6s
+binary kddcup09_churn seed=3 l2=0.1 test_logloss=0.24847 test_auc=0.68454 n_iter=25 max_abs_leaf=0.88 fit=6s
+binary kddcup09_churn seed=3 l2=1.0 test_logloss=0.25081 test_auc=0.67854 n_iter=29 max_abs_leaf=0.55 fit=6s
+binary kddcup09_churn seed=4 l2=0.1 test_logloss=0.24942 test_auc=0.67846 n_iter=23 max_abs_leaf=0.89 fit=6s
+binary bank_marketing seed=0 l2=0.1 test_logloss=0.20169 test_auc=0.93131 n_iter=80 max_abs_leaf=1.14 fit=1s
+binary bank_marketing seed=0 l2=1.0 test_logloss=0.20123 test_auc=0.93139 n_iter=88 max_abs_leaf=0.61 fit=1s
+binary bank_marketing seed=1 l2=0.1 test_logloss=0.19466 test_auc=0.93534 n_iter=73 max_abs_leaf=1.28 fit=1s
+binary bank_marketing seed=1 l2=1.0 test_logloss=0.19373 test_auc=0.93584 n_iter=100 max_abs_leaf=0.60 fit=1s
+binary bank_marketing seed=2 l2=0.1 test_logloss=0.19134 test_auc=0.93785 n_iter=100 max_abs_leaf=0.83 fit=1s
+binary kddcup09_churn seed=4 l2=1.0 test_logloss=0.25007 test_auc=0.67616 n_iter=27 max_abs_leaf=0.54 fit=6s
+binary bank_marketing seed=2 l2=1.0 test_logloss=0.19067 test_auc=0.93844 n_iter=100 max_abs_leaf=0.59 fit=1s
+binary bank_marketing seed=3 l2=0.1 test_logloss=0.19704 test_auc=0.93789 n_iter=71 max_abs_leaf=1.11 fit=1s
+binary bank_marketing seed=3 l2=1.0 test_logloss=0.19565 test_auc=0.93886 n_iter=75 max_abs_leaf=0.64 fit=1s
+binary bank_marketing seed=4 l2=0.1 test_logloss=0.19530 test_auc=0.93258 n_iter=71 max_abs_leaf=1.24 fit=1s
+binary bank_marketing seed=4 l2=1.0 test_logloss=0.19470 test_auc=0.93356 n_iter=86 max_abs_leaf=0.63 fit=1s
+binary kick seed=0 l2=0.1 test_logloss=0.29543 test_auc=0.76547 n_iter=39 max_abs_leaf=0.75 fit=2s
+binary kick seed=0 l2=1.0 test_logloss=0.29562 test_auc=0.76769 n_iter=47 max_abs_leaf=0.69 fit=2s
+binary kick seed=1 l2=0.1 test_logloss=0.28961 test_auc=0.75899 n_iter=37 max_abs_leaf=0.76 fit=2s
+binary kick seed=1 l2=1.0 test_logloss=0.29043 test_auc=0.75870 n_iter=44 max_abs_leaf=0.67 fit=2s
+binary kick seed=2 l2=0.1 test_logloss=0.29331 test_auc=0.76714 n_iter=51 max_abs_leaf=0.75 fit=2s
+binary kick seed=2 l2=1.0 test_logloss=0.29193 test_auc=0.77049 n_iter=44 max_abs_leaf=0.69 fit=2s
+binary kick seed=3 l2=0.1 test_logloss=0.28930 test_auc=0.77209 n_iter=46 max_abs_leaf=0.80 fit=2s
+binary kick seed=4 l2=0.1 test_logloss=0.29257 test_auc=0.77193 n_iter=40 max_abs_leaf=0.74 fit=2s
+binary kick seed=3 l2=1.0 test_logloss=0.28936 test_auc=0.77236 n_iter=55 max_abs_leaf=0.68 fit=3s
+binary amazon_employee_access seed=0 l2=0.1 test_logloss=0.15487 test_auc=0.85105 n_iter=45 max_abs_leaf=1.30 fit=1s
+binary amazon_employee_access seed=0 l2=1.0 test_logloss=0.15496 test_auc=0.84989 n_iter=36 max_abs_leaf=0.98 fit=1s
+covtype hgb seed=0 l2=1.0 auc_200=0.99245 auc_500=0.99649 max_abs_leaf=7.09 fit=176s
+binary amazon_employee_access seed=1 l2=0.1 test_logloss=0.15126 test_auc=0.85419 n_iter=39 max_abs_leaf=1.40 fit=1s
+binary kick seed=4 l2=1.0 test_logloss=0.29358 test_auc=0.77039 n_iter=45 max_abs_leaf=0.69 fit=2s
+binary amazon_employee_access seed=1 l2=1.0 test_logloss=0.15299 test_auc=0.85506 n_iter=50 max_abs_leaf=1.04 fit=1s
+binary amazon_employee_access seed=2 l2=0.1 test_logloss=0.16024 test_auc=0.83010 n_iter=48 max_abs_leaf=1.14 fit=1s
+binary amazon_employee_access seed=2 l2=1.0 test_logloss=0.15884 test_auc=0.83720 n_iter=50 max_abs_leaf=0.96 fit=1s
+binary amazon_employee_access seed=3 l2=0.1 test_logloss=0.17388 test_auc=0.83063 n_iter=44 max_abs_leaf=1.11 fit=1s
+binary amazon_employee_access seed=3 l2=1.0 test_logloss=0.17372 test_auc=0.82867 n_iter=44 max_abs_leaf=1.02 fit=1s
+binary amazon_employee_access seed=4 l2=0.1 test_logloss=0.15632 test_auc=0.84882 n_iter=42 max_abs_leaf=1.30 fit=1s
+binary amazon_employee_access seed=4 l2=1.0 test_logloss=0.15724 test_auc=0.84686 n_iter=44 max_abs_leaf=0.86 fit=1s
+multiclass letter seed=1 l2=0.1 test_logloss=0.12683 test_acc=0.96300 n_iter=221 max_abs_leaf=2.66 fit=18s
+multiclass letter seed=0 l2=0.1 test_logloss=0.11759 test_acc=0.96450 n_iter=345 max_abs_leaf=2.65 fit=28s
+multiclass letter seed=1 l2=1.0 test_logloss=0.12428 test_acc=0.96350 n_iter=356 max_abs_leaf=2.42 fit=29s
+multiclass letter seed=2 l2=0.1 test_logloss=0.12831 test_acc=0.96225 n_iter=276 max_abs_leaf=2.65 fit=22s
+covtype hgb seed=7 l2=0.1 auc_200=0.99291 auc_500=0.99686 max_abs_leaf=9.57 fit=152s
+multiclass letter seed=3 l2=0.1 test_logloss=0.11536 test_acc=0.96650 n_iter=172 max_abs_leaf=2.70 fit=13s
+multiclass letter seed=4 l2=0.1 test_logloss=0.11770 test_acc=0.96325 n_iter=157 max_abs_leaf=2.70 fit=8s
+multiclass satimage seed=0 l2=0.1 test_logloss=0.24952 test_acc=0.91213 n_iter=56 max_abs_leaf=0.95 fit=1s
+multiclass satimage seed=0 l2=1.0 test_logloss=0.24601 test_acc=0.91446 n_iter=78 max_abs_leaf=0.89 fit=1s
+multiclass satimage seed=1 l2=0.1 test_logloss=0.23719 test_acc=0.93002 n_iter=74 max_abs_leaf=0.95 fit=1s
+multiclass satimage seed=1 l2=1.0 test_logloss=0.22755 test_acc=0.92924 n_iter=81 max_abs_leaf=0.89 fit=1s
+multiclass satimage seed=2 l2=0.1 test_logloss=0.19490 test_acc=0.93002 n_iter=53 max_abs_leaf=0.91 fit=1s
+multiclass satimage seed=2 l2=1.0 test_logloss=0.19467 test_acc=0.93002 n_iter=73 max_abs_leaf=0.88 fit=1s
+multiclass letter seed=2 l2=1.0 test_logloss=0.12819 test_acc=0.95650 n_iter=353 max_abs_leaf=2.45 fit=28s
+multiclass satimage seed=3 l2=0.1 test_logloss=0.26356 test_acc=0.91524 n_iter=55 max_abs_leaf=1.02 fit=1s
+multiclass satimage seed=3 l2=1.0 test_logloss=0.25349 test_acc=0.91446 n_iter=59 max_abs_leaf=0.89 fit=1s
+multiclass letter seed=0 l2=1.0 test_logloss=0.11597 test_acc=0.96325 n_iter=759 max_abs_leaf=2.43 fit=57s
+covtype hgb seed=7 l2=1.0 auc_200=0.99291 auc_500=0.99676 max_abs_leaf=7.15 fit=165s
+multiclass satimage seed=4 l2=0.1 test_logloss=0.22785 test_acc=0.92535 n_iter=56 max_abs_leaf=0.91 fit=1s
+multiclass satimage seed=4 l2=1.0 test_logloss=0.23170 test_acc=0.92224 n_iter=63 max_abs_leaf=0.88 fit=1s
+multiclass pendigits seed=1 l2=0.1 test_logloss=0.03404 test_acc=0.99136 n_iter=82 max_abs_leaf=1.04 fit=2s
+multiclass pendigits seed=1 l2=1.0 test_logloss=0.03138 test_acc=0.99136 n_iter=251 max_abs_leaf=1.02 fit=3s
+multiclass pendigits seed=0 l2=0.1 test_logloss=0.03924 test_acc=0.99227 n_iter=301 max_abs_leaf=1.03 fit=5s
+multiclass pendigits seed=3 l2=0.1 test_logloss=0.03177 test_acc=0.99045 n_iter=74 max_abs_leaf=1.04 fit=1s
+multiclass letter seed=3 l2=1.0 test_logloss=0.11402 test_acc=0.96775 n_iter=323 max_abs_leaf=2.45 fit=25s
+multiclass pendigits seed=2 l2=0.1 test_logloss=0.04822 test_acc=0.99045 n_iter=533 max_abs_leaf=1.04 fit=7s
+multiclass pendigits seed=3 l2=1.0 test_logloss=0.02623 test_acc=0.99181 n_iter=216 max_abs_leaf=1.02 fit=4s
+covtype hgb_target seed=14 l2=0.1 auc_200=0.99253 auc_500=0.99674 max_abs_leaf=9.21 fit=325s
+multiclass pendigits seed=2 l2=1.0 test_logloss=0.04170 test_acc=0.99181 n_iter=779 max_abs_leaf=1.02 fit=9s
+multiclass pendigits seed=4 l2=0.1 test_logloss=0.04144 test_acc=0.99136 n_iter=647 max_abs_leaf=1.04 fit=9s
+multiclass letter seed=4 l2=1.0 test_logloss=0.11552 test_acc=0.96275 n_iter=471 max_abs_leaf=2.42 fit=36s
+covtype hgb_target seed=14 l2=1.0 auc_200=0.99229 auc_500=0.99651 max_abs_leaf=6.77 fit=335s
+multiclass pendigits seed=0 l2=1.0 test_logloss=0.03582 test_acc=0.99136 n_iter=2000 max_abs_leaf=1.02 fit=23s
+covtype hgb_target seed=10 l2=1.0 auc_200=0.99235 auc_500=0.99658 max_abs_leaf=7.06 fit=363s
+covtype hgb_target seed=10 l2=0.1 auc_200=0.99250 auc_500=0.99661 max_abs_leaf=9.04 fit=367s
+multiclass connect-4 seed=1 l2=0.1 test_logloss=0.34381 test_acc=0.86753 n_iter=690 max_abs_leaf=0.57 fit=22s
+multiclass pendigits seed=4 l2=1.0 test_logloss=0.04091 test_acc=0.99045 n_iter=2000 max_abs_leaf=1.02 fit=31s
+multiclass connect-4 seed=0 l2=0.1 test_logloss=0.34898 test_acc=0.86123 n_iter=742 max_abs_leaf=0.53 fit=36s
+multiclass connect-4 seed=2 l2=1.0 test_logloss=0.34429 test_acc=0.86331 n_iter=817 max_abs_leaf=0.43 fit=26s
+multiclass connect-4 seed=3 l2=0.1 test_logloss=0.34452 test_acc=0.86923 n_iter=863 max_abs_leaf=0.70 fit=27s
+multiclass connect-4 seed=0 l2=1.0 test_logloss=0.34273 test_acc=0.86242 n_iter=914 max_abs_leaf=0.36 fit=42s
+multiclass connect-4 seed=1 l2=1.0 test_logloss=0.33693 test_acc=0.86997 n_iter=797 max_abs_leaf=0.38 fit=36s
+multiclass connect-4 seed=2 l2=0.1 test_logloss=0.34541 test_acc=0.86323 n_iter=818 max_abs_leaf=0.63 fit=36s
+multiclass connect-4 seed=4 l2=0.1 test_logloss=0.35171 test_acc=0.86279 n_iter=657 max_abs_leaf=0.74 fit=27s
+multiclass connect-4 seed=4 l2=1.0 test_logloss=0.34238 test_acc=0.86634 n_iter=924 max_abs_leaf=0.39 fit=27s
+multiclass connect-4 seed=3 l2=1.0 test_logloss=0.33973 test_acc=0.86893 n_iter=903 max_abs_leaf=0.49 fit=31s
+covtype hgb_target seed=0 l2=0.1 auc_200=0.99245 auc_500=0.99669 max_abs_leaf=9.16 fit=271s
+covtype hgb_target seed=0 l2=1.0 auc_200=0.99238 auc_500=0.99657 max_abs_leaf=7.09 fit=305s

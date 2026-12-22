@@ -426,6 +426,22 @@ def encoder_code(data, task: str, facts: dict, imports: dict, modules: set) -> E
         if not dataset.get("categorical"):
             return Encoder([])
         return Encoder(_hgb_encoder(imports, modules), uses_x=True)
+    if kind == "hgb_target":
+        _options(kind, options, {})
+        if not dataset.get("categorical"):
+            return Encoder([])
+        imports["sklbench_script_lib.encoders"] = ["CappedCategoriesWithTargetEncoding"]
+        # "auto" would take an integer regression target (a price, a year) for classes.
+        keywords = {"target_type": "continuous"} if task == "regression" else {}
+        line = call("encoder", "CappedCategoriesWithTargetEncoding", [], {"max_categories": 20} | keywords)
+        return Encoder([line], uses_y=True)
+    if kind == "catboost":
+        _options(kind, options, {})
+        if not dataset.get("categorical"):
+            return Encoder([])
+        imports["sklbench_script_lib.encoders"] = ["CategoryCapper"]
+        comment = "# Keeps every category: CatBoost encodes them itself."
+        return Encoder([comment, call("encoder", "CategoryCapper", [], {})])
     if kind is not None:
         raise KeyError(kind)
     return Encoder([], x_kind="sparse" if dataset.get("sparse") else "pandas")

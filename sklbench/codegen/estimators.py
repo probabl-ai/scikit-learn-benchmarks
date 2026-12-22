@@ -73,7 +73,8 @@ def get_module_members(
 WRAPPERS_PACKAGE = "sklbench_script_lib.wrappers"
 
 # Always used: they turn scikit-learn-like constructor parameters into the
-# ones of cuML.
+# ones of cuML, and make XGBoost and CatBoost default to one thread per
+# physical core like scikit-learn.
 parameter_adapters = {
     ("cuml", "LogisticRegression"): "cuml_estimators.LogisticRegression",
     ("cuml", "Ridge"): "cuml_estimators.Ridge",
@@ -82,6 +83,10 @@ parameter_adapters = {
     ("cuml", "KMeans"): "cuml_estimators.KMeans",
     ("cuml", "DBSCAN"): "cuml_estimators.DBSCAN",
     ("cuml", "HDBSCAN"): "cuml_estimators.HDBSCAN",
+    ("xgboost", "XGBClassifier"): "gbdt_xgboost.XGBClassifier",
+    ("xgboost", "XGBRegressor"): "gbdt_xgboost.XGBRegressor",
+    ("catboost", "CatBoostClassifier"): "gbdt_catboost.CatBoostClassifier",
+    ("catboost", "CatBoostRegressor"): "gbdt_catboost.CatBoostRegressor",
 }
 # Used when the case sets `algorithm.phase_timings`: they time the phases of `fit`.
 phase_timing_wrappers = {

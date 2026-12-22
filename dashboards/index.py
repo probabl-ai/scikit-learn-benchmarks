@@ -13,6 +13,7 @@ from dashboards import (
     HARDWARE_NAMES,
     dashboard_output_dir,
     gen_cross_comparison,
+    gen_gbdt_pareto,
     gen_hgb_scalability_breakdown,
     gen_hptuning_all_models,
     gen_hptuning_scalability,
@@ -78,6 +79,7 @@ DASHBOARDS = [
     for module, href in [
         (gen_cross_comparison, gen_cross_comparison.ENTRY_PAGE),
         (gen_hptuning_all_models, "hptuning_all_models.html"),
+        (gen_gbdt_pareto, "gbdt_pareto.html"),
         (gen_models_scalability, "models_scalability.html"),
         (gen_hptuning_scalability, "hptuning_scalability.html"),
         (gen_hgb_scalability_breakdown, "hgb_scaling.html"),
@@ -93,6 +95,7 @@ DASHBOARD_DESCRIPTIONS = {
     "hptuning_scalability.html": "<dfn>Speed-up</dfn> from evaluating search <dfn>candidates</dfn> in parallel.",
     "hptuning_all_models.html": "Realistic hyper-parameter searches on all the <dfn>CPU cores</dfn> of each machine: how they speed up on bigger machines, and with the conda-forge <dfn>build</dfn>.",
     "hgb_scaling.html": "Fit time per phase as the thread count grows.",
+    "gbdt_pareto.html": "HistGradientBoosting vs XGBoost, LightGBM and CatBoost: fit time vs accuracy over a range of <dfn>hyperparameters</dfn>.",
 }
 
 

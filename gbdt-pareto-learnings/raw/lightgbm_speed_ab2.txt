@@ -1,0 +1,9 @@
+kddcup09_churn         small_slow col   7.36s (hist   6.77s)  row   5.78s (hist   5.21s)  sparse   2.11s (hist   1.48s)  col/row 1.27 col/sparse 3.49  maxdiff row:0.0e+00 sparse:0.0e+00
+kddcup09_churn         longer     col  25.90s (hist  22.42s)  row  18.25s (hist  15.01s)  sparse  11.52s (hist   8.24s)  col/row 1.42 col/sparse 2.25  maxdiff row:0.0e+00 sparse:0.0e+00
+ames_housing           longer     col   1.42s (hist   0.81s)  row   1.37s (hist   0.74s)  sparse   1.47s (hist   0.87s)  col/row 1.04 col/sparse 0.97  maxdiff row:0.0e+00 sparse:0.0e+00
+bank_marketing         longer     col   1.96s (hist   1.18s)  row   1.58s (hist   0.77s)  sparse   1.73s (hist   0.89s)  col/row 1.24 col/sparse 1.13  maxdiff row:0.0e+00 sparse:4.4e-15
+kick                   longer     col   5.04s (hist   3.38s)  row   3.73s (hist   2.13s)  sparse   4.70s (hist   2.95s)  col/row 1.35 col/sparse 1.07  maxdiff row:0.0e+00 sparse:0.0e+00
+amazon_employee_access longer     col   1.42s (hist   0.67s)  row   1.20s (hist   0.44s)  sparse   1.25s (hist   0.50s)  col/row 1.18 col/sparse 1.14  maxdiff row:0.0e+00 sparse:0.0e+00
+medical_charges_nominal longer     col   3.69s (hist   2.41s)  row   2.69s (hist   1.37s)  sparse   3.04s (hist   1.59s)  col/row 1.37 col/sparse 1.22  maxdiff row:0.0e+00 sparse:3.0e-10
+covtype                wide       col  23.16s (hist  17.75s)  row  16.83s (hist  11.01s)  sparse  28.40s (hist  22.55s)  col/row 1.38 col/sparse 0.82  maxdiff row:0.0e+00 sparse:2.2e-02
+year_prediction_msd    wide       col  18.05s (hist  15.81s)  row  13.19s (hist  11.02s)  sparse  18.66s (hist  15.84s)  col/row 1.37 col/sparse 0.97  maxdiff row:0.0e+00 sparse:2.3e-13

@@ -1,0 +1,12 @@
+bank_marketing         stumps     col   0.04s (hist   0.01s)  row   0.03s (hist   0.01s)  col/row 1.25  identical=True
+bank_marketing         longer     col   1.99s (hist   1.20s)  row   1.52s (hist   0.74s)  col/row 1.30  identical=True
+amazon_employee_access longer     col   1.42s (hist   0.67s)  row   1.16s (hist   0.43s)  col/row 1.22  identical=True
+kick                   stumps     col   0.12s (hist   0.04s)  row   0.10s (hist   0.02s)  col/row 1.12  identical=True
+kick                   longer     col   4.88s (hist   3.28s)  row   3.82s (hist   2.18s)  col/row 1.28  identical=True
+kddcup09_churn         small_slow col   7.70s (hist   7.07s)  row   6.43s (hist   5.82s)  col/row 1.20  identical=True
+kddcup09_churn         longer     col  26.91s (hist  23.30s)  row  18.58s (hist  15.22s)  col/row 1.45  identical=True
+covtype                wide       col  22.57s (hist  17.18s)  row  15.97s (hist  10.43s)  col/row 1.41  identical=True
+ames_housing           longer     col   1.43s (hist   0.81s)  row   1.34s (hist   0.72s)  col/row 1.07  identical=True
+california_housing     longer     col   0.78s (hist   0.20s)  row   0.77s (hist   0.19s)  col/row 1.01  identical=True
+medical_charges_nominal longer     col   3.91s (hist   2.55s)  row   2.98s (hist   1.58s)  col/row 1.31  identical=True
+year_prediction_msd    wide       col  18.79s (hist  16.41s)  row  13.80s (hist  11.49s)  col/row 1.36  identical=True
