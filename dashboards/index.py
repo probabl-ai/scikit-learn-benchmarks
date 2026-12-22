@@ -91,7 +91,7 @@ DASHBOARD_DESCRIPTIONS = {
     gen_cross_comparison.ENTRY_PAGE: "Comparison of fit times across any software variant and any machine: cuML, scikit-learn-intelex, <dfn>Array API</dfn> backends, <dfn>BLAS/OpenMP builds</dfn>, on the same machine or another one.",
     "models_scalability.html": "How a single fit scales with more CPU cores.",
     "hptuning_scalability.html": "<dfn>Speed-up</dfn> from evaluating search <dfn>candidates</dfn> in parallel.",
-    "hptuning_all_models.html": "Realistic hyper-parameter searches on all the <dfn>CPU cores</dfn> of each machine: how they speed up on bigger machines, and with the conda-forge <dfn>build</dfn>.",
+    "hptuning_all_models.html": "Realistic hyper-parameter searches on all the <dfn>CPU cores</dfn> of each machine: how they speed up on bigger machines, with the conda-forge <dfn>build</dfn> and with sklearnex.",
     "hgb_scaling.html": "Fit time per phase as the thread count grows.",
 }
 
