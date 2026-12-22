@@ -109,10 +109,11 @@ ABOUT_HTML = """<section class="panel">
       <li>The conda-forge libraries share one recent runtime. It spins on the
       servers, but not on the CPUs with performance and efficiency cores: the
       Intel laptop, the Intel desktop and the Apple M2.</li>
-      <li>The scikit-learn and XGBoost wheels each bundle their own runtime,
-      which spins on every machine. The LightGBM wheel uses the runtime it
-      finds, here the recent one of the environment, so it doesn't spin on the
-      CPUs with efficiency cores.</li>
+      <li>The scikit-learn wheels bundle their own runtime, which spins on
+      every machine, and so do the XGBoost wheels on Linux. The LightGBM
+      wheels, and the XGBoost wheels on macOS, use the runtime they find, here
+      the recent one of the environment, so they don't spin on the CPUs with
+      efficiency cores.</li>
       <li>On macOS, the XGBoost and LightGBM wheels need an OpenMP runtime
       installed separately (Homebrew's <code>libomp</code> in their install
       guides). Here they use conda-forge's <code>llvm-openmp</code>, the same
@@ -155,11 +156,12 @@ ABOUT_HTML = """<section class="panel">
       <li>From conda-forge instead of PyPI, <b>HistGradientBoosting</b> is
       ~1.2x to 2.2x slower on most datasets on the Intel laptop and desktop,
       where its runtime no longer spins, and <b>XGBoost</b> ~2x to 10x slower.
-      On the Apple M2, it's the opposite for <b>HistGradientBoosting</b>: the
-      wheel's runtime spins and makes it up to ~2x slower than the
-      conda-forge build (letters, california_housing,
-      amazon_employee_access). <b>LightGBM</b> and <b>CatBoost</b> stay
-      within ~20%.</li>
+      On the Apple M2, the conda-forge <b>HistGradientBoosting</b> is ~1.2x
+      to 1.9x faster on letters, california_housing, amazon_employee_access
+      and year_prediction_msd, ~1.6x slower on ames_housing, and within ~12%
+      on the 8 other datasets. The runtime bundled in the scikit-learn macOS
+      wheel is slower there than conda-forge's even when both spin.
+      <b>LightGBM</b> and <b>CatBoost</b> stay within ~20%.</li>
       <li>On a single <dfn>thread</dfn> (the "1 thread" tab),
       <b>LightGBM</b> is ~1.1x to 2.8x faster than
       <b>HistGradientBoosting</b> on 10 of the 13 datasets, and ~1.1x to 1.2x

@@ -52,7 +52,12 @@ rerun of 10-10, which was under `benchlock all`.
   bundled in the xgboost aarch64 wheel makes small fits ~12x slower (1.4 s vs 0.11 s for 100
   trees on 4000 x 8); copying conda-forge's libgomp over it gives 0.13 s. On mac-m2, the libomp
   bundled in the sklearn wheel spins (KMP_BLOCKTIME 200 ms) and HGB on 16k x 16 with 26 classes
-  takes 4.4-4.7 s, vs 2.5 s with KMP_BLOCKTIME=0 or with conda-forge's llvm-openmp 23.
+  takes 4.4-4.7 s, vs 2.5 s with KMP_BLOCKTIME=0 or with conda-forge's llvm-openmp 23 (3.1 s
+  with llvm-openmp 23 forced to KMP_BLOCKTIME=200ms). The removed forced active wait run of the
+  M2 (conda-forge, KMP_BLOCKTIME=200ms, 2026-12-17) agrees: its HGB is ~1.1x-1.7x faster than
+  PyPI on 10 of the 13 datasets (630 s -> 550 s for all the fits, 537 s with the default
+  KMP_BLOCKTIME=0), so on the M2 the bundled runtime matters more than the wait policy. LLVM main
+  still defaults KMP_BLOCKTIME to 0 on hybrid CPUs, and treats every macOS arm64 CPU as hybrid.
 - Hardware hashes: `534824` (GNR), `7e7d2b` (GNR seen by a process pinned to 1 core, aliased
   to `534824` in `HARDWARE_HASH_ALIASES`).
 
