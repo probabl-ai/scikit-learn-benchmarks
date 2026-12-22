@@ -1,5 +1,5 @@
 """Realistic hyper-parameter searches of `configs/hptuning_all_models.py`,
-compared across machines and across scikit-learn builds.
+compared across machines, scikit-learn builds and with scikit-learn-intelex.
 
 A "machine" here is a (hardware, logical CPUs used) pair: a run bound to one
 socket of a server has the hardware hash of the whole server, and only the
@@ -15,6 +15,7 @@ from html import escape
 import math
 from pathlib import Path
 from statistics import mean
+from textwrap import wrap
 
 from plotly import graph_objects as go
 
@@ -37,11 +38,13 @@ from sklbench.reporting.matching import (
 
 TITLE = "Realistic hyper-parameter searches"
 SOURCE_CONFIGS = ["configs/hptuning_all_models.py"]
-SOURCE_ENVS = ["sklearn-pypi", "sklearn-cf-mkl", "sklearn-cf-default"]
+SOURCE_ENVS = ["sklearn-pypi", "sklearn-cf-mkl", "sklearn-cf-default", "intel"]
+# The `intel` pixi env runs the estimators of sklearnex; plots name the library.
+ENV_LABELS = {"intel": "sklearnex"}
 
 BASELINE_ENV = "sklearn-pypi"
-ENV_SYMBOLS = {"sklearn-pypi": "circle", "sklearn-cf-mkl": "diamond", "sklearn-cf-default": "square"}
-ENV_LEGEND_GLYPHS = {"circle": "●", "diamond": "◆", "square": "■"}
+ENV_SYMBOLS = {"sklearn-pypi": "circle", "sklearn-cf-mkl": "diamond", "sklearn-cf-default": "square", "sklearnex": "triangle-up"}
+ENV_LEGEND_GLYPHS = {"circle": "●", "diamond": "◆", "square": "■", "triangle-up": "▲"}
 
 ESTIMATOR_ORDER = [
     "LogisticRegression",
@@ -57,9 +60,10 @@ ESTIMATOR_ORDER = [
 ABOUT_HTML = """<section class="panel">
   <p>This dashboard times 16 realistic <dfn>hyperparameters</dfn> searches, one
   per (model, dataset) pair, each on all the <dfn>logical CPUs</dfn> of the machine.
-  It answers two questions: how much faster a search gets on a bigger machine,
-  and whether the <dfn>conda-forge</dfn> <dfn>build</dfn> of scikit-learn
-  changes anything compared to the <dfn>PyPI</dfn> one.</p>
+  It answers three questions: how much faster a search gets on a bigger machine,
+  whether the <dfn>conda-forge</dfn> <dfn>build</dfn> of scikit-learn
+  changes anything compared to the <dfn>PyPI</dfn> one, and what
+  sklearnex brings on x86 CPUs.</p>
   <p>A search fits the same <dfn>candidates</dfn> on the same <dfn>CV splits</dfn>
   on every machine. It runs several fits at a time, each with 1 to 16
   <dfn>threads</dfn>: enough for a fit to have at most 1 GiB of memory per thread.
@@ -81,13 +85,19 @@ ABOUT_HTML = """<section class="panel">
       it is higher, the logical CPUs are slower while they are all busy (two
       SMT threads share one core, memory bandwidth, lower frequency). When the <dfn>wall-clock time</dfn> is
       high but the CPU time isn't, CPUs sat idle during the search.</li>
-      <li>"conda-forge vs PyPI" gives the <dfn>speed-up</dfn> of the conda-forge
-      build over the PyPI one on the same machine. Above 1x (green), conda-forge
-      is faster. The conda-forge build uses <dfn>MKL</dfn> on x86 machines and
-      <dfn>OpenBLAS</dfn> on the ARM one.</li>
+      <li>"conda-forge and sklearnex vs PyPI" gives the <dfn>speed-up</dfn> of the
+      conda-forge build and of sklearnex over the PyPI build on the same machine.
+      Above 1x (green), they are faster than the PyPI build. The conda-forge
+      build uses <dfn>MKL</dfn> on x86 machines and <dfn>OpenBLAS</dfn> on the
+      ARM one.</li>
     </ul>
     <p>A machine named with "N of M logical CPUs" ran the searches on a part of
     its CPUs only (one socket of the two).</p>
+    <p>sklearnex runs 12 of the 16 searches: it has no HistGradientBoosting. It
+    runs on scikit-learn 1.9.1 and the builds on 1.10, so some of the
+    differences can come from scikit-learn itself. Its forests don't support
+    missing values, so their pipelines impute them first. Hover a point or a
+    cell to compare the best scores.</p>
   </details>
   <p>On the benchmarked cases:</p>
   <ul>
@@ -100,6 +110,11 @@ ABOUT_HTML = """<section class="panel">
     <li>For the <b>linear models</b> and <b>KMeans</b>, <b>MKL</b> can help or
     hurt depending on the machine: it speeds up some searches on the Xeon
     server and slows the same ones down on the AMD EPYC VM.</li>
+    <li>On the Xeon server, <b>sklearnex</b> speeds up the <b>random forests</b>
+    searches, but it is several times slower for <b>LogisticRegression</b> on
+    bank_marketing and amazon_employee_access. It changes little for
+    <b>KMeans</b>. With <b>extra-trees</b>, it reaches a lower score on
+    year_prediction_msd.</li>
   </ul>
 </section>"""
 
@@ -152,6 +167,14 @@ class Search:
         ]
 
     @property
+    def best_score(self) -> str:
+        """Best cross-validated score of the search, with its metric."""
+        runs = [run for run in self.record.runs if "best_score" in run]
+        if not runs:
+            return "no score"
+        return f"best {runs[0]['scoring']} {mean(run['best_score'] for run in runs):.4f}"
+
+    @property
     def title(self) -> str:
         return " / ".join(self.key)
 
@@ -164,6 +187,11 @@ class Search:
             f"{n_candidates} candidates x {hptuning.get('n_splits', 3)} splits, "
             f"{hptuning['threads_per_fit']} thread(s) per fit"
         )
+
+
+def _env(record: BenchmarkRecord) -> str:
+    name = software_build_name(record.software_hash)
+    return ENV_LABELS.get(name, name)
 
 
 def _n_cpus(software_hash: str) -> int:
@@ -198,7 +226,7 @@ def read_searches() -> list[Search]:
         search = Search(
             record=record,
             machine=_machine(record),
-            env=software_build_name(record.software_hash),
+            env=_env(record),
             key=(record.case["algorithm"]["estimator"], record.case["data"]["dataset"]),
         )
         if not search.wall_s:
@@ -360,7 +388,7 @@ def _search_plot_html(runs: list[Search], metric: str) -> str:
             hovertemplate=(
                 f"{search.machine.label}<br>{search.env}, {search.machine.n_cores} cores, "
                 f"{search.machine.n_cpus} logical CPUs<br>"
-                f"{_duration(center)} ({_spread(ys)})<extra></extra>"
+                f"{_duration(center)} ({_spread(ys)})<br>{search.best_score}<extra></extra>"
             ),
             showlegend=False,
         ))
@@ -428,7 +456,7 @@ def _grid_html(searches: list[Search], metric: str) -> str:
 
 
 def _builds_html(searches: list[Search]) -> str:
-    """Speed-up of the conda-forge build over the PyPI one, per search and machine."""
+    """Speed-up of the other builds and of sklearnex over the PyPI build, per search and machine."""
     by_slot = {(s.machine, s.key): {} for s in searches}
     for search in searches:
         by_slot[(search.machine, search.key)][search.env] = search
@@ -446,7 +474,7 @@ def _builds_html(searches: list[Search]) -> str:
             env for (m, _), envs in by_slot.items() if m == machine for env in envs if env != BASELINE_ENV
         }
         for env in sorted(other_envs):
-            columns.append(f"{machine.label}<br>{env}".replace(" (", "<br>("))
+            columns.append("<br>".join([*wrap(machine.label, 14), *wrap(env, 14)]))
     for key in keys:
         z_row, text_row, hover_row = [], [], []
         for machine in machines:
@@ -459,14 +487,14 @@ def _builds_html(searches: list[Search]) -> str:
                 if base is None or other is None:
                     z_row.append(None)
                     text_row.append("")
-                    hover_row.append("no result yet")
+                    hover_row.append("no result")
                     continue
                 speedup = mean(base.wall_s) / mean(other.wall_s)
                 z_row.append(math.log2(speedup))
                 text_row.append(f"{speedup:.2f}x")
                 hover_row.append(
-                    f"{BASELINE_ENV}: {_duration(mean(base.wall_s))} ({_spread(base.wall_s)})<br>"
-                    f"{env}: {_duration(mean(other.wall_s))} ({_spread(other.wall_s)})"
+                    f"{BASELINE_ENV}: {_duration(mean(base.wall_s))} ({_spread(base.wall_s)}), {base.best_score}<br>"
+                    f"{env}: {_duration(mean(other.wall_s))} ({_spread(other.wall_s)}), {other.best_score}"
                 )
         z.append(z_row)
         text.append(text_row)
@@ -487,15 +515,16 @@ def _builds_html(searches: list[Search]) -> str:
         showscale=False,
     ))
     fig.update_layout(
-        xaxis={"side": "top", "tickangle": 0},
+        xaxis={"side": "top", "tickangle": 0, "tickfont": {"size": 11}},
         yaxis={"autorange": "reversed"},
-        margin={"l": 340, "r": 10, "t": 80, "b": 10},
+        margin={"l": 340, "r": 10, "t": 120, "b": 10},
     )
     return (
-        '<section class="panel"><h2>conda-forge vs PyPI</h2>'
-        '<p class="plot-subtitle">Speed-up of the conda-forge build over the PyPI one on the same '
-        "machine (search time). Above 1x, conda-forge is faster.</p>"
-        f"{_figure_html(fig, 110 + 30 * len(keys))}</section>"
+        '<section class="panel"><h2>conda-forge and sklearnex vs PyPI</h2>'
+        '<p class="plot-subtitle">Speed-up of the conda-forge build and of sklearnex over the PyPI build '
+        "on the same machine (search time). Above 1x, they are faster than the PyPI build. "
+        "sklearnex has no HistGradientBoosting.</p>"
+        f"{_figure_html(fig, 150 + 30 * len(keys))}</section>"
     )
 
 
