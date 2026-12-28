@@ -110,8 +110,8 @@ ABOUT_HTML = """<section class="panel">
     <li>For the <b>linear models</b> and <b>KMeans</b>, <b>MKL</b> can help or
     hurt depending on the machine: it speeds up some searches on the Xeon
     server and slows the same ones down on the AMD EPYC VM.</li>
-    <li>On the Xeon server, <b>sklearnex</b> speeds up the <b>random forests</b>
-    searches, but it is several times slower for <b>LogisticRegression</b> on
+    <li><b>sklearnex</b> speeds up the <b>random forests</b> searches on every
+    x86 machine, but it is 3 to 4 times slower for <b>LogisticRegression</b> on
     bank_marketing and amazon_employee_access. It changes little for
     <b>KMeans</b>. With <b>extra-trees</b>, it reaches a lower score on
     year_prediction_msd.</li>
