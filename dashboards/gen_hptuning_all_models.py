@@ -85,19 +85,18 @@ ABOUT_HTML = """<section class="panel">
       it is higher, the logical CPUs are slower while they are all busy (two
       SMT threads share one core, memory bandwidth, lower frequency). When the <dfn>wall-clock time</dfn> is
       high but the CPU time isn't, CPUs sat idle during the search.</li>
-      <li>"conda-forge and sklearnex vs PyPI" gives the <dfn>speed-up</dfn> of the
-      conda-forge build and of sklearnex over the PyPI build on the same machine.
-      Above 1x (green), they are faster than the PyPI build. The conda-forge
-      build uses <dfn>MKL</dfn> on x86 machines and <dfn>OpenBLAS</dfn> on the
-      ARM one.</li>
+      <li>"conda-forge vs PyPI" gives the <dfn>speed-up</dfn> of the conda-forge
+      build over the PyPI one on the same machine. Above 1x (green), conda-forge
+      is faster. The conda-forge build uses <dfn>MKL</dfn> on x86 machines and
+      <dfn>OpenBLAS</dfn> on the ARM one.</li>
     </ul>
     <p>A machine named with "N of M logical CPUs" ran the searches on a part of
     its CPUs only (one socket of the two).</p>
     <p>sklearnex runs 12 of the 16 searches: it has no HistGradientBoosting. It
     runs on scikit-learn 1.9.1 and the builds on 1.10, so some of the
     differences can come from scikit-learn itself. Its forests don't support
-    missing values, so their pipelines impute them first. Hover a point or a
-    cell to compare the best scores.</p>
+    missing values, so their pipelines impute them first. Hover the points
+    to compare the best scores.</p>
   </details>
   <p>On the benchmarked cases:</p>
   <ul>
@@ -110,8 +109,8 @@ ABOUT_HTML = """<section class="panel">
     <li>For the <b>linear models</b> and <b>KMeans</b>, <b>MKL</b> can help or
     hurt depending on the machine: it speeds up some searches on the Xeon
     server and slows the same ones down on the AMD EPYC VM.</li>
-    <li>On the Xeon server, <b>sklearnex</b> speeds up the <b>random forests</b>
-    searches, but it is several times slower for <b>LogisticRegression</b> on
+    <li><b>sklearnex</b> speeds up the <b>random forests</b> searches on every
+    x86 machine, but it is 3 to 4 times slower for <b>LogisticRegression</b> on
     bank_marketing and amazon_employee_access. It changes little for
     <b>KMeans</b>. With <b>extra-trees</b>, it reaches a lower score on
     year_prediction_msd.</li>
@@ -456,7 +455,8 @@ def _grid_html(searches: list[Search], metric: str) -> str:
 
 
 def _builds_html(searches: list[Search]) -> str:
-    """Speed-up of the other builds and of sklearnex over the PyPI build, per search and machine."""
+    """Speed-up of the conda-forge build over the PyPI one, per search and machine."""
+    searches = [search for search in searches if search.env not in ENV_LABELS.values()]
     by_slot = {(s.machine, s.key): {} for s in searches}
     for search in searches:
         by_slot[(search.machine, search.key)][search.env] = search
@@ -520,10 +520,9 @@ def _builds_html(searches: list[Search]) -> str:
         margin={"l": 340, "r": 10, "t": 120, "b": 10},
     )
     return (
-        '<section class="panel"><h2>conda-forge and sklearnex vs PyPI</h2>'
-        '<p class="plot-subtitle">Speed-up of the conda-forge build and of sklearnex over the PyPI build '
-        "on the same machine (search time). Above 1x, they are faster than the PyPI build. "
-        "sklearnex has no HistGradientBoosting.</p>"
+        '<section class="panel"><h2>conda-forge vs PyPI</h2>'
+        '<p class="plot-subtitle">Speed-up of the conda-forge build over the PyPI one on the same '
+        "machine (search time). Above 1x, conda-forge is faster.</p>"
         f"{_figure_html(fig, 150 + 30 * len(keys))}</section>"
     )
 
