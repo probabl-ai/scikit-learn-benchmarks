@@ -43,6 +43,12 @@ SOURCE_ENVS = ["sklearn-pypi", "sklearn-cf-mkl", "sklearn-cf-default", "intel"]
 ENV_LABELS = {"intel": "sklearnex"}
 
 BASELINE_ENV = "sklearn-pypi"
+# Tabs of "All the searches". No machine has both conda-forge builds.
+BUILD_TABS = {
+    "PyPI": ["sklearn-pypi"],
+    "conda-forge": ["sklearn-cf-mkl", "sklearn-cf-default"],
+    "sklearnex": ["sklearnex"],
+}
 ENV_SYMBOLS = {"sklearn-pypi": "circle", "sklearn-cf-mkl": "diamond", "sklearn-cf-default": "square", "sklearnex": "triangle-up"}
 ENV_LEGEND_GLYPHS = {"circle": "●", "diamond": "◆", "square": "■", "triangle-up": "▲"}
 
@@ -74,7 +80,8 @@ ABOUT_HTML = """<section class="panel">
     the thin line goes from the fastest run to the slowest one.</p>
     <ul>
       <li>"All the searches" is the time to run the 16 searches one after the
-      other with the PyPI build.</li>
+      other, with one tab per build. sklearnex only runs 12 of them, so its
+      totals don't compare with the ones of the other tabs.</li>
       <li>"Each search" has one plot per search, with one point per machine and
       build. The x-axis is the number of <dfn>physical cores</dfn> of the machine
       (the searches use all their logical CPUs, two per core with <dfn>SMT</dfn>),
@@ -263,16 +270,40 @@ def _figure_html(fig: go.Figure, height: int) -> str:
 
 
 def _totals_html(searches: list[Search]) -> str:
-    """Time of all the searches with the baseline build, for the machines that
-    have them all."""
-    keys = {search.key for search in searches}
+    """Time of all the searches on each machine, with one tab per build."""
+    n_searches = len({search.key for search in searches})
+    tabs = {}
+    for label, envs in BUILD_TABS.items():
+        runs = [search for search in searches if search.env in envs]
+        rows, incomplete = _totals(runs)
+        if rows:
+            tabs[label] = (rows, incomplete, len({search.key for search in runs}))
+    if not tabs:
+        return ""
+    # The same x-axis on all the tabs, to compare the builds when switching.
+    x_max = 1.03 * max(high for rows, _, _ in tabs.values() for *_, high in rows) / 60
+    return (
+        '<section class="panel"><h2>All the searches</h2>'
+        + render_software_tabs(
+            [
+                _totals_plot_html(label, rows, incomplete, n_keys, n_searches, x_max)
+                for label, (rows, incomplete, n_keys) in tabs.items()
+            ],
+            labels=list(tabs),
+        )
+        + "</section>"
+    )
+
+
+def _totals(searches: list[Search]) -> tuple[list[tuple], list[str]]:
+    """(machine, mean, fastest, slowest) total times in seconds of the machines
+    that ran all of `searches`, and the labels of the other ones."""
+    n_keys = len({search.key for search in searches})
     rows, incomplete = [], []
     for machine in _machines(searches):
-        runs = [s for s in searches if s.machine == machine and s.env == BASELINE_ENV]
-        if not runs:
-            continue
-        if len(runs) < len(keys):
-            incomplete.append(f"{machine.label} ({len(runs)} of {len(keys)} searches)")
+        runs = [s for s in searches if s.machine == machine]
+        if len(runs) < n_keys:
+            incomplete.append(f"{machine.label} ({len(runs)} of {n_keys} searches)")
             continue
         rows.append((
             machine,
@@ -280,8 +311,12 @@ def _totals_html(searches: list[Search]) -> str:
             sum(min(s.wall_s) for s in runs),
             sum(max(s.wall_s) for s in runs),
         ))
-    if not rows:
-        return ""
+    return rows, incomplete
+
+
+def _totals_plot_html(
+    build: str, rows: list[tuple], incomplete: list[str], n_keys: int, n_searches: int, x_max: float
+) -> str:
     slowest = max(total for _, total, _, _ in rows)
     fig = go.Figure(go.Bar(
         y=[machine.label for machine, *_ in rows],
@@ -309,21 +344,23 @@ def _totals_html(searches: list[Search]) -> str:
         hovertemplate="%{y}<br>%{x:.1f} min<extra></extra>",
     ))
     fig.update_layout(
-        xaxis={"title": f"minutes for the {len(keys)} searches ({BASELINE_ENV})", "rangemode": "tozero"},
+        xaxis={"title": f"minutes for the {n_keys} searches ({build})", "range": [0, x_max]},
         yaxis={"autorange": "reversed"},
         margin={"l": 340, "r": 190, "t": 10, "b": 44},
         bargap=0.3,
     )
     note = ""
+    if n_keys < n_searches:
+        note += (
+            f'<p class="plot-subtitle">{escape(build)} runs {n_keys} of the {n_searches} searches: '
+            "don't compare these totals with the ones of the other tabs.</p>"
+        )
     if incomplete:
-        note = (
+        note += (
             '<p class="plot-subtitle">Not shown, still incomplete: '
             f"{escape(', '.join(incomplete))}.</p>"
         )
-    return (
-        '<section class="panel"><h2>All the searches</h2>'
-        f"{_figure_html(fig, 70 + 44 * len(rows))}{note}</section>"
-    )
+    return f"{note}{_figure_html(fig, 70 + 44 * len(rows))}"
 
 
 def _log_ticks(low: float, high: float) -> list[float]:

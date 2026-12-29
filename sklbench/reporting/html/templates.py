@@ -562,7 +562,10 @@ SOFTWARE_TABS_TEMPLATE = Template("""<section class="tabs" id="{{ tabs_id }}">
         document.querySelectorAll("#{{ tabs_id }} .tab-button").forEach((item) => item.classList.remove("active"));
         document.querySelectorAll("#{{ tabs_id }} .tab-panel").forEach((item) => item.classList.remove("active"));
         button.classList.add("active");
-        document.getElementById(button.dataset.tabTarget).classList.add("active");
+        const panel = document.getElementById(button.dataset.tabTarget);
+        panel.classList.add("active");
+        // A chart drawn in a hidden panel has a default size.
+        panel.querySelectorAll(".plotly-graph-div").forEach((chart) => Plotly.Plots.resize(chart));
       });
     });
   </script>
