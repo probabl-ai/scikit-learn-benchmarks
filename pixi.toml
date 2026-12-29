@@ -209,16 +209,14 @@ fastparquet = "*"
 platforms = ["linux-64"]
 
 [feature.intel.dependencies]
-# sklearnex 2026.3.0 fails on LogisticRegression with scikit-learn 1.10
-# (fixed by uxlfoundation/scikit-learn-intelex#3582, not released yet).
-scikit-learn = "1.9.*"
+scikit-learn = "1.10.*"
 setuptools = "<82"
 
 [feature.intel.pypi-dependencies]
 array-api-compat = "*"
 dpctl = "*"
 dpnp = "*"
-scikit-learn-intelex-gpu = ">=2026.3"
+scikit-learn-intelex-gpu = ">=2026.4"
 
 [feature.intel.activation.env]
 SCIPY_ARRAY_API = "1"
