@@ -53,6 +53,15 @@ def add_orchestrator_arguments(
         ),
     )
     parser.add_argument(
+        "--no-warmup",
+        default=False,
+        action="store_true",
+        help=(
+            "Skip the 30 s of matmul before the first case. For scripts that "
+            "alternate many short runs on a machine that is already warm."
+        ),
+    )
+    parser.add_argument(
         "--validate-only",
         default=False,
         action="store_true",

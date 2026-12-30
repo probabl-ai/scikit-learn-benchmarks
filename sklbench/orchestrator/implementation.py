@@ -308,7 +308,7 @@ def orchestrate_benchmarks(
         format="%(levelname)s - %(name)s - %(message)s",
     )
 
-    if any("test" not in config for config in args.config):
+    if not args.no_warmup and any("test" not in config for config in args.config):
         _warmup()
 
     env_info = get_environment_info()

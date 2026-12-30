@@ -46,6 +46,7 @@ def _orchestrate(monkeypatch, cases, software_hash):
         Namespace(
             results_dir="results",
             exit_on_error=False,
+            no_warmup=False,
             config=["test"],
             system_telemetry_interval=2.0,
             system_telemetry_percpu=False,
