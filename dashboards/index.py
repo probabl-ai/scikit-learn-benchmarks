@@ -14,6 +14,7 @@ from dashboards import (
     dashboard_output_dir,
     gen_cross_comparison,
     gen_hgb_scalability_breakdown,
+    gen_hgb_split_indices,
     gen_hptuning_all_models,
     gen_hptuning_scalability,
     gen_models_scalability,
@@ -81,11 +82,17 @@ DASHBOARDS = [
         (gen_models_scalability, "models_scalability.html"),
         (gen_hptuning_scalability, "hptuning_scalability.html"),
         (gen_hgb_scalability_breakdown, "hgb_scaling.html"),
+        (gen_hgb_split_indices, "hgb_split_indices.html"),
     ]
 ]
 
 # Listed in their own section of the index page.
-DEV_DASHBOARDS = {gen_models_scalability, gen_hptuning_scalability, gen_hgb_scalability_breakdown}
+DEV_DASHBOARDS = {
+    gen_models_scalability,
+    gen_hptuning_scalability,
+    gen_hgb_scalability_breakdown,
+    gen_hgb_split_indices,
+}
 
 DASHBOARD_DESCRIPTIONS = {
     gen_cross_comparison.ENTRY_PAGE: "Comparison of fit times across any software variant and any machine: cuML, scikit-learn-intelex, <dfn>Array API</dfn> backends, <dfn>BLAS/OpenMP builds</dfn>, on the same machine or another one.",
@@ -93,6 +100,7 @@ DASHBOARD_DESCRIPTIONS = {
     "hptuning_scalability.html": "<dfn>Speed-up</dfn> from evaluating search <dfn>candidates</dfn> in parallel.",
     "hptuning_all_models.html": "Realistic hyper-parameter searches on all the <dfn>CPU cores</dfn> of each machine: how they speed up on bigger machines, with the conda-forge <dfn>build</dfn> and with sklearnex.",
     "hgb_scaling.html": "Fit time per phase as the thread count grows.",
+    "hgb_split_indices.html": "Speed-up of each phase of the fit with the branch-free sample partitioning of <a href=\"https://github.com/scikit-learn/scikit-learn/pull/35777\">scikit-learn#35777</a>.",
 }
 
 
