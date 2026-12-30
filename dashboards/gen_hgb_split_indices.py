@@ -37,6 +37,7 @@ from sklbench.reporting.matching import (
     matches_source_configs,
     read_benchmark_records,
 )
+from sklbench.reporting.scripts import script_url
 from sklbench.reporting.utils import groupby, stable_json
 
 
@@ -77,7 +78,7 @@ ABOUT_HTML = """<section class="panel">
     builds alternated over 3 rounds. A cell has no color when its speed-up was above 1x in some
     rounds and below in others, and it is gray when the phase takes less than 2% of the fit (such
     phases are left out of the geometric means). Hover a cell for the times and the range over the
-    rounds. By default, scikit-learn uses fewer threads for small workloads, down to 1: the
+    rounds. A row runs the same script on both builds and on all the machines. By default, scikit-learn uses fewer threads for small workloads, down to 1: the
     machine tabs give the number for each workload.</p>
   </details>
   <details class="about-section">
@@ -228,7 +229,9 @@ def _workload_header(comparison: Comparison, details: bool) -> str:
     small = f"{n_samples:,} x {n_features}"
     if details:
         small += f", {_workload_subtitle(comparison.record)}, {_threads(comparison.n_threads())}"
-    return f"<th>{escape(comparison.name)}<small>{escape(small)}</small></th>"
+    url = script_url(comparison.record)
+    link = f', <a href="{escape(url)}">script</a>' if url else ""
+    return f"<th>{escape(comparison.name)}<small>{escape(small)}{link}</small></th>"
 
 
 def _sorted(comparisons: list[Comparison]) -> list[Comparison]:
@@ -242,7 +245,11 @@ def _overview_page(by_machine: dict[str, dict[str, list[Comparison]]]) -> str:
         for threads, threads_label in THREADS_LABELS.items():
             columns = {machine: by_threads.get(threads, []) for machine, by_threads in by_machine.items()}
             columns = {machine: comparisons for machine, comparisons in columns.items() if comparisons}
-            workloads = {c.name: c for comparisons in columns.values() for c in comparisons}
+            # The machines run the same scripts. The first one is kept for the link: the
+            # last one is the Mac, where the runs are not pinned.
+            workloads = {}
+            for comparison in (c for comparisons in columns.values() for c in comparisons):
+                workloads.setdefault(comparison.name, comparison)
             rows = []
             for workload in _sorted(list(workloads.values())):
                 cells = (
